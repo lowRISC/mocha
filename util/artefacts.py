@@ -151,6 +151,7 @@ COMMANDS: list[list[str]] = [
     ["util/vendor.py", "hw/vendor/pulp_riscv_dbg.vendor.hjson"],
     ["util/vendor.py", "hw/vendor/sonata_system.vendor.hjson"],
     ["util/vendor.py", "hw/vendor/tagctrl.vendor.hjson"],
+    ["util/vendor.py", "hw/vendor/uart_16550.vendor.hjson"],
 ]
 
 
