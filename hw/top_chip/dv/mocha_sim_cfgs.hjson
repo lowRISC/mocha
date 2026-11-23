@@ -35,6 +35,7 @@
     "{proj_root}/hw/ip/axi_xbar/dv/axi_xbar_sim_cfg.hjson",
     "{proj_root}/hw/ip/mailbox/dv/mailbox_sim_cfg.hjson",
     "{proj_root}/hw/ip/riscv_debug_module/dv/riscv_debug_module_sim_cfg.hjson",
+    "{proj_root}/hw/ip/tagctrl/dv/tagctrl_sim_cfg.hjson",
     "{proj_root}/hw/top_chip/ip/xbar_peri/dv/autogen/xbar_peri_sim_cfg.hjson",
     "{proj_root}/hw/top_chip/ip_autogen/clkmgr/dv/clkmgr_sim_cfg.hjson",
     "{proj_root}/hw/top_chip/ip_autogen/gpio/dv/gpio_sim_cfg.hjson",

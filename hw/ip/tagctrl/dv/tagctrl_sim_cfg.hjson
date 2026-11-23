@@ -1,0 +1,91 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: tagctrl
+
+  dut: axi_tagctrl_top
+
+  tb: tb
+
+  tool: xcelium
+
+  fusesoc_core: lowrisc:mocha_dv:tagctrl_sim:0.1
+
+  import_cfgs: [
+    "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
+  ]
+
+  build_modes: [
+    {
+      name: mocha_cfg
+      build_opts: ["+define+TAGCTRL_MOCHA_CFG"]
+    }
+  ]
+  mocha_cfg_xcelium_cov_cfg_file: "{default_xcelium_cov_cfg_file}"
+
+  overrides: [
+    {
+      name: tl_dw
+      value: 64
+    }
+    {
+      name: tl_dbw
+      value: 8
+    }
+  ]
+
+  reseed: 1
+
+  tests: [
+    {
+      name: tagctrl_reset_state
+      uvm_test: tagctrl_reset_state_test
+    }
+    {
+      name: tagctrl_register_map
+      uvm_test: tagctrl_register_map_test
+      reseed: 1
+    }
+    {
+      name: tagctrl_region_registers_readback
+      uvm_test: tagctrl_region_registers_readback_test
+      reseed: 3
+    }
+    {
+      name: tagctrl_control_start
+      uvm_test: tagctrl_control_start_test
+      reseed: 3
+    }
+    {
+      name: tagctrl_tag_roundtrip
+      uvm_test: tagctrl_tag_roundtrip_test
+      reseed: 5
+    }
+    {
+      name: tagctrl_tag_roundtrip_mocha_cfg
+      uvm_test: tagctrl_tag_roundtrip_test
+      build_mode: mocha_cfg
+      reseed: 3
+    }
+    {
+      name: tagctrl_static_configuration
+      uvm_test: tagctrl_static_configuration_test
+      build_mode: mocha_cfg
+      reseed: 3
+    }
+  ]
+
+  regressions: [
+    {
+      name: smoke
+      tests: ["tagctrl_reset_state", "tagctrl_tag_roundtrip"]
+    }
+    {
+      name: v1
+      tests: ["tagctrl_reset_state", "tagctrl_register_map", "tagctrl_region_registers_readback",
+              "tagctrl_control_start", "tagctrl_tag_roundtrip", "tagctrl_tag_roundtrip_mocha_cfg",
+              "tagctrl_static_configuration"]
+    }
+  ]
+}
