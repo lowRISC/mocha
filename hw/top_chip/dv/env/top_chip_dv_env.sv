@@ -120,13 +120,14 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
   m_mgr_axi[top_pkg::DM_HOST] = axi_agent::type_id::create("m_mgr_axi_DM_HOST", this);
 
   m_sub_axi = new[top_pkg::AxiXbarDevices];
-  m_sub_axi[top_pkg::RomCtrlMem] = axi_agent::type_id::create("m_sub_axi_RomCtrlMem", this);
-  m_sub_axi[top_pkg::SRAM]       = axi_agent::type_id::create("m_sub_axi_SRAM", this);
-  m_sub_axi[top_pkg::DM_DEV]     = axi_agent::type_id::create("m_sub_axi_DM_DEV", this);
-  m_sub_axi[top_pkg::Mailbox]    = axi_agent::type_id::create("m_sub_axi_Mailbox", this);
-  m_sub_axi[top_pkg::RestOfChip] = axi_agent::type_id::create("m_sub_axi_RestOfChip", this);
-  m_sub_axi[top_pkg::TlCrossbar] = axi_agent::type_id::create("m_sub_axi_TlCrossbar", this);
-  m_sub_axi[top_pkg::DRAM]       = axi_agent::type_id::create("m_sub_axi_DRAM", this);
+  m_sub_axi[top_pkg::RomCtrlMem]   = axi_agent::type_id::create("m_sub_axi_RomCtrlMem", this);
+  m_sub_axi[top_pkg::SRAM]         = axi_agent::type_id::create("m_sub_axi_SRAM", this);
+  m_sub_axi[top_pkg::DM_DEV]       = axi_agent::type_id::create("m_sub_axi_DM_DEV", this);
+  m_sub_axi[top_pkg::Mailbox]      = axi_agent::type_id::create("m_sub_axi_Mailbox", this);
+  m_sub_axi[top_pkg::KeyInterface] = axi_agent::type_id::create("m_sub_axi_KeyInterface", this);
+  m_sub_axi[top_pkg::RestOfChip]   = axi_agent::type_id::create("m_sub_axi_RestOfChip", this);
+  m_sub_axi[top_pkg::TlCrossbar]   = axi_agent::type_id::create("m_sub_axi_TlCrossbar", this);
+  m_sub_axi[top_pkg::DRAM]         = axi_agent::type_id::create("m_sub_axi_DRAM", this);
 
   // When the axi_driver_to_cva6_bridge replaces CVA6, its axi_vip_if publishes the bus in Manager
   // mode and the agent drives it. Nothing publishes it otherwise, so the agent stays null.
@@ -176,6 +177,7 @@ function void top_chip_dv_env::connect_phase(uvm_phase phase);
   m_sub_axi[top_pkg::DRAM].m_transaction_port.connect(m_axi_scb.sub4_dram_imp);
   m_sub_axi[top_pkg::DM_DEV].m_transaction_port.connect(m_axi_scb.sub5_dm_dev_imp);
   m_sub_axi[top_pkg::RestOfChip].m_transaction_port.connect(m_axi_scb.sub6_restofchip_imp);
+  m_sub_axi[top_pkg::KeyInterface].m_transaction_port.connect(m_axi_scb.sub7_key_interface_imp);
 
   // Flush the scoreboard on AXI fabric reset (all taps share it, so one reset monitor suffices).
   m_mgr_axi[top_pkg::CVA6].get_reset_monitor().m_analysis_port.connect(m_axi_scb.reset_imp);
