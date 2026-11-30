@@ -7,7 +7,7 @@ The AXI agent drives and monitors the manager side of an AXI4 or AXI4-Lite bus, 
 `axi_if` bundles the five channel interfaces (`aw_if`, `w_if`, `b_if`, `ar_if`, `r_if`) and the shared clock and reset.
 The channel interfaces use a max-footprint approach: signals are declared at their widest.
 The bus properties are set at run time through `set_*` calls: `set_addr_width`, `set_data_width`, `set_id_width`, `set_user_width`, `set_lite` and `set_drive_x_when_idle`.
-The monitor looks only at the configured bits of each signal and the drivers read undriven bits as 0, so the bits above the configured widths may be left undriven.
+The monitor and the drivers look only at the configured bits of each ID, address, WSTRB and USER signal, so the bits above the configured widths may be left undriven or take any value.
 BRESP and RRESP are two bits wide (A3.4.5).
 `set_if_mode` picks `Manager` when `axi_mgr_agent` drives the bus and `Monitor` when nothing drives it.
 An agent drives the bus only when the interface is in its mode, and observes it otherwise.
