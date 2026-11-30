@@ -8,6 +8,7 @@
 `include "ip/ethernet.rdl"
 `include "ip/gpio.rdl"
 `include "ip/i2c.rdl"
+`include "ip/key_interface.rdl"
 `include "ip/plic.rdl"
 `include "ip/rom_ctrl.rdl"
 `include "ip/rstmgr.rdl"
@@ -34,7 +35,7 @@ addrmap top_mocha {
 
   reserved DV_SW_IFC @ 0x2002_0000;
 
-  reserved KEY_INTERFACE @ 0x2003_0000;
+  key_interface KEY_INTERFACE[1] @ 0x2003_0000 += 0x10000;
 
   ethernet ETHERNET[1] @ 0x3000_0000 += 0x10000;
 

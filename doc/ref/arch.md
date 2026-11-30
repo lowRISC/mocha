@@ -92,7 +92,7 @@ This is the current memory map for Mocha, where the base and top addresses are i
 | 0x80000000   | 0xbf7fffff  | 1016.0 MiB | DRAM          |<!-- 04smz7_x -->
 <!-- END generated memory map -->
 
-The main crossbar decodes only the first 4 kiB of DEBUG_MODULE, the first 256 bytes of DV_SW_IFC and the first 32 kiB of ETHERNET.<!-- l54ys8_x -->
+The main crossbar decodes only the first 4 kiB of DEBUG_MODULE, the first 256 bytes of DV_SW_IFC, the first 32 bytes of KEY_INTERFACE and the first 32 kiB of ETHERNET.<!-- l54ys8_x -->
 It answers an access to the rest of these ranges with a decode error (DECERR).<!-- 3hvmn2_x -->
 
 ## Top-level interface
