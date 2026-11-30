@@ -1,0 +1,8 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+`verilator_config
+
+// Some AXI address bits are unused
+lint_off -rule UNUSEDSIGNAL -file "*/lowrisc_mocha_key_interface*/rtl/key_interface.sv" -match "Bits of signal are not used: 'mem_addr'[63:5,2:0]"
