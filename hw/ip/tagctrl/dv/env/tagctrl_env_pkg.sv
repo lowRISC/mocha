@@ -9,6 +9,7 @@
 //   tagctrl_env_cfg.svh            -- scoreboard switches, register model
 //   tagctrl_exp.svh                -- what the predictor accepts for one access, and the compare
 //   tagctrl_predictor.svh          -- the reference model: every rule of the specification
+//   tagctrl_env_cov.svh            -- the covergroups, sampled by the scoreboard
 //   tagctrl_scoreboard.svh         -- compares the monitored accesses against the predictor
 //   tagctrl_virtual_sequencer.svh  -- the two manager sequencers and the clock and reset
 //   tagctrl_env.svh                -- the agents, the scoreboard and the register map
@@ -66,6 +67,7 @@ package tagctrl_env_pkg;
   `include "tagctrl_env_cfg.svh"
   `include "tagctrl_exp.svh"
   `include "tagctrl_predictor.svh"
+  `include "tagctrl_env_cov.svh"
   `include "tagctrl_scoreboard.svh"
   `include "tagctrl_virtual_sequencer.svh"
   `include "tagctrl_env.svh"

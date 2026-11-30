@@ -44,8 +44,9 @@
     // Bytes written through the tagged subordinate; absent bytes are unknown
     local bit [7:0] mem[bit [63:0]];
 
-    // Chunks whose tag is set, by address / ChunkBytes
-    local bit tag_set[bit [63:0]];
+    // Chunks written while Serving in the covered region, by address / ChunkBytes, and the tag
+    // each was written with
+    local bit tag_of[bit [63:0]];
 
     // Starts taken, and whether a status read has ever shown Zeroing
     local int unsigned starts_taken;
@@ -75,7 +76,7 @@
       run_top        = '0;
       run_ttb        = '0;
       // Memory contents survive a reset of the DUT; its tags are cleared by the next start
-      tag_set.delete();
+      tag_of.delete();
     endfunction
 
     local function void not_modelled(string what);
@@ -194,7 +195,7 @@
       run_top  = covered_top;
       run_ttb  = tag_table_base;
       starts_taken++;
-      tag_set.delete();
+      tag_of.delete();
       state         = StServing;
       allowed_state = (4'b1 << StatusZeroing) | (4'b1 << StatusServing);
     endfunction
@@ -327,7 +328,8 @@
       tagctrl_tag_exp::chunk_exp_t ce;
       ce.may_be_set   = 1'b0;
       ce.set_if_whole = 1'b0;
-      if (state == StServing && in_covered && tag_set.exists(chunk)) begin
+      ce.roundtrip    = state == StServing && in_covered && tag_of.exists(chunk);
+      if (ce.roundtrip && tag_of[chunk]) begin
         ce.may_be_set   = 1'b1;
         ce.set_if_whole = 1'b1;
       end
@@ -362,8 +364,7 @@
         if (chunk_users[c] == 2'b11) begin
           not_modelled($sformatf("Chunk 0x%0h written with differing WUSER", c * ChunkBytes));
         end
-        if (chunk_users[c][1]) tag_set[c] = 1'b1;
-        else tag_set.delete(c);
+        tag_of[c] = chunk_users[c][1];
       end
     endfunction
   endclass

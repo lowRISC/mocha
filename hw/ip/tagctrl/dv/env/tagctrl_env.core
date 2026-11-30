@@ -18,6 +18,7 @@ filesets:
       - tagctrl_env_cfg.svh: {is_include_file: true}
       - tagctrl_exp.svh: {is_include_file: true}
       - tagctrl_predictor.svh: {is_include_file: true}
+      - tagctrl_env_cov.svh: {is_include_file: true}
       - tagctrl_scoreboard.svh: {is_include_file: true}
       - tagctrl_virtual_sequencer.svh: {is_include_file: true}
       - tagctrl_env.svh: {is_include_file: true}
