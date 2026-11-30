@@ -80,6 +80,7 @@ package tagctrl_env_pkg;
   `include "tagctrl_tag_exp.svh"
   `include "tagctrl_fwd_exp.svh"
   `include "tagctrl_predictor.svh"
+  `include "tagctrl_env_cov.svh"
   `include "tagctrl_scoreboard.svh"
   `include "tagctrl_virtual_sequencer.svh"
   `include "tagctrl_env.svh"

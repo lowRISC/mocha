@@ -42,6 +42,7 @@ function void tagctrl_base_test::build_phase(uvm_phase phase);
   if (!uvm_config_db#(virtual clk_rst_if)::get(this, "", "clk_rst_vif", cfg.clk_rst_vif)) begin
     `uvm_fatal("test", "Cannot get clk_rst_vif from config_db")
   end
+  void'($value$plusargs("en_cov=%0b", cfg.en_cov));
   cfg.initialize();
   configure_env(cfg);
   env     = tagctrl_env::type_id::create("env", this);

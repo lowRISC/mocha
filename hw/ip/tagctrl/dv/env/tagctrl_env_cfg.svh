@@ -6,6 +6,9 @@
 class tagctrl_env_cfg extends uvm_object;
   `uvm_object_utils(tagctrl_env_cfg)
 
+  // Build and sample the coverage model, set by +en_cov=1
+  bit en_cov;
+
   // Fail a test that starts the controller and never reads Zeroing from status
   bit check_zeroing_seen;
 
