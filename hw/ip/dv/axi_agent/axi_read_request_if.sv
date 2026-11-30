@@ -138,6 +138,18 @@ interface axi_read_request_if (input clk_i, input rst_ni);
     input  aruser;
   endclocking
 
+  // High once a rising edge has sampled rst_ni high (H.c A3.1.2). $sampled reads rst_ni from before
+  // the edge, so an edge in the time step of the release does not count.
+  bit release_sampled;
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      release_sampled <= 1'b0;
+    end else begin
+      release_sampled <= $sampled(rst_ni);
+    end
+  end
+
   always_comb begin
     if (!rst_ni) begin
       arvalid_internal  = '0;
