@@ -48,7 +48,8 @@ set_source_files_properties(rom_ctrl/bootrom_image.S PROPERTIES
     OBJECT_DEPENDS "${ROM_CTRL_BOOTROM_BIN}"
 )
 mocha_add_test(NAME rom_ctrl_smoketest
-    SOURCES rom_ctrl/smoketest.c rom_ctrl/bootrom_image.S "${ROM_CTRL_BOOTROM_HASH}"
+    SOURCES rom_ctrl/smoketest.c rom_ctrl/bootrom_ref.c rom_ctrl/bootrom_image.S
+        "${ROM_CTRL_BOOTROM_HASH}"
     LIBRARIES ${LIBS}
 )
 add_dependencies(rom_ctrl_smoketest_vanilla rom_ctrl_bootrom_ref)
