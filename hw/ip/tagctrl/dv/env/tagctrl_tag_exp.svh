@@ -10,6 +10,9 @@ class tagctrl_tag_exp extends tagctrl_exp;
     // Whether a read may return the tag set, and whether it must when the chunk is read whole
     bit may_be_set;
     bit set_if_whole;
+    // Whether the chunk was written while Serving in the covered region, so that reading it
+    // whole completes a round trip
+    bit roundtrip;
   } chunk_exp_t;
 
   axi_addr_t addr;
@@ -24,6 +27,11 @@ class tagctrl_tag_exp extends tagctrl_exp;
 
   // Reads, per chunk touched, by address / ChunkBytes; a chunk absent is not checked
   chunk_exp_t chunks[bit [63:0]];
+
+  // What the last compare of a read saw: the tag of each round-trip chunk read whole, and the
+  // number of chunks the read touched
+  bit          roundtrip_tags[bit [63:0]];
+  int unsigned n_chunks;
 
   // Standard SV/UVM methods
   extern function new(string name = "tagctrl_tag_exp");
@@ -53,6 +61,8 @@ function void tagctrl_tag_exp::compare(axi_mon_item item, ref string errors[$]);
   n_bytes_checked      = 0;
   n_clear_tags_checked = 0;
   n_set_tags_checked   = 0;
+  roundtrip_tags.delete();
+  n_chunks             = 0;
   if ($cast(wr, item)) begin
     void'(check_resp("write", wr.m_bresp, errors));
     return;
@@ -102,12 +112,16 @@ function void tagctrl_tag_exp::compare_read(axi_mon_read_item rd, ref string err
     end
   end
 
+  n_chunks = chunk_bytes.size();
   foreach (chunk_bytes[c]) begin
     bit must_be_set;
     if (!chunks.exists(c)) begin
       continue;
     end
     must_be_set = chunks[c].set_if_whole && chunk_bytes[c] >= ChunkBytes;
+    if (chunks[c].roundtrip && chunk_bytes[c] >= ChunkBytes) begin
+      roundtrip_tags[c] = seen_set[c];
+    end
     if (!chunks[c].may_be_set) begin
       n_clear_tags_checked++;
     end

@@ -462,7 +462,8 @@ function tagctrl_tag_exp::chunk_exp_t tagctrl_predictor::expected_tag(bit [63:0]
   tagctrl_tag_exp::chunk_exp_t ce;
   ce.may_be_set   = 1'b0;
   ce.set_if_whole = 1'b0;
-  if (state == StServing && in_covered && tag_of.exists(chunk) && tag_of[chunk]) begin
+  ce.roundtrip    = state == StServing && in_covered && tag_of.exists(chunk);
+  if (ce.roundtrip && tag_of[chunk]) begin
     ce.may_be_set   = 1'b1;
     ce.set_if_whole = 1'b1;
   end
