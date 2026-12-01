@@ -117,6 +117,10 @@ package top_pkg;
   localparam int EntropySrcHealthTestWindowWidth = 20;
   localparam int EntropySrcEsFifoDepth           = 3;
   localparam int EntropySrcDistrFifoDepth        = 11;
+  // Set to use entropy_src's stub instead of the full block: the same registers and interrupts,
+  // with an LFSR (mixed with the noise source) in place of the health tests and the conditioner.
+  // It saves most of the block's area. Not for security use.
+  localparam bit EntropySrcStub                  = 1'b0;
 
   // Tag controller parameters
   localparam int     unsigned CapSizeBits              = 128;

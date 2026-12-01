@@ -117,6 +117,11 @@ module entropy_src
   logic [NumAlerts-1:0] stub_alert_test;
   logic [NumAlerts-1:0] stub_alert;
   logic [StubLfsrWidth-1:0] stub_lfsr_value;
+  logic stub_rng_enable;
+  logic stub_intr_es_entropy_valid;
+  logic stub_intr_es_health_test_failed;
+  logic stub_intr_es_observe_fifo_ready;
+  logic stub_intr_es_fatal_err;
 
   ///////////////////////////
   // Selecting between core and stub
@@ -125,20 +130,21 @@ module entropy_src
   assign hw2reg                               = Stub ? stub_hw2reg        : core_hw2reg;
   assign core_rst_n                           = Stub ? '0                 : rst_ni;
   assign entropy_src_hw_if_o                  = Stub ? stub_entropy_hw_if : core_entropy_hw_if;
-  assign entropy_src_rng_enable_o             = Stub ? '1                 : core_rng_enable;
+  assign entropy_src_rng_enable_o             = Stub ? stub_rng_enable    : core_rng_enable;
   assign entropy_src_xht_valid_o              = Stub ? '0                 : core_xht_valid;
   assign entropy_src_xht_bits_o               = Stub ? '0                 : core_xht_bits;
   assign entropy_src_xht_bit_sel_o            = Stub ? '0                 : core_xht_bit_sel;
   assign entropy_src_xht_health_test_window_o = Stub ? '0                 :
                                                        core_xht_health_test_window;
   assign entropy_src_xht_meta_o               = Stub ? '0                 : core_xht_meta;
-  assign intr_es_entropy_valid_o              = Stub ? stub_es_valid      :
+  assign intr_es_entropy_valid_o              = Stub ? stub_intr_es_entropy_valid :
                                                        core_intr_es_entropy_valid;
-  assign intr_es_health_test_failed_o         = Stub ? '0                 :
+  assign intr_es_health_test_failed_o         = Stub ? stub_intr_es_health_test_failed :
                                                        core_intr_es_health_test_failed;
-  assign intr_es_observe_fifo_ready_o         = Stub ? '0                 :
+  assign intr_es_observe_fifo_ready_o         = Stub ? stub_intr_es_observe_fifo_ready :
                                                        core_intr_es_observe_fifo_ready;
-  assign intr_es_fatal_err_o                  = Stub ? '0                 : core_intr_es_fatal_err;
+  assign intr_es_fatal_err_o                  = Stub ? stub_intr_es_fatal_err :
+                                                       core_intr_es_fatal_err;
   assign alert_test                           = Stub ? stub_alert_test    : core_alert_test;
   assign alert                                = Stub ? stub_alert         : core_alert;
 
@@ -162,6 +168,9 @@ module entropy_src
     .intg_err_o(intg_err_alert[1]) // Assign this alert to the fatal alert index.
   );
 
+  // The core is not instantiated in the stub: its hardened prims are DONT_TOUCH on Xilinx, so
+  // holding it in reset would leave most of it in the netlist.
+  if (!Stub) begin : gen_full
   entropy_src_core #(
     .RngBusWidth(RngBusWidth),
     .RngBusBitSelWidth(RngBusBitSelWidth),
@@ -205,30 +214,101 @@ module entropy_src
     .intr_es_observe_fifo_ready_o(core_intr_es_observe_fifo_ready),
     .intr_es_fatal_err_o(core_intr_es_fatal_err)
   );
+  end else begin : gen_stub
+    assign core_hw2reg                     = '0;
+    assign rng_fips_o                      = 1'b0;
+    assign core_entropy_hw_if              = '0;
+    assign core_xht_valid                  = 1'b0;
+    assign core_xht_bits                   = '0;
+    assign core_xht_bit_sel                = '0;
+    assign core_xht_meta                   = '0;
+    assign core_xht_health_test_window     = '0;
+    assign core_rng_enable                 = 1'b0;
+    assign core_alert                      = '0;
+    assign core_alert_test                 = '0;
+    assign core_intr_es_entropy_valid      = 1'b0;
+    assign core_intr_es_health_test_failed = 1'b0;
+    assign core_intr_es_observe_fifo_ready = 1'b0;
+    assign core_intr_es_fatal_err          = 1'b0;
+    // Inputs only the core uses.
+    logic unused_core_inputs;
+    assign unused_core_inputs = ^{core_rst_n, reg2hw, otp_en_entropy_src_fw_read_i,
+                                  otp_en_entropy_src_fw_over_i, entropy_src_hw_if_i,
+                                  entropy_src_xht_meta_i};
+  end
 
   ///////////////////////////
   // stub entropy operation
   ///////////////////////////
 
+  // The stub keeps the register interface and the software-visible behaviour of the real block,
+  // without the health tests, the conditioner or the FIFOs:
+  // - REGWEN reads 0 while the module is enabled (and when SW_REGUPD is cleared).
+  // - Interrupts go through prim_intr_hw, so INTR_ENABLE, INTR_TEST and INTR_STATE work. Only
+  //   es_entropy_valid has a hardware event; the others can be raised with INTR_TEST.
+  // - A word is available in ENTROPY_DATA from enable onwards. In boot-time mode (FIPS_ENABLE
+  //   false) the stub stops after StubBootWords reads, one 384-bit seed, as the real block does;
+  //   in FIPS mode it keeps going.
+  // - The noise source is enabled while the module is, and its bits are XORed into the LFSR, so
+  //   the output is never worse than the noise source.
+  // - Alerts are raised only by ALERT_TEST.
+  // The stub output is NOT conditioned or health tested and must not be used for security.
   assign stub_alert = '0;
-  assign stub_alert_test = '0;
   assign stub_entropy_hw_if = '{
     es_ack:  '1,
     es_bits:  {Copies{stub_lfsr_value}},
     es_fips: '1
   };
-  // once enabled, stub entropy is always available
 
   import prim_mubi_pkg::mubi4_t;
   import prim_mubi_pkg::mubi4_test_true_strict;
+  import prim_mubi_pkg::mubi4_test_false_loose;
 
   mubi4_t mubi_module_en;
   assign mubi_module_en  = mubi4_t'(reg2hw.module_enable.q);
   assign stub_es_valid = mubi4_test_true_strict(mubi_module_en);
 
   if (Stub) begin : gen_stub_entropy_src
+    localparam int unsigned StubBootWords = 12;
+    localparam int unsigned StubCntW = prim_util_pkg::vbits(StubBootWords + 1);
+
+    logic stub_fips_en, stub_data_reg_en, stub_data_rd, stub_word_avail;
+    logic [StubCntW-1:0] stub_rd_cnt_q, stub_rd_cnt_d;
+    logic stub_intr_entropy_valid_de, stub_intr_entropy_valid_d;
+    logic stub_intr_health_test_failed_de, stub_intr_health_test_failed_d;
+    logic stub_intr_observe_fifo_ready_de, stub_intr_observe_fifo_ready_d;
+    logic stub_intr_fatal_err_de, stub_intr_fatal_err_d;
+
+    assign stub_fips_en     = mubi4_test_true_strict(mubi4_t'(reg2hw.conf.fips_enable.q));
+    assign stub_data_reg_en =
+        mubi4_test_true_strict(mubi4_t'(reg2hw.conf.entropy_data_reg_enable.q));
+    assign stub_data_rd     = stub_es_valid && reg2hw.entropy_data.re;
+    assign stub_rng_enable  = stub_es_valid;
+
+    // Count the ENTROPY_DATA reads since enable; saturates at StubBootWords.
+    always_comb begin
+      stub_rd_cnt_d = stub_rd_cnt_q;
+      if (!stub_es_valid) begin
+        stub_rd_cnt_d = '0;
+      end else if (stub_data_rd && (stub_rd_cnt_q != StubCntW'(StubBootWords))) begin
+        stub_rd_cnt_d = stub_rd_cnt_q + 1'b1;
+      end
+    end
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        stub_rd_cnt_q <= '0;
+      end else begin
+        stub_rd_cnt_q <= stub_rd_cnt_d;
+      end
+    end
+
+    assign stub_word_avail = stub_es_valid && stub_data_reg_en &&
+                             (stub_fips_en || (stub_rd_cnt_q != StubCntW'(StubBootWords)));
+
     prim_lfsr #(
       .LfsrDw(StubLfsrWidth),
+      .EntropyDw(RngBusWidth),
       .StateOutDw(StubLfsrWidth)
     ) u_prim_lfsr (
       .clk_i          (clk_i),
@@ -236,27 +316,107 @@ module entropy_src
       .seed_en_i      ('0),
       .seed_i         ('0),
       .lfsr_en_i      (stub_es_valid),
-      .entropy_i      ('0),
+      .entropy_i      (entropy_src_rng_valid_i ? entropy_src_rng_bits_i : '0),
       .state_o        (stub_lfsr_value)
     );
 
-    // hardwire hw2reg inputs
     always_comb begin
       stub_hw2reg = '0;
 
-      // as long as enable is 1, do not allow registers to be written
+      // Writes to the configuration registers are locked while the module is enabled.
+      stub_hw2reg.regwen.de = 1'b1;
+      stub_hw2reg.regwen.d  = reg2hw.sw_regupd.q && mubi4_test_false_loose(mubi_module_en);
+
       stub_hw2reg.fw_ov_rd_data.d = stub_lfsr_value[31:0];
-      stub_hw2reg.entropy_data.d = stub_lfsr_value[31:0];
+      stub_hw2reg.entropy_data.d = stub_word_avail ? stub_lfsr_value[31:0] : '0;
       stub_hw2reg.debug_status.main_sm_idle.d = 1'b1;
       stub_hw2reg.main_sm_state.d = entropy_src_main_sm_pkg::Idle;
 
-      stub_hw2reg.intr_state.es_entropy_valid.de = stub_es_valid;
-      stub_hw2reg.intr_state.es_entropy_valid.d = 1'b1;
-
+      stub_hw2reg.intr_state.es_entropy_valid.de      = stub_intr_entropy_valid_de;
+      stub_hw2reg.intr_state.es_entropy_valid.d       = stub_intr_entropy_valid_d;
+      stub_hw2reg.intr_state.es_health_test_failed.de = stub_intr_health_test_failed_de;
+      stub_hw2reg.intr_state.es_health_test_failed.d  = stub_intr_health_test_failed_d;
+      stub_hw2reg.intr_state.es_observe_fifo_ready.de = stub_intr_observe_fifo_ready_de;
+      stub_hw2reg.intr_state.es_observe_fifo_ready.d  = stub_intr_observe_fifo_ready_d;
+      stub_hw2reg.intr_state.es_fatal_err.de          = stub_intr_fatal_err_de;
+      stub_hw2reg.intr_state.es_fatal_err.d           = stub_intr_fatal_err_d;
     end
+
+    prim_intr_hw #(
+      .Width(1)
+    ) u_stub_intr_hw_es_entropy_valid (
+      .clk_i                  (clk_i),
+      .rst_ni                 (rst_ni),
+      .event_intr_i           (stub_word_avail),
+      .reg2hw_intr_enable_q_i (reg2hw.intr_enable.es_entropy_valid.q),
+      .reg2hw_intr_test_q_i   (reg2hw.intr_test.es_entropy_valid.q),
+      .reg2hw_intr_test_qe_i  (reg2hw.intr_test.es_entropy_valid.qe),
+      .reg2hw_intr_state_q_i  (reg2hw.intr_state.es_entropy_valid.q),
+      .hw2reg_intr_state_de_o (stub_intr_entropy_valid_de),
+      .hw2reg_intr_state_d_o  (stub_intr_entropy_valid_d),
+      .intr_o                 (stub_intr_es_entropy_valid)
+    );
+
+    prim_intr_hw #(
+      .Width(1)
+    ) u_stub_intr_hw_es_health_test_failed (
+      .clk_i                  (clk_i),
+      .rst_ni                 (rst_ni),
+      .event_intr_i           (1'b0),
+      .reg2hw_intr_enable_q_i (reg2hw.intr_enable.es_health_test_failed.q),
+      .reg2hw_intr_test_q_i   (reg2hw.intr_test.es_health_test_failed.q),
+      .reg2hw_intr_test_qe_i  (reg2hw.intr_test.es_health_test_failed.qe),
+      .reg2hw_intr_state_q_i  (reg2hw.intr_state.es_health_test_failed.q),
+      .hw2reg_intr_state_de_o (stub_intr_health_test_failed_de),
+      .hw2reg_intr_state_d_o  (stub_intr_health_test_failed_d),
+      .intr_o                 (stub_intr_es_health_test_failed)
+    );
+
+    prim_intr_hw #(
+      .Width(1)
+    ) u_stub_intr_hw_es_observe_fifo_ready (
+      .clk_i                  (clk_i),
+      .rst_ni                 (rst_ni),
+      .event_intr_i           (1'b0),
+      .reg2hw_intr_enable_q_i (reg2hw.intr_enable.es_observe_fifo_ready.q),
+      .reg2hw_intr_test_q_i   (reg2hw.intr_test.es_observe_fifo_ready.q),
+      .reg2hw_intr_test_qe_i  (reg2hw.intr_test.es_observe_fifo_ready.qe),
+      .reg2hw_intr_state_q_i  (reg2hw.intr_state.es_observe_fifo_ready.q),
+      .hw2reg_intr_state_de_o (stub_intr_observe_fifo_ready_de),
+      .hw2reg_intr_state_d_o  (stub_intr_observe_fifo_ready_d),
+      .intr_o                 (stub_intr_es_observe_fifo_ready)
+    );
+
+    prim_intr_hw #(
+      .Width(1)
+    ) u_stub_intr_hw_es_fatal_err (
+      .clk_i                  (clk_i),
+      .rst_ni                 (rst_ni),
+      .event_intr_i           (1'b0),
+      .reg2hw_intr_enable_q_i (reg2hw.intr_enable.es_fatal_err.q),
+      .reg2hw_intr_test_q_i   (reg2hw.intr_test.es_fatal_err.q),
+      .reg2hw_intr_test_qe_i  (reg2hw.intr_test.es_fatal_err.qe),
+      .reg2hw_intr_state_q_i  (reg2hw.intr_state.es_fatal_err.q),
+      .hw2reg_intr_state_de_o (stub_intr_fatal_err_de),
+      .hw2reg_intr_state_d_o  (stub_intr_fatal_err_d),
+      .intr_o                 (stub_intr_es_fatal_err)
+    );
+
+    assign stub_alert_test[0] = reg2hw.alert_test.recov_alert.q &&
+                                reg2hw.alert_test.recov_alert.qe;
+    assign stub_alert_test[1] = reg2hw.alert_test.fatal_alert.q &&
+                                reg2hw.alert_test.fatal_alert.qe;
   end else begin : gen_stub_tieoff
     assign stub_hw2reg = '0;
     assign stub_lfsr_value = '0;
+    assign stub_rng_enable = 1'b0;
+    assign stub_alert_test = '0;
+    assign stub_intr_es_entropy_valid = 1'b0;
+    assign stub_intr_es_health_test_failed = 1'b0;
+    assign stub_intr_es_observe_fifo_ready = 1'b0;
+    assign stub_intr_es_fatal_err = 1'b0;
+    logic unused_stub_es_valid;
+    assign unused_stub_es_valid = stub_es_valid;
   end
 
   ///////////////////////////
@@ -324,170 +484,173 @@ module entropy_src
   `ASSERT_KNOWN(IntrEsObserveFifoReadyKnownO_A, intr_es_observe_fifo_ready_o)
   `ASSERT_KNOWN(IntrEsFifoErrKnownO_A, intr_es_fatal_err_o)
 
+  // The core's assertions apply only when it is instantiated.
+  if (!Stub) begin : gen_full_asserts
   // prim_count alerts
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck0_A,
-    u_entropy_src_core.u_prim_count_window_cntr,
+    gen_full.u_entropy_src_core.u_prim_count_window_cntr,
     alert_tx_o[1])
 
   for (genvar sh = 0; sh < RngBusWidth; sh = sh+1) begin : gen_bit_cntrs
     `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck1_A,
-      u_entropy_src_core.u_entropy_src_adaptp_ht.gen_cntrs[sh].u_prim_count_test_cnt,
+      gen_full.u_entropy_src_core.u_entropy_src_adaptp_ht.gen_cntrs[sh].u_prim_count_test_cnt,
       alert_tx_o[1])
   end : gen_bit_cntrs
 
   for (genvar j = 0; j < NumBucketHtInst; j = j + 1) begin : gen_symbol_match_inst_loop
     for (genvar i = 0; i < NumBuckets; i = i + 1) begin : gen_symbol_match
     `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck_A,
-      u_entropy_src_core.gen_health_test[j].u_entropy_src_bucket_ht.gen_symbol_match[i].
+      gen_full.u_entropy_src_core.gen_health_test[j].u_entropy_src_bucket_ht.gen_symbol_match[i].
       u_prim_count_bin_cntr, alert_tx_o[1])
     end : gen_symbol_match
   end : gen_symbol_match_inst_loop
 
   for (genvar sh = 0; sh < RngBusWidth; sh = sh+1) begin : gen_pair_cntrs
    `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck_A,
-     u_entropy_src_core.u_entropy_src_markov_ht.gen_cntrs[sh].u_prim_count_pair_cntr,
+     gen_full.u_entropy_src_core.u_entropy_src_markov_ht.gen_cntrs[sh].u_prim_count_pair_cntr,
      alert_tx_o[1])
   end : gen_pair_cntrs
 
   for (genvar sh = 0; sh < RngBusWidth; sh = sh+1) begin : gen_rep_cntrs
    `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck_A,
-     u_entropy_src_core.u_entropy_src_repcnt_ht.gen_cntrs[sh].u_prim_count_rep_cntr,
+     gen_full.u_entropy_src_core.u_entropy_src_repcnt_ht.gen_cntrs[sh].u_prim_count_rep_cntr,
      alert_tx_o[1])
   end : gen_rep_cntrs
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck7_A,
-    u_entropy_src_core.u_entropy_src_repcnts_ht.u_prim_count_rep_cntr,
+    gen_full.u_entropy_src_core.u_entropy_src_repcnts_ht.u_prim_count_rep_cntr,
     alert_tx_o[1])
 
   `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(CtrlMainFsmCheck_A,
-    u_entropy_src_core.u_entropy_src_main_sm.u_state_regs,
+    gen_full.u_entropy_src_core.u_entropy_src_main_sm.u_state_regs,
     alert_tx_o[1])
 
   `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(CtrlAckFsmCheck_A,
-    u_entropy_src_core.u_entropy_src_ack_sm.u_state_regs,
+    gen_full.u_entropy_src_core.u_entropy_src_ack_sm.u_state_regs,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(PipelineDepthCheck_A,
-    u_entropy_src_core.u_prim_count_pipeline_depth, alert_tx_o[1])
+    gen_full.u_entropy_src_core.u_prim_count_pipeline_depth, alert_tx_o[1])
 
   `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(SHA3FsmCheck_A,
-    u_entropy_src_core.u_sha3.u_state_regs, alert_tx_o[1])
+    gen_full.u_entropy_src_core.u_sha3.u_state_regs, alert_tx_o[1])
 
   `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(KeccakRoundFsmCheck_A,
-    u_entropy_src_core.u_sha3.u_keccak.u_state_regs, alert_tx_o[1])
+    gen_full.u_entropy_src_core.u_sha3.u_keccak.u_state_regs, alert_tx_o[1])
 
   `ASSERT_PRIM_FSM_ERROR_TRIGGER_ALERT(SHA3padFsmCheck_A,
-    u_entropy_src_core.u_sha3.u_pad.u_state_regs, alert_tx_o[1])
+    gen_full.u_entropy_src_core.u_sha3.u_pad.u_state_regs, alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(SentMsgCountCheck_A,
-    u_entropy_src_core.u_sha3.u_pad.u_sentmsg_count, alert_tx_o[1])
+    gen_full.u_entropy_src_core.u_sha3.u_pad.u_sentmsg_count, alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(RoundCountCheck_A,
-    u_entropy_src_core.u_sha3.u_keccak.u_round_count, alert_tx_o[1])
+    gen_full.u_entropy_src_core.u_sha3.u_keccak.u_round_count, alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck8_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_repcnt.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_repcnt.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck9_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_repcnts.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_repcnts.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck10_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_hi.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_hi.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck11_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_lo.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_lo.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck12_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_bucket.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_bucket.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck13_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_markov_hi.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_markov_hi.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck14_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_markov_lo.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_markov_lo.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck15_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_extht_hi.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_extht_hi.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck16_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_extht_lo.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_extht_lo.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck17_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_any_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_any_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck18_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_repcnt_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_repcnt_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck19_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_repcnts_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_repcnts_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck20_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_hi_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_hi_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck21_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_lo_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_adaptp_lo_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck22_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_bucket_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_bucket_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck23_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_markov_hi_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_markov_hi_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck24_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_markov_lo_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_markov_lo_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck25_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_extht_hi_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_extht_hi_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(CntAlertCheck26_A,
-    u_entropy_src_core.u_entropy_src_cntr_reg_extht_lo_alert_fails.u_prim_count_cntr_reg,
+    gen_full.u_entropy_src_core.u_entropy_src_cntr_reg_extht_lo_alert_fails.u_prim_count_cntr_reg,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(EsrngFifoWptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_esrng.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_esrng.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
     alert_tx_o[1])
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(EsrngFifoRptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_esrng.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_esrng.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(DistrFifoWptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_distr.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_distr.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
     alert_tx_o[1])
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(DistrFifoRptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_distr.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_distr.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(ObserveFifoWptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_observe.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_observe.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
     alert_tx_o[1])
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(ObserveFifoRptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_observe.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_observe.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
     alert_tx_o[1])
 
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(EsfinalFifoWptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_esfinal.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_esfinal.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_wptr,
     alert_tx_o[1])
   `ASSERT_PRIM_COUNT_ERROR_TRIGGER_ALERT(EsfinalFifoRptrCheck_A,
-    u_entropy_src_core.u_prim_fifo_sync_esfinal.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
+    gen_full.u_entropy_src_core.u_prim_fifo_sync_esfinal.gen_normal_fifo.u_fifo_cnt.gen_secure_ptrs.u_rptr,
     alert_tx_o[1])
+  end : gen_full_asserts
 
   // Alert assertions for reg_we onehot check
   `ASSERT_PRIM_REG_WE_ONEHOT_ERROR_TRIGGER_ALERT(RegWeOnehotCheck_A, u_reg, alert_tx_o[1])
