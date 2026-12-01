@@ -15,7 +15,7 @@ interface entropy_src_path_if ();
 
   // The hierarchical path to the entropy_src_core instance in the entropy_src instance into which
   // the interface is bound.
-  string core_path = {dut_path, ".u_entropy_src_core"};
+  string core_path = {dut_path, ".gen_full.u_entropy_src_core"};
 
   function automatic string fifo_err_path(string fifo_name, string path_name);
     return {core_path, ".", fifo_name, "_", path_name};
@@ -51,7 +51,7 @@ interface entropy_src_path_if ();
 
 // The relative hierarchical path to the entropy_src core from the entropy_src instance into which
 // the interface is bound. This matches the string in the core_path variable.
-`define CORE   entropy_src.u_entropy_src_core
+`define CORE   entropy_src.gen_full.u_entropy_src_core
 
   // Disable assertions that we expect to trigger when injecting errors
   //
