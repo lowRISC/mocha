@@ -15,6 +15,7 @@ static const uintptr_t rom_base = 0x80000ul;
 static const uintptr_t debug_module_base = 0x20000000ul;
 static const uintptr_t mailbox_base = 0x20010000ul;
 static const uintptr_t dv_window_base = 0x20020000ul;
+static const uintptr_t key_interface_base = 0x20030000ul;
 static const uintptr_t ethernet_base = 0x30000000ul;
 static const uintptr_t gpio_base = 0x40000000ul;
 static const uintptr_t clkmgr_base = 0x40020000ul;
@@ -82,6 +83,15 @@ mailbox_t mocha_system_mailbox(void)
     return (mailbox_t)create_mmio_capability(mailbox_base, 0x50u);
 #else /* !defined(__CHERI_PURE_CAPABILITY__) */
     return (mailbox_t)mailbox_base;
+#endif /* defined(__CHERI_PURE_CAPABILITY__) */
+}
+
+key_interface_t mocha_system_key_interface(void)
+{
+#if defined(__CHERI_PURE_CAPABILITY__)
+    return (key_interface_t)create_mmio_capability(key_interface_base, 0x20u);
+#else /* !defined(__CHERI_PURE_CAPABILITY__) */
+    return (key_interface_t)key_interface_base;
 #endif /* defined(__CHERI_PURE_CAPABILITY__) */
 }
 

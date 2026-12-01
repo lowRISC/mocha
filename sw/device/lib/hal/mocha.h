@@ -12,6 +12,7 @@
 #include "hal/ethernet.h"
 #include "hal/gpio.h"
 #include "hal/i2c.h"
+#include "hal/key_interface.h"
 #include "hal/mailbox.h"
 #include "hal/plic.h"
 #include "hal/pwrmgr.h"
@@ -41,6 +42,7 @@ rom_t mocha_system_rom(void);
 void *mocha_system_sram(void);
 void *mocha_system_debug_module(void);
 mailbox_t mocha_system_mailbox(void);
+key_interface_t mocha_system_key_interface(void);
 ethernet_t mocha_system_ethernet(void);
 gpio_t mocha_system_gpio(void);
 clkmgr_t mocha_system_clkmgr(void);
