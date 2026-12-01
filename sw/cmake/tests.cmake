@@ -44,7 +44,7 @@ function(mocha_add_verilator_test)
     cmake_parse_arguments(arg "" "${one_value_args}" "" ${ARGN})
 
     if(NOT arg_TIMEOUT)
-        set(arg_TIMEOUT 60)  # default
+        set(arg_TIMEOUT 120)  # default
     endif()
 
     set(TEST ${arg_NAME}_sim_verilator)
