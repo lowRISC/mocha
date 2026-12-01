@@ -1,13 +1,13 @@
 # AXI UVM Agent
 
-The AXI agent drives and monitors the manager side of an AXI4 or AXI4-Lite bus, following the AMBA AXI protocol specification, issue H.c, within the limits listed under [Not supported yet](#not-supported-yet).
+The AXI agent drives and monitors the manager side of an AXI4 or AXI4-Lite bus, following the AMBA AXI protocol specification, issue H.c, within the limits listed under [Not supported yet](#not-supported-yet) and [Not checked](#not-checked).
 `axi_agent` observes a bus: it builds a monitor, a reset monitor and a register adapter.
 `axi_mgr_agent` extends it to drive the bus as a manager, with transfer sequences and a register layering sequence, so a `uvm_reg` model can issue its accesses over AXI.
 
 `axi_if` bundles the five channel interfaces (`aw_if`, `w_if`, `b_if`, `ar_if`, `r_if`) and the shared clock and reset.
 The channel interfaces use a max-footprint approach: signals are declared at their widest.
 The bus properties are set at run time through `set_*` calls: `set_addr_width`, `set_data_width`, `set_id_width`, `set_user_width`, `set_lite` and `set_drive_x_when_idle`.
-The monitor and the drivers look only at the configured bits of each ID, address, WSTRB and USER signal, so the bits above the configured widths may be left undriven or take any value.
+The monitor, the protocol assertions and the drivers look only at the configured bits of each ID, address, WSTRB and USER signal, so the bits above the configured widths may be left undriven or take any value.
 BRESP and RRESP are two bits wide (A3.4.5).
 `set_if_mode` picks `Manager` when `axi_mgr_agent` drives the bus and `Monitor` when nothing drives it.
 An agent drives the bus only when the interface is in its mode, and observes it otherwise.
@@ -82,3 +82,43 @@ It reports a burst or an error response with status `UVM_NOT_OK`.
 
 An exclusive write answered OKAY by a subordinate that supports exclusive accesses has failed and left memory unchanged (A7.2.3, A7.2.5).
 Call `set_exclusive_support(1)` on the adapter that feeds the predictor when the subordinate supports them, and the adapter reports such a write as `UVM_NOT_OK`.
+
+## Protocol assertions
+
+`sva/axi_mgr_protocol_sva_if.sv` checks what a manager must do and `sva/axi_sub_protocol_sva_if.sv` what a subordinate must do.
+`sva/axi_mgr_protocol_bind.sv` and `sva/axi_sub_protocol_bind.sv` bind them into every `axi_if`.
+Elaborate both bind modules as top-level modules, through `sim_tops` or the `design` statement of a configuration as `hw/top_chip/dv/tb/tb_cfg.sv` does, and depend on `lowrisc:mocha_dv:axi_agent_sva`.
+They take the bus widths and the AXI4-Lite property from the `axi_if` they are bound into, and look only at the configured bits of each signal.
+Their settings are `axi_if` functions too, with one setting for the checks on the manager's outputs and one for those on the subordinate's:
+
+- `set_mgr_disable_sva` and `set_sub_disable_sva` turn the checks off, for a negative test.
+- `set_mgr_max_ready_wait` and `set_sub_max_ready_wait` bound how many edges a VALID may wait for that side's READY, so a handshake after exactly that many passes.
+  The default, 0, leaves it unbounded.
+- `set_mgr_max_output_delay_ps` and `set_sub_max_output_delay_ps` set how long after a rising edge that side's outputs may change, for a model that drives them after the edge.
+  The default, 0, allows a change only in the time step of the edge.
+- `set_max_reset_release_delay_ps` does the same for ARESETn.
+
+They check:
+
+- VALID held until its handshake, and the payload stable while it waits, on the byte lanes that carry data (A3.2.1).
+- VALID low at every edge of a reset and at the first edge after it (A3.1.2).
+- Outputs that change, and ARESETn that rises, only in the time step of a rising edge or within the configured delay after it (A3.1.1, A3.1.2).
+  Changes while ARESETn is low are not checked.
+- VALID known, READY known while its VALID is high, and while VALID is high the request's ID, address, length, size, burst, lock and cache, WSTRB and WLAST, and the response's ID, xRESP and RLAST known.
+- Legal requests: burst rules, legal AxCACHE and the exclusive access restrictions, and AXI4-Lite single transfers (A3.4.1, A4.4, A7.2.4, B1.1).
+- WSTRB only on the byte lanes of each beat, and WLAST and RLAST on the last beat only, also on a beat still waiting for READY (A3.4.4, A3.2.2).
+- No exclusive write while the exclusive read of its sequence is open, that is a read with the same ID, address, region, length, size, burst, cache and protection (A7.2.2, A7.2.4).
+  This counts a read accepted at the edge where the write's AW appears, and takes a write whose W data comes before its AW as started by that data, so only reads open by then count (A3.3).
+- The same AxREGION for every request to a 4KB page on each channel (A8.2.1).
+- B only for a write whose data is complete, R only for an outstanding read with that ID (A3.3.1).
+- EXOKAY only for an exclusive access, also on a response still waiting for READY, no mix of OKAY and EXOKAY in one read, and no EXOKAY on AXI4-Lite (A7.2.5, B1.1.1).
+- Write data known on its strobed byte lanes while WVALID is high, and read data known on the byte lanes of a beat that succeeded.
+
+The time window on output changes and the knownness checks go beyond H.c, which defines neither.
+
+### Not checked
+
+- Combinatorial paths from inputs to outputs (A3.1.1), which a simulation checker cannot see.
+- Whether AxPROT, AxQOS, AxREGION and the USER signals are known.
+- Which of several same-ID requests a response belongs to: the assertions pair responses with requests in order within an ID (A5.1), and only a check of the data, such as a scoreboard, sees a subordinate that answers them out of order.
+- Whether AxCACHE takes an exclusive access to the subordinate monitoring it (A7.2.4).
