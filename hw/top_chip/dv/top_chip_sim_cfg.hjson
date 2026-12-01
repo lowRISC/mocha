@@ -471,6 +471,20 @@
                  "+ChipMemDRAM_image_file={run_dir}/axi_xbar_smoketest_cheri.vmem",
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
+    {
+      name: key_interface_smoke
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["key_interface_smoketest_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/key_interface_smoketest_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: key_interface_smoke_cheri
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["key_interface_smoketest_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/key_interface_smoketest_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
   ]
 
   // List of regressions.
@@ -528,6 +542,8 @@
         "tl_xbar_smoke",
         "axi_xbar_smoke",
         "axi_xbar_smoke_cheri",
+        "key_interface_smoke",
+        "key_interface_smoke_cheri",
       ]
     }
     {
@@ -663,6 +679,13 @@
       tests: [
         "kmac_rom_app_test",
         "kmac_rom_app_test_cheri"
+      ]
+    }
+    {
+      name: key_interface
+      tests: [
+        "key_interface_smoke",
+        "key_interface_smoke_cheri"
       ]
     }
   ]
