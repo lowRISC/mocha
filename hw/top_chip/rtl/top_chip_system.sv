@@ -145,7 +145,7 @@ module top_chip_system #(
     AxiIdUsedSlvPorts:  32'd1,
     UniqueIds:          1'b0,
     AxiAddrWidth:       int'(top_pkg::AxiAddrWidth),
-    AxiDataWidth:       int'(top_pkg::AxiDataWidth / 8), // In bytes
+    AxiDataWidth:       int'(top_pkg::AxiDataWidth),
     NoAddrRules:        int'(top_pkg::AxiXbarDevices)
   };
 
