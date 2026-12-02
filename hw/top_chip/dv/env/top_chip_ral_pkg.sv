@@ -19,7 +19,7 @@ package top_chip_ral_pkg;
   import rv_timer_ral_pkg::*;
   import spi_device_ral_pkg::*;
   import spi_host_ral_pkg::*;
-  import uart_ral_pkg::*;
+  import uart16550_main_ral_pkg::*;
 
   // Macro includes
   `include "uvm_macros.svh"

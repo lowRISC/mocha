@@ -147,7 +147,7 @@ function void top_chip_dv_tl_xbar_smoke_vseq::build_targets();
   targets[cfg.ral.rv_timer]      = cfg.ral.rv_timer.cfg0;
   targets[cfg.ral.spi_device]    = cfg.ral.spi_device.intr_enable;
   targets[cfg.ral.spi_host]      = cfg.ral.spi_host.intr_enable;
-  targets[cfg.ral.uart]          = cfg.ral.uart.intr_enable;
+  targets[cfg.ral.uart16550]     = cfg.ral.uart16550.scr;
 
   excl_waivers[cfg.ral.clkmgr.jitter_enable] =
       "the test only writes MuBi True then False, the exclusion guards against random values";
