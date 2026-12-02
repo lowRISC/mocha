@@ -18,18 +18,18 @@ class top_chip_reg_block extends dv_base_reg_block;
 
   // One register block per xbar_peri device, named after its IP block. rom_ctrl's name also carries
   // the interface, as topgen names it.
-  clkmgr_reg_block        clkmgr;
-  entropy_src_reg_block   entropy_src;
-  gpio_reg_block          gpio;
-  i2c_reg_block           i2c;
-  pwrmgr_reg_block        pwrmgr;
-  rom_ctrl_regs_reg_block rom_ctrl_regs;
-  rstmgr_reg_block        rstmgr;
-  rv_plic_reg_block       rv_plic;
-  rv_timer_reg_block      rv_timer;
-  spi_device_reg_block    spi_device;
-  spi_host_reg_block      spi_host;
-  uart_reg_block          uart;
+  clkmgr_reg_block         clkmgr;
+  entropy_src_reg_block    entropy_src;
+  gpio_reg_block           gpio;
+  i2c_reg_block            i2c;
+  pwrmgr_reg_block         pwrmgr;
+  rom_ctrl_regs_reg_block  rom_ctrl_regs;
+  rstmgr_reg_block         rstmgr;
+  rv_plic_reg_block        rv_plic;
+  rv_timer_reg_block       rv_timer;
+  spi_device_reg_block     spi_device;
+  spi_host_reg_block       spi_host;
+  uart16550_main_reg_block uart16550;
 
   // Standard SV/UVM methods
   extern function new(string name = "", int has_coverage = UVM_NO_COVERAGE);
@@ -101,8 +101,16 @@ function void top_chip_reg_block::build(uvm_reg_addr_t base_addr, csr_excl_item 
   spi_host = spi_host_reg_block::type_id::create("spi_host");
   add_block(spi_host, "spi_host", base_addr + ADDR_SPACE_SPI_HOST, csr_excl);
 
-  uart = uart_reg_block::type_id::create("uart");
-  add_block(uart, "uart", base_addr + ADDR_SPACE_UART, csr_excl);
+  uart16550 = uart16550_main_reg_block::type_id::create("uart16550");
+  add_block(uart16550, "uart", base_addr + ADDR_SPACE_UART, csr_excl);
+
+  // UART 16550 does not use reggen for internal registers, so the HDL paths in the RAL
+  // assuming existence of reggen u_reg are all incorrect.
+  //
+  // Override HDL path of the SCR register accessed in tl_xbar_smoke
+  // TODO(lowRISC/mocha#864): override HDL paths for all other UART 16550 registers
+  uart16550.scr.clear_hdl_path("ALL");
+  uart16550.scr.add_hdl_path_slice("u_reg_translate.scr_q", 0, 8, 0, "BkdrRegPathRtl");
 endfunction : build
 
 function void top_chip_reg_block::add_block(dv_base_reg_block blk,

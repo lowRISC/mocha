@@ -85,11 +85,11 @@ generate:
       ip_hjson: ../../../vendor/lowrisc_ip/ip/spi_host/data/spi_host.hjson
     position: prepend
 
-  ral_uart:
+  ral_uart16550:
     generator: ralgen
     parameters:
-      name: uart
-      ip_hjson: ../../../vendor/lowrisc_ip/ip/uart/data/uart.hjson
+      name: uart16550
+      ip_hjson: ../../../vendor/uart_16550/hw/ip/uart16550/data/uart16550_main.hjson
     position: prepend
 
 targets:
@@ -106,4 +106,4 @@ targets:
       - ral_rv_timer
       - ral_spi_device
       - ral_spi_host
-      - ral_uart
+      - ral_uart16550
