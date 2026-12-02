@@ -117,6 +117,20 @@
 
     }
     {
+      name: rv_plic_all_irqs_test
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["rv_plic_all_irqs_test_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/rv_plic_all_irqs_test_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: rv_plic_all_irqs_test_cheri
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["rv_plic_all_irqs_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/rv_plic_all_irqs_test_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: rv_timer_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["timer_smoketest_vanilla:5" "bootrom:5"]
@@ -484,6 +498,8 @@
         "uart_tx_rx_cheri",
         "rv_plic_smoke",
         "rv_plic_smoke_cheri",
+        "rv_plic_all_irqs_test",
+        "rv_plic_all_irqs_test_cheri",
         "rv_timer_smoke",
         "rv_timer_smoke_cheri",
         "rv_timer_irq",
@@ -543,7 +559,9 @@
       name: rv_plic
       tests: [
         "rv_plic_smoke",
-        "rv_plic_smoke_cheri"
+        "rv_plic_smoke_cheri",
+        "rv_plic_all_irqs_test",
+        "rv_plic_all_irqs_test_cheri"
       ]
     }
     {
