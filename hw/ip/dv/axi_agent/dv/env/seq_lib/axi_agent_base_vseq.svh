@@ -31,6 +31,26 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   int unsigned m_max_len     = 255;
   int unsigned m_long_pct    = 5;
 
+  // Enable a response policy sequence, disabled by default to exercise configuration-only responses
+  bit m_run_rsp_seq = 1'b0;
+
+  // Response policy latency bounds and error percentage
+  int unsigned m_latency_min = 0;
+  int unsigned m_latency_max = 0;
+  int unsigned m_error_pct   = 0;
+
+  // Accept B and R with fixed READY timing: before VALID for back-to-back responses, or
+  // m_response_ready_delay edges after VALID when that is nonzero. Otherwise randomize READY timing
+  // per transfer.
+  bit          m_ready_for_responses  = 1'b0;
+  int unsigned m_response_ready_delay = 0;
+
+  // Set to make run_workers stop after the transfers in flight
+  bit m_stop_workers = 1'b0;
+
+  // Response sequences, retained for post_start cleanup
+  protected axi_sub_rsp_seq m_rsp_seqs[$];
+
   // The byte ranges of the transfers in flight
   local addr_t m_busy_lo[$];
   local addr_t m_busy_hi[$];
@@ -38,8 +58,13 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   // Standard SV/UVM methods
   extern function new(string name = "");
   extern task body();
+  extern task post_start();
 
   // Class specific methods
+
+  // Start a response sequence that stops after num_items when nonzero and otherwise runs until
+  // stopped
+  extern protected task run_rsp_seq_nonblocking(int unsigned num_items = 0);
 
   // Wait until reset is released and a clock edge has passed since, with the bus still out of reset
   // at that edge
@@ -81,6 +106,9 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   // delayed READY, and apply the subordinate configurations
   extern protected function void set_sub_ready(bit random_ready);
 
+  // A READY policy that holds READY low until delay edges after the first that sees VALID waiting
+  extern protected function ready_policy_t ready_after(int unsigned delay);
+
   // Copy the subordinate configurations into the agents after changing them (see
   // axi_sub_agent::apply_cfg)
   extern protected function void apply_sub_cfgs();
@@ -98,8 +126,33 @@ function axi_agent_base_vseq::new(string name = "");
 endfunction : new
 
 task axi_agent_base_vseq::body();
+  if (m_run_rsp_seq && m_rsp_seqs.size() == 0) begin
+    run_rsp_seq_nonblocking();
+  end
   run_workers();
 endtask : body
+
+task axi_agent_base_vseq::post_start();
+  foreach (m_rsp_seqs[i]) begin
+    m_rsp_seqs[i].stop();
+  end
+  super.post_start();
+endtask : post_start
+
+task axi_agent_base_vseq::run_rsp_seq_nonblocking(int unsigned num_items = 0);
+  axi_sub_rsp_seq seq = axi_sub_rsp_seq::type_id::create("rsp_seq");
+
+  seq.m_latency_min = m_latency_min;
+  seq.m_latency_max = m_latency_max;
+  seq.m_error_pct   = m_error_pct;
+  seq.m_num_items   = num_items;
+  m_rsp_seqs.push_back(seq);
+
+  cfg.m_rsp_seqs.push_back(seq);
+  fork
+    seq.start(p_sequencer.m_sub_sequencer);
+  join_none
+endtask : run_rsp_seq_nonblocking
 
 task axi_agent_base_vseq::wait_ready();
   // Reset is asserted between edges, so check it again at the edge
@@ -168,6 +221,18 @@ task axi_agent_base_vseq::send(input axi_agent_rand_req req, input bit is_write,
   seq = axi_transfer_seq::type_id::create("seq");
   seq.set_bus_properties(p_sequencer.m_mgr_agent.get_vif());
   seq.m_partial_strb_pct = m_partial_strb_pct;
+  if (m_ready_for_responses) begin
+    int unsigned ready_first_pct = (m_response_ready_delay == 0) ? 100 : 0;
+
+    seq.m_b_accept.m_use_fixed_ready_without_valid_pct = 1'b1;
+    seq.m_b_accept.m_fixed_ready_without_valid_pct     = ready_first_pct;
+    seq.m_b_accept.m_use_fixed_valid_to_ready_delay    = 1'b1;
+    seq.m_b_accept.m_fixed_valid_to_ready_delay        = m_response_ready_delay;
+    seq.m_r_accept.m_use_fixed_ready_without_valid_pct = 1'b1;
+    seq.m_r_accept.m_fixed_ready_without_valid_pct     = ready_first_pct;
+    seq.m_r_accept.m_use_fixed_valid_to_ready_delay    = 1'b1;
+    seq.m_r_accept.m_fixed_valid_to_ready_delay        = m_response_ready_delay;
+  end
   `DV_CHECK_RANDOMIZE_WITH_FATAL(seq,
                                  m_write  == local::is_write;
                                  m_req.m_id     == local::req.m_id;
@@ -295,7 +360,7 @@ task axi_agent_base_vseq::run_workers();
       for (int unsigned w = 0; w < m_num_workers; w++) begin
         fork
           begin
-            for (int unsigned t = 0; t < num_trans; t++) begin
+            for (int unsigned t = 0; t < num_trans && !m_stop_workers; t++) begin
               random_txn();
             end
           end
@@ -325,6 +390,15 @@ function void axi_agent_base_vseq::set_sub_ready(bit random_ready);
   cfg.m_sub_agent_cfg.m_ar_ready = policies[2];
   apply_sub_cfgs();
 endfunction : set_sub_ready
+
+function axi_agent_base_vseq::ready_policy_t axi_agent_base_vseq::ready_after(int unsigned delay);
+  ready_policy_t policy;
+
+  policy.ready_before_valid_pct = 0;
+  policy.min_valid_to_ready     = delay;
+  policy.max_valid_to_ready     = delay;
+  return policy;
+endfunction : ready_after
 
 function void axi_agent_base_vseq::apply_sub_cfgs();
   p_sequencer.m_sub_agent.apply_cfg();

@@ -104,6 +104,7 @@ function void axi_agent_env::connect_phase(uvm_phase phase);
     virtual_sequencer.m_mgr_agent     = m_mgr_agent;
     virtual_sequencer.m_sub_agent     = m_sub_agent;
     virtual_sequencer.m_mgr_sequencer = m_mgr_agent.get_sequencer();
+    virtual_sequencer.m_sub_sequencer = m_sub_agent.get_sequencer();
     virtual_sequencer.m_mgr_driver_txn_port.connect(
         scoreboard.m_mgr_driver_txn_fifo.analysis_export);
   end

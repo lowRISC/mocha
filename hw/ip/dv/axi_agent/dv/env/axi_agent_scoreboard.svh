@@ -36,8 +36,14 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   local axi_mon_item      m_mon_txns[2][id_t][$];
   local axi_agent_mgr_txn m_drv_txns[2][id_t][$];
 
-  // Unanswered subordinate acceptances per direction and ID
-  local axi_sub_txn m_accepts[2][id_t][$];
+  // Unanswered subordinate acceptances per direction and ID, and sequence policies in assignment
+  // order
+  local axi_sub_txn      m_accepts[2][id_t][$];
+  local axi_sub_rsp_item m_applied[$];
+
+  // When the subordinate agent last accepted a write, if it has
+  local bit  m_write_accepted;
+  local time m_last_write_accept;
 
   // Unpaired completions from both ends, per direction and ID
   local axi_mon_item m_link_mgr[2][id_t][$];
@@ -116,6 +122,9 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   // Pair records with monitored transactions and compare them
   extern local function void compare_mgr_driver_txns(bit dir, id_t id);
   extern local function void compare_txn(axi_agent_mgr_txn txn, axi_mon_item item);
+
+  // Check that subordinate transactions received sequence policies in supply order
+  extern local function void check_applied_policies();
 
   // Compare what the bus wrote with what the subordinate agent holds
   extern local function void check_memory();
@@ -307,6 +316,17 @@ endfunction : on_sub_request
 
 function void axi_agent_scoreboard::on_sub_accept(axi_sub_txn rec);
   m_accepts[rec.m_is_write][id_t'(rec.m_req.m_id)].push_back(rec);
+  if (rec.m_policy_from_seq) begin
+    m_applied.push_back(rec.m_policy);
+  end
+
+  // AW and AR accepted at the same edge
+  if (rec.m_is_write) begin
+    m_write_accepted    = 1'b1;
+    m_last_write_accept = $time;
+  end else if (m_write_accepted && m_last_write_accept == $time) begin
+    count("same_edge_accepts");
+  end
 endfunction : on_sub_accept
 
 function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
@@ -404,9 +424,11 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
   count("writes_checked");
   sub_burst(lite, item.m_awlen, item.m_awsize, item.m_awburst, len, size, burst);
 
-  // An AXI4-Lite subordinate may reject partial strobes (H.c B1.1.3)
-  if (lite && sub_cfg.m_lite_strb_policy == AxiLiteStrbErrorPartial &&
-      item.m_wstrb[0] !== low_bits(bus_bytes)) begin
+  // Response priority: policy error, then rejected AXI4-Lite strobes
+  if (policy.m_force_error) begin
+    exp_resp = policy.m_error_resp;
+  end else if (lite && sub_cfg.m_lite_strb_policy == AxiLiteStrbErrorPartial &&
+               item.m_wstrb[0] !== low_bits(bus_bytes)) begin
     exp_resp = RespSlverr;
   end else begin
     exp_resp = RespOkay;
@@ -460,19 +482,30 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
   bit [AxiLenWidth-1:0]   len;
   bit [AxiSizeWidth-1:0]  size;
   bit [AxiBurstWidth-1:0] burst;
+  axi_resp_e              exp_resp[$];
 
   count("reads_checked");
   sub_burst(lite, item.m_arlen, item.m_arsize, item.m_arburst, len, size, burst);
+
+  // Each beat takes the policy error
+  for (int unsigned n = 0; n < item.m_rdata.size(); n++) begin
+    if (policy.m_force_error) begin
+      exp_resp.push_back(policy.m_error_resp);
+    end else begin
+      exp_resp.push_back(RespOkay);
+    end
+  end
 
   for (int unsigned n = 0; n < item.m_rdata.size(); n++) begin
     addr_t       beat_addr;
     int unsigned lower, upper;
 
-    if (item.m_rresp[n][1:0] !== RespOkay) begin
+    if (item.m_rresp[n][1:0] !== exp_resp[n]) begin
       `uvm_error(get_full_name(),
-                 $sformatf({"R beat %0d of %0s at the subordinate has RRESP %0d, but OKAY was ",
+                 $sformatf({"R beat %0d of %0s at the subordinate has RRESP %0d, but %0d was ",
                             "expected (policy %0s)."},
-                           n, item.convert2string(), item.m_rresp[n], policy.convert2string()))
+                           n, item.convert2string(), item.m_rresp[n], exp_resp[n],
+                           policy.convert2string()))
     end
     if ((item.m_ruser[n] & low_bits(cfg.m_sub_ruser_width)) !==
         (policy.m_ruser & low_bits(cfg.m_sub_ruser_width))) begin
@@ -482,6 +515,10 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
                            n, item.convert2string(), item.m_ruser[n], policy.m_ruser))
     end
 
+    // Error responses leave data unspecified
+    if (exp_resp[n][1]) begin
+      continue;
+    end
     beat_lanes(item.m_araddr, size, len, burst, bus_bytes, n, beat_addr, lower, upper);
     for (int unsigned lane = 0; lane < bus_bytes; lane++) begin
       addr_t      byte_addr = beat_addr - (beat_addr % bus_bytes) + lane;
@@ -719,6 +756,39 @@ function void axi_agent_scoreboard::compare_txn(axi_agent_mgr_txn txn, axi_mon_i
   end
 endfunction : compare_txn
 
+function void axi_agent_scoreboard::check_applied_policies();
+  axi_sub_rsp_item sent[$];
+  int unsigned     num_applied = m_applied.size();
+
+  foreach (cfg.m_rsp_seqs[s]) begin
+    foreach (cfg.m_rsp_seqs[s].m_sent_items[k]) begin
+      sent.push_back(cfg.m_rsp_seqs[s].m_sent_items[k]);
+    end
+  end
+  count("policies_applied", num_applied);
+
+  // At most two policies are prefetched: one in the mailbox and one waiting for space
+  if (num_applied > sent.size() || sent.size() - num_applied > 2) begin
+    `uvm_error(get_full_name(),
+               $sformatf({"The subordinate gave %0d policy items from its sequences to ",
+                          "transactions, but the sequences supplied %0d."},
+                         num_applied, sent.size()))
+  end
+  for (int unsigned k = 0; k < num_applied && k < sent.size(); k++) begin
+    axi_sub_rsp_item applied = m_applied[k];
+
+    if (applied.m_latency != sent[k].m_latency ||
+        applied.m_force_error != sent[k].m_force_error ||
+        (applied.m_force_error && applied.m_error_resp != sent[k].m_error_resp) ||
+        applied.m_buser != sent[k].m_buser || applied.m_ruser != sent[k].m_ruser) begin
+      `uvm_error(get_full_name(),
+                 $sformatf({"The subordinate gave policy item %0d as %0s, but its sequences ",
+                            "supplied %0s."},
+                           k, applied.convert2string(), sent[k].convert2string()))
+    end
+  end
+endfunction : check_applied_policies
+
 function void axi_agent_scoreboard::check_memory();
   axi_mem_model_t mem = cfg.m_sub_agent_cfg.m_mem;
 
@@ -757,6 +827,26 @@ function int unsigned axi_agent_scoreboard::get_count(string name);
     return m_counts[name];
   end
   case (name)
+    "aw_handshakes":          return probe.m_aw_handshakes;
+    "w_handshakes":           return probe.m_w_handshakes;
+    "b_handshakes":           return probe.m_b_handshakes;
+    "ar_handshakes":          return probe.m_ar_handshakes;
+    "r_handshakes":           return probe.m_r_handshakes;
+    "aw_stalls":              return probe.m_aw_stalls;
+    "w_stalls":               return probe.m_w_stalls;
+    "b_stalls":               return probe.m_b_stalls;
+    "ar_stalls":              return probe.m_ar_stalls;
+    "r_stalls":               return probe.m_r_stalls;
+    "aw_ready_first":         return probe.m_aw_ready_first;
+    "w_ready_first":          return probe.m_w_ready_first;
+    "b_ready_first":          return probe.m_b_ready_first;
+    "ar_ready_first":         return probe.m_ar_ready_first;
+    "r_ready_first":          return probe.m_r_ready_first;
+    "aw_back_to_back":        return probe.m_aw_back_to_back;
+    "w_back_to_back":         return probe.m_w_back_to_back;
+    "b_back_to_back":         return probe.m_b_back_to_back;
+    "ar_back_to_back":        return probe.m_ar_back_to_back;
+    "r_back_to_back":         return probe.m_r_back_to_back;
     "fixed_bursts":           return probe.m_fixed_bursts;
     "incr_bursts":            return probe.m_incr_bursts;
     "wrap_bursts":            return probe.m_wrap_bursts;
@@ -767,6 +857,11 @@ function int unsigned axi_agent_scoreboard::get_count(string name);
     "slverr_responses":       return probe.m_slverr_responses;
     "decerr_responses":       return probe.m_decerr_responses;
     "exokay_responses":       return probe.m_exokay_responses;
+    "write_reorders":         return probe.m_write_reorders;
+    "read_reorders":          return probe.m_read_reorders;
+    "same_id_requests":       return probe.m_same_id_requests;
+    "interleaved_r_beats":    return probe.m_interleaved_r_beats;
+    "resets":                 return probe.m_resets;
     default: begin
       return 0;
     end
@@ -857,6 +952,8 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
       end
     end
   end
+
+  check_applied_policies();
 
   // Reject empty traffic runs that would pass without exercising checks
   if (get_count("writes_checked") == 0 || get_count("reads_checked") == 0) begin

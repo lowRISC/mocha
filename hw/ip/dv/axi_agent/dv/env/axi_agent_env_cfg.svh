@@ -33,6 +33,9 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   // Expect a sequence record for every manager transfer (disabled for direct channel sequences)
   bit m_mgr_records = 1'b1;
 
+  // Response policy sequences in start order, for scoreboard policy-order checks
+  axi_sub_rsp_seq m_rsp_seqs[$];
+
   // Minimum activity counts checked in check_phase (see axi_agent_scoreboard::get_count)
   int unsigned m_min_counts[string];
 

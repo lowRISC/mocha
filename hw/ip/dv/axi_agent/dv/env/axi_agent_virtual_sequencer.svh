@@ -17,6 +17,9 @@ class axi_agent_virtual_sequencer extends dv_base_virtual_sequencer #(
   // The manager agent's transfer sequencer
   axi_txn_sequencer_t m_mgr_sequencer;
 
+  // The subordinate agent's response policy sequencer
+  axi_sub_rsp_sequencer_t m_sub_sequencer;
+
   // Manager sequence results for comparison with monitor observations
   uvm_analysis_port #(axi_agent_mgr_txn) m_mgr_driver_txn_port;
 
