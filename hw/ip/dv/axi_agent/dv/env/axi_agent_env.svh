@@ -17,7 +17,7 @@ class axi_agent_env extends dv_base_env #(
   axi_mgr_agent m_mgr_agents[];
   axi_sub_agent m_sub_agents[];
 
-  // First endpoints
+  // First endpoints (all links except the crossbar have one of each)
   axi_mgr_agent m_mgr_agent;
   axi_sub_agent m_sub_agent;
 

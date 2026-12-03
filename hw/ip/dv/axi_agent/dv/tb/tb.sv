@@ -17,6 +17,9 @@
 //                    mode, 64 bit data
 //   lite_to_axi      pulp_axi AXI4-Lite driver to pulp_axi axi_lite_to_axi to subordinate agent,
 //                    32 bit data
+//   xbar             two manager agents to pulp_axi axi_xbar, with the transaction limits of
+//                    mocha's crossbar, to three subordinate agents, 64 bit data and address, 4 bit
+//                    IDs widened to 5
 //
 // pulp_axi applies at 2ns and samples at 8ns after each rising edge of a 10ns clock, avoiding races
 // with agent clocking blocks. The protocol assertions let the side that a pulp_axi model drives
@@ -41,7 +44,9 @@ module tb;
   localparam int unsigned ApplTimePs = ApplTime / 1ps;
 
   typedef logic [31:0] addr_t;
+  typedef logic [63:0] addr64_t;
   typedef logic [1:0]  user_t;
+  typedef logic [3:0]  id4_t;
   typedef logic [4:0]  id5_t;
   typedef logic [63:0] data64_t;
   typedef logic [7:0]  strb64_t;
@@ -51,6 +56,8 @@ module tb;
   `AXI_TYPEDEF_ALL(axi64, addr_t, id5_t, data64_t, strb64_t, user_t)
   `AXI_TYPEDEF_ALL(axi32_id0, addr_t, logic [0:0], data32_t, strb32_t, user_t)
   `AXI_TYPEDEF_ALL(axi64_id0, addr_t, logic [0:0], data64_t, strb64_t, user_t)
+  `AXI_TYPEDEF_ALL(xbar_mgr, addr64_t, id4_t, data64_t, strb64_t, user_t)
+  `AXI_TYPEDEF_ALL(xbar_sub, addr64_t, id5_t, data64_t, strb64_t, user_t)
   `AXI_LITE_TYPEDEF_ALL(lite32, addr_t, data32_t, strb32_t)
   `AXI_LITE_TYPEDEF_ALL(lite64, addr_t, data64_t, strb64_t)
 
@@ -113,7 +120,7 @@ module tb;
 
   wire agent_clk, agent_rst_n, pm_clk, pm_rst_n, pl_clk, pl_rst_n, sm_clk, sm_rst_n;
   wire rs_clk, rs_rst_n, ls_clk, ls_rst_n, lr_clk, lr_rst_n, br_clk, br_rst_n;
-  wire lt_clk, lt_rst_n;
+  wire lt_clk, lt_rst_n, xb_clk, xb_rst_n;
   clk_rst_if agent_clk_rst_if (.clk(agent_clk), .rst_n(agent_rst_n));
   clk_rst_if pm_clk_rst_if    (.clk(pm_clk),    .rst_n(pm_rst_n));
   clk_rst_if pl_clk_rst_if    (.clk(pl_clk),    .rst_n(pl_rst_n));
@@ -123,6 +130,7 @@ module tb;
   clk_rst_if lr_clk_rst_if    (.clk(lr_clk),    .rst_n(lr_rst_n));
   clk_rst_if br_clk_rst_if    (.clk(br_clk),    .rst_n(br_rst_n));
   clk_rst_if lt_clk_rst_if    (.clk(lt_clk),    .rst_n(lt_rst_n));
+  clk_rst_if xb_clk_rst_if    (.clk(xb_clk),    .rst_n(xb_rst_n));
 
   // Cross-wire two interfaces so each agent owns its driven side, because if_mode permits only one
   // active role per instance. Leave the undriven side at 'z.
@@ -669,6 +677,89 @@ module tb;
     end
   end
 
+  // xbar: two managers and three subordinates through axi_xbar, with the transaction limits,
+  // latency mode and pipeline of mocha's crossbar
+  localparam axi_pkg::xbar_cfg_t XbarCfg = '{
+    NoSlvPorts:         XbarNumMgrs,
+    NoMstPorts:         XbarNumSubs,
+    MaxMstTrans:        32'd10,
+    MaxSlvTrans:        32'd6,
+    FallThrough:        1'b0,
+    LatencyMode:        axi_pkg::CUT_ALL_AX,
+    PipelineStages:     32'd1,
+    AxiIdWidthSlvPorts: XbarMgrIdBits,
+    AxiIdUsedSlvPorts:  32'd1,
+    UniqueIds:          1'b0,
+    AxiAddrWidth:       32'd64,
+    AxiDataWidth:       32'd64,
+    NoAddrRules:        XbarNumSubs
+  };
+
+  xbar_mgr_req_t  [XbarNumMgrs-1:0] xb_mgr_req;
+  xbar_mgr_resp_t [XbarNumMgrs-1:0] xb_mgr_resp;
+  xbar_sub_req_t  [XbarNumSubs-1:0] xb_sub_req;
+  xbar_sub_resp_t [XbarNumSubs-1:0] xb_sub_resp;
+  axi_pkg::xbar_rule_64_t [XbarNumSubs-1:0] xb_addr_map;
+
+  for (genvar s = 0; s < XbarNumSubs; s++) begin : gen_xb_rules
+    assign xb_addr_map[s] = '{
+      idx:        s,
+      start_addr: AxiWinBase + s * XbarSubBytes,
+      end_addr:   AxiWinBase + (s + 1) * XbarSubBytes
+    };
+  end
+
+  `AXI_AGENT_VIP(u_xb_mgr0, xbar_mgr_req_t, xbar_mgr_resp_t, XbarMgrIdBits, 64, 64, 1'b0, Manager,
+                 xb_clk, xb_rst_n);
+  `AXI_AGENT_VIP(u_xb_mgr1, xbar_mgr_req_t, xbar_mgr_resp_t, XbarMgrIdBits, 64, 64, 1'b0, Manager,
+                 xb_clk, xb_rst_n);
+  `AXI_AGENT_VIP(u_xb_sub0, xbar_sub_req_t, xbar_sub_resp_t, XbarMgrIdBits + 1, 64, 64, 1'b0,
+                 Subordinate, xb_clk, xb_rst_n);
+  `AXI_AGENT_VIP(u_xb_sub1, xbar_sub_req_t, xbar_sub_resp_t, XbarMgrIdBits + 1, 64, 64, 1'b0,
+                 Subordinate, xb_clk, xb_rst_n);
+  `AXI_AGENT_VIP(u_xb_sub2, xbar_sub_req_t, xbar_sub_resp_t, XbarMgrIdBits + 1, 64, 64, 1'b0,
+                 Subordinate, xb_clk, xb_rst_n);
+  assign xb_mgr_req[0]      = u_xb_mgr0.axi_req;
+  assign xb_mgr_req[1]      = u_xb_mgr1.axi_req;
+  assign u_xb_mgr0.axi_resp = xb_mgr_resp[0];
+  assign u_xb_mgr1.axi_resp = xb_mgr_resp[1];
+  assign u_xb_sub0.axi_req  = xb_sub_req[0];
+  assign u_xb_sub1.axi_req  = xb_sub_req[1];
+  assign u_xb_sub2.axi_req  = xb_sub_req[2];
+  assign xb_sub_resp[0]     = u_xb_sub0.axi_resp;
+  assign xb_sub_resp[1]     = u_xb_sub1.axi_resp;
+  assign xb_sub_resp[2]     = u_xb_sub2.axi_resp;
+
+  axi_xbar #(
+    .Cfg          (XbarCfg                ),
+    .ATOPs        (1'b0                   ),
+    .slv_aw_chan_t(xbar_mgr_aw_chan_t     ),
+    .mst_aw_chan_t(xbar_sub_aw_chan_t     ),
+    .w_chan_t     (xbar_mgr_w_chan_t      ),
+    .slv_b_chan_t (xbar_mgr_b_chan_t      ),
+    .mst_b_chan_t (xbar_sub_b_chan_t      ),
+    .slv_ar_chan_t(xbar_mgr_ar_chan_t     ),
+    .mst_ar_chan_t(xbar_sub_ar_chan_t     ),
+    .slv_r_chan_t (xbar_mgr_r_chan_t      ),
+    .mst_r_chan_t (xbar_sub_r_chan_t      ),
+    .slv_req_t    (xbar_mgr_req_t         ),
+    .slv_resp_t   (xbar_mgr_resp_t        ),
+    .mst_req_t    (xbar_sub_req_t         ),
+    .mst_resp_t   (xbar_sub_resp_t        ),
+    .rule_t       (axi_pkg::xbar_rule_64_t)
+  ) u_xb_xbar (
+    .clk_i                (xb_clk     ),
+    .rst_ni               (xb_rst_n   ),
+    .test_i               (1'b0       ),
+    .slv_ports_req_i      (xb_mgr_req ),
+    .slv_ports_resp_o     (xb_mgr_resp),
+    .mst_ports_req_o      (xb_sub_req ),
+    .mst_ports_resp_i     (xb_sub_resp),
+    .addr_map_i           (xb_addr_map),
+    .en_default_mst_port_i('0         ),
+    .default_mst_port_i   ('0         )
+  );
+
   `undef AXI_AGENT_VIP
 
   initial begin
@@ -679,8 +770,10 @@ module tb;
     int unsigned                   user_width;
     bit                            is_lite;
     virtual clk_rst_if             clk_rst_vif;
-    axi_vif_t                      mgr_vif;
-    axi_vif_t                      sub_vif;
+    axi_vif_t                      mgr_vifs[XbarNumMgrs];
+    axi_vif_t                      sub_vifs[XbarNumSubs];
+    int unsigned                   num_mgrs;
+    int unsigned                   num_subs;
     virtual axi_agent_probe_if     probe_vif;
     virtual axi_agent_probe_if     bus_probes[$];
     virtual axi_agent_pulp_ctrl_if pulp_ctrl_vif;
@@ -692,6 +785,8 @@ module tb;
     addr_width = 32;
     user_width = 2;
     is_lite    = 1'b0;
+    num_mgrs   = 1;
+    num_subs   = 1;
     void'($value$plusargs("axi_link=%s", link));
     void'($value$plusargs("axi_data_width=%0d", data_width));
     void'($value$plusargs("axi_id_width=%0d", id_width));
@@ -735,62 +830,76 @@ module tb;
     case (link)
       "agent": begin
         clk_rst_vif = agent_clk_rst_if;
-        mgr_vif     = u_agent_mgr_if;
-        sub_vif     = u_agent_sub_if;
+        mgr_vifs[0] = u_agent_mgr_if;
+        sub_vifs[0] = u_agent_sub_if;
         probe_vif   = u_agent_mgr_if.u_probe;
         bus_probes  = '{u_agent_mgr_if.u_probe, u_agent_sub_if.u_probe};
       end
       "pulp_mgr": begin
         clk_rst_vif   = pm_clk_rst_if;
-        mgr_vif       = u_pm_sub.u_axi_if;
-        sub_vif       = u_pm_sub.u_axi_if;
+        mgr_vifs[0]   = u_pm_sub.u_axi_if;
+        sub_vifs[0]   = u_pm_sub.u_axi_if;
         probe_vif     = u_pm_sub.u_axi_if.u_probe;
         pulp_ctrl_vif = pm_ctrl;
       end
       "pulp_lite_mgr": begin
         clk_rst_vif   = pl_clk_rst_if;
-        mgr_vif       = u_pl_sub.u_axi_if;
-        sub_vif       = u_pl_sub.u_axi_if;
+        mgr_vifs[0]   = u_pl_sub.u_axi_if;
+        sub_vifs[0]   = u_pl_sub.u_axi_if;
         probe_vif     = u_pl_sub.u_axi_if.u_probe;
         pulp_ctrl_vif = pl_ctrl;
       end
       "sim_mem": begin
         clk_rst_vif = sm_clk_rst_if;
-        mgr_vif     = u_sm_mgr.u_axi_if;
-        sub_vif     = u_sm_mgr.u_axi_if;
+        mgr_vifs[0] = u_sm_mgr.u_axi_if;
+        sub_vifs[0] = u_sm_mgr.u_axi_if;
         probe_vif   = u_sm_mgr.u_axi_if.u_probe;
       end
       "rand_slave": begin
         clk_rst_vif = rs_clk_rst_if;
-        mgr_vif     = u_rs_mgr.u_axi_if;
-        sub_vif     = u_rs_mgr.u_axi_if;
+        mgr_vifs[0] = u_rs_mgr.u_axi_if;
+        sub_vifs[0] = u_rs_mgr.u_axi_if;
         probe_vif   = u_rs_mgr.u_axi_if.u_probe;
       end
       "lite_regs": begin
         clk_rst_vif = ls_clk_rst_if;
-        mgr_vif     = u_ls_mgr.u_axi_if;
-        sub_vif     = u_ls_mgr.u_axi_if;
+        mgr_vifs[0] = u_ls_mgr.u_axi_if;
+        sub_vifs[0] = u_ls_mgr.u_axi_if;
         probe_vif   = u_ls_mgr.u_axi_if.u_probe;
       end
       "lite_rand_slave": begin
         clk_rst_vif = lr_clk_rst_if;
-        mgr_vif     = u_lr_mgr.u_axi_if;
-        sub_vif     = u_lr_mgr.u_axi_if;
+        mgr_vifs[0] = u_lr_mgr.u_axi_if;
+        sub_vifs[0] = u_lr_mgr.u_axi_if;
         probe_vif   = u_lr_mgr.u_axi_if.u_probe;
       end
       "lite_bridge": begin
         clk_rst_vif = br_clk_rst_if;
-        mgr_vif     = u_br_mgr.u_axi_if;
-        sub_vif     = u_br_sub.u_axi_if;
+        mgr_vifs[0] = u_br_mgr.u_axi_if;
+        sub_vifs[0] = u_br_sub.u_axi_if;
         probe_vif   = u_br_mgr.u_axi_if.u_probe;
         bus_probes  = '{u_br_mgr.u_axi_if.u_probe, u_br_sub.u_axi_if.u_probe};
       end
       "lite_to_axi": begin
         clk_rst_vif   = lt_clk_rst_if;
-        mgr_vif       = u_lt_sub.u_axi_if;
-        sub_vif       = u_lt_sub.u_axi_if;
+        mgr_vifs[0]   = u_lt_sub.u_axi_if;
+        sub_vifs[0]   = u_lt_sub.u_axi_if;
         probe_vif     = u_lt_sub.u_axi_if.u_probe;
         pulp_ctrl_vif = lt_ctrl;
+      end
+      "xbar": begin
+        clk_rst_vif = xb_clk_rst_if;
+        num_mgrs    = XbarNumMgrs;
+        num_subs    = XbarNumSubs;
+        mgr_vifs[0] = u_xb_mgr0.u_axi_if;
+        mgr_vifs[1] = u_xb_mgr1.u_axi_if;
+        sub_vifs[0] = u_xb_sub0.u_axi_if;
+        sub_vifs[1] = u_xb_sub1.u_axi_if;
+        sub_vifs[2] = u_xb_sub2.u_axi_if;
+        probe_vif   = u_xb_mgr0.u_axi_if.u_probe;
+        bus_probes  = '{u_xb_mgr0.u_axi_if.u_probe, u_xb_mgr1.u_axi_if.u_probe,
+                        u_xb_sub0.u_axi_if.u_probe, u_xb_sub1.u_axi_if.u_probe,
+                        u_xb_sub2.u_axi_if.u_probe};
       end
       default: begin
         `uvm_fatal("tb", $sformatf("There is no link called %0s.", link))
@@ -799,8 +908,12 @@ module tb;
 
     clk_rst_vif.set_active();
     uvm_config_db#(virtual clk_rst_if)::set(null, "*.env*", "clk_rst_vif", clk_rst_vif);
-    uvm_config_db#(axi_vif_t)::set(null, "*.env", "mgr_vif_0", mgr_vif);
-    uvm_config_db#(axi_vif_t)::set(null, "*.env", "sub_vif_0", sub_vif);
+    for (int unsigned i = 0; i < num_mgrs; i++) begin
+      uvm_config_db#(axi_vif_t)::set(null, "*.env", $sformatf("mgr_vif_%0d", i), mgr_vifs[i]);
+    end
+    for (int unsigned i = 0; i < num_subs; i++) begin
+      uvm_config_db#(axi_vif_t)::set(null, "*.env", $sformatf("sub_vif_%0d", i), sub_vifs[i]);
+    end
     uvm_config_db#(virtual axi_agent_probe_if)::set(null, "*.env", "probe_vif", probe_vif);
 
     // Publish a probe for every bus of the link, for the checks at the end of the test. A link on

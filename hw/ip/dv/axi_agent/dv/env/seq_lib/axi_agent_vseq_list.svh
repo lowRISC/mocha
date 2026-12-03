@@ -17,3 +17,4 @@
 `include "axi_agent_exclusive_vseq.svh"
 `include "axi_agent_reg_layer_vseq.svh"
 `include "axi_agent_pulp_vseqs.svh"
+`include "axi_agent_xbar_vseq.svh"

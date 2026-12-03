@@ -11,7 +11,7 @@ class axi_agent_virtual_sequencer extends dv_base_virtual_sequencer #(
   `uvm_component_utils(axi_agent_virtual_sequencer)
 
   // Agents at each endpoint, also providing channel and register-layer access. m_mgr_agent and
-  // m_sub_agent are the first.
+  // m_sub_agent are the first, and only the crossbar has more than one of each.
   axi_mgr_agent m_mgr_agents[];
   axi_sub_agent m_sub_agents[];
   axi_mgr_agent m_mgr_agent;

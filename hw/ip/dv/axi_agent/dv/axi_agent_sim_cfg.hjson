@@ -176,6 +176,11 @@
       uvm_test_seq: axi_agent_pulp_lite_mgr_vseq
       run_opts: ["+axi_link=lite_to_axi"]
     }
+    {
+      name: axi_agent_xbar
+      uvm_test_seq: axi_agent_xbar_vseq
+      run_opts: ["+axi_link=xbar"]
+    }
   ]
 
   // pulp_axi's axi_scoreboard reports wrong read data with $warning, which no other pattern catches
@@ -220,6 +225,7 @@
         "axi_agent_lite_regs",
         "axi_agent_lite_bridge",
         "axi_agent_lite_to_axi",
+        "axi_agent_xbar",
       ]
     }
   ]

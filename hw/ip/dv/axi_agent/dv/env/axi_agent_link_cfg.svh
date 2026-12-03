@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Link endpoints and scoreboard expectations (see tb.sv)
+// Link endpoints, routing and scoreboard expectations (see tb.sv)
 
 class axi_agent_link_cfg extends uvm_object;
   `uvm_object_utils(axi_agent_link_cfg)
@@ -12,7 +12,9 @@ class axi_agent_link_cfg extends uvm_object;
     // Both ends watch one bus
     LinkSameBus,
     // axi_to_axi_lite turns each beat into an AXI4-Lite transfer
-    LinkLiteBridge
+    LinkLiteBridge,
+    // axi_xbar routes by address and widens the ID with the index of the manager port
+    LinkXbar
   } link_kind_e;
 
   // An error response that a subordinate which is not the agent gives to the bytes lo to hi
@@ -21,6 +23,13 @@ class axi_agent_link_cfg extends uvm_object;
     bit [AxiMaxAddrWidth-1:0] hi;
     axi_resp_e                resp;
   } err_range_t;
+
+  // The bytes lo to hi that the crossbar routes to subordinate end sub
+  typedef struct {
+    bit [AxiMaxAddrWidth-1:0] lo;
+    bit [AxiMaxAddrWidth-1:0] hi;
+    int unsigned              sub;
+  } route_t;
 
   // Link name used for interfaces in tb.sv
   string m_name = "agent";
@@ -38,6 +47,9 @@ class axi_agent_link_cfg extends uvm_object;
   // The address window that the link's traffic uses
   bit [AxiMaxAddrWidth-1:0] m_addr_lo = AxiWinBase;
   bit [AxiMaxAddrWidth-1:0] m_addr_hi = AxiWinBase + AxiWinBytes - 1;
+
+  // Crossbar address map, where unmapped addresses get DECERR (AMBA AXI H.c A3.4.5)
+  route_t m_routes[$];
 
   // Whether the far end takes WRAP bursts, and FIXED bursts that start unaligned
   bit m_allows_wrap            = 1'b1;
@@ -68,6 +80,9 @@ class axi_agent_link_cfg extends uvm_object;
 
   // Configure the named link
   extern function void configure(string name);
+
+  // Return the subordinate end that the crossbar routes addr to, or -1 for none
+  extern function int route(bit [AxiMaxAddrWidth-1:0] addr);
 endclass : axi_agent_link_cfg
 
 
@@ -77,6 +92,7 @@ endfunction : new
 
 function void axi_agent_link_cfg::configure(string name);
   err_range_t range;
+  route_t     rt;
 
   m_name = name;
   case (name)
@@ -132,8 +148,32 @@ function void axi_agent_link_cfg::configure(string name);
     "lite_to_axi": begin
       m_mgr_is_agent = 1'b0;
     end
+    "xbar": begin
+      // Match tb.sv: two managers, three subordinates, top 4KB unmapped
+      m_kind     = LinkXbar;
+      m_num_mgrs = XbarNumMgrs;
+      m_num_subs = XbarNumSubs;
+      for (int unsigned s = 0; s < XbarNumSubs; s++) begin
+        rt.lo  = AxiWinBase + s * XbarSubBytes;
+        rt.hi  = rt.lo + XbarSubBytes - 1;
+        rt.sub = s;
+        m_routes.push_back(rt);
+      end
+    end
     default: begin
       `uvm_fatal(get_name(), $sformatf("There is no link called %0s in tb.sv.", name))
     end
   endcase
 endfunction : configure
+
+function int axi_agent_link_cfg::route(bit [AxiMaxAddrWidth-1:0] addr);
+  if (m_kind != LinkXbar) begin
+    return 0;
+  end
+  foreach (m_routes[i]) begin
+    if (addr >= m_routes[i].lo && addr <= m_routes[i].hi) begin
+      return m_routes[i].sub;
+    end
+  end
+  return -1;
+endfunction : route

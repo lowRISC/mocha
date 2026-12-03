@@ -10,8 +10,8 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   // The link under test, chosen with +axi_link
   axi_agent_link_cfg m_link;
 
-  // Subordinate configurations shared with the scoreboard, one per subordinate end. m_sub_agent_cfg
-  // is the first.
+  // Subordinate configurations shared with the scoreboard. m_sub_agent_cfg is the first, and only
+  // the crossbar has more than one.
   axi_sub_agent_cfg m_sub_agent_cfgs[];
   axi_sub_agent_cfg m_sub_agent_cfg;
 

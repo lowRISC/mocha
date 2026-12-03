@@ -5,9 +5,10 @@
 // AXI agent self-test scoreboard. Predict subordinate responses from accepted policies, error
 // regions and per-ID exclusive monitors, or from the pulp_axi link description. Predict read data
 // from an independent byte memory built from writes. Compare manager and subordinate observations
-// across direct links, or per-beat AXI4-Lite bridging. Compare sequence results with manager
-// observations per direction and ID, preserving same-ID order (AMBA AXI H.c A5.1). At test end,
-// compare subordinate memory and require every transaction and record to be complete and paired.
+// across direct links, crossbar routing and ID widening, or per-beat AXI4-Lite bridging. Compare
+// sequence results with manager observations per direction and ID, preserving same-ID order (AMBA
+// AXI H.c A5.1). At test end, compare subordinate memory and require every transaction and record
+// to be complete and paired.
 
 class axi_agent_scoreboard extends dv_base_scoreboard #(
     .CFG_T(axi_agent_env_cfg),
@@ -186,6 +187,9 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local function void pair_link(int unsigned sub, bit dir, id_t id);
   extern local function void compare_link(axi_mon_item mgr_item, int unsigned mgr,
                                           axi_mon_item sub_item, int unsigned sub);
+
+  // Check a manager-end transaction that the crossbar routes to no subordinate
+  extern local function void check_decode_error(int unsigned mgr, axi_mon_item item);
 
   // Match an AXI4-Lite completion, numbered num in its direction, to a waiting burst beat by
   // address. Return 0 if none matches.
@@ -474,6 +478,8 @@ endfunction : on_mgr_request
 function void axi_agent_scoreboard::on_mgr_txn(int unsigned mgr, axi_mon_item item);
   bit  dir = is_write(item);
   id_t id = get_id(item);
+  int  sub;
+  id_t sub_id;
 
   close_request(1'b0, mgr, item);
   if (!cfg.en_scb) begin
@@ -507,6 +513,18 @@ function void axi_agent_scoreboard::on_mgr_txn(int unsigned mgr, axi_mon_item it
       end
       bridge_complete(dir);
     end
+    axi_agent_link_cfg::LinkXbar: begin
+      // The crossbar puts the index of the manager port above the manager's ID bits
+      sub    = cfg.m_link.route(item.get_addr());
+      sub_id = (id_t'(mgr) << XbarMgrIdBits) | (id & low_bits(XbarMgrIdBits));
+      if (sub < 0) begin
+        check_decode_error(mgr, item);
+      end else begin
+        m_link_mgr[sub][dir][sub_id].push_back(item);
+        m_link_mgr_idx[sub][dir][sub_id].push_back(mgr);
+        pair_link(sub, dir, sub_id);
+      end
+    end
     default: begin
       m_link_mgr[0][dir][id].push_back(item);
       m_link_mgr_idx[0][dir][id].push_back(mgr);
@@ -519,6 +537,28 @@ function void axi_agent_scoreboard::on_sub_request(int unsigned sub, axi_mon_ite
   m_sub_open[sub][is_write(item)][get_id(item)].push_back(item);
   if (!is_write(item)) begin
     m_sub_read_predict[sub][get_id(item)].push_back(cfg.m_link.m_predict_reads);
+  end
+
+  if (cfg.m_link.m_kind == axi_agent_link_cfg::LinkXbar) begin
+    bit busy_elsewhere = 1'b0;
+
+    count($sformatf("sub%0d_requests", sub));
+    if ((get_id(item) >> XbarMgrIdBits) != 0) begin
+      count("widened_ids");
+    end
+    foreach (m_sub_open[s]) begin
+      if (s == sub) begin
+        continue;
+      end
+      for (int dir = 0; dir < 2; dir++) begin
+        foreach (m_sub_open[s][dir][id]) begin
+          busy_elsewhere |= (m_sub_open[s][dir][id].size() > 0);
+        end
+      end
+    end
+    if (busy_elsewhere) begin
+      count("concurrent_subordinates");
+    end
   end
 endfunction : on_sub_request
 
@@ -1217,6 +1257,30 @@ function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, int unsi
   end
 endfunction : compare_link
 
+function void axi_agent_scoreboard::check_decode_error(int unsigned mgr, axi_mon_item item);
+  axi_mon_write_item witem;
+  axi_mon_read_item  ritem;
+
+  // Unmapped crossbar accesses get DECERR, on every beat for reads (H.c A3.4.5)
+  count("decode_errors");
+  if ($cast(witem, item)) begin
+    if (witem.m_bresp !== RespDecerr) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("%0s from manager end %0d goes to no subordinate, but got BRESP %0d.",
+                           item.convert2string(), mgr, witem.m_bresp))
+    end
+  end else if ($cast(ritem, item)) begin
+    foreach (ritem.m_rresp[n]) begin
+      if (ritem.m_rresp[n] !== RespDecerr) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"%0s from manager end %0d goes to no subordinate, but beat %0d got ",
+                              "RRESP %0d."},
+                             item.convert2string(), mgr, n, ritem.m_rresp[n]))
+      end
+    end
+  end
+endfunction : check_decode_error
+
 function bit axi_agent_scoreboard::bridge_place(bit dir, axi_mon_item xfer, int unsigned num);
   // Sequences never overlap byte ranges of transfers in flight, so addresses identify bridge bursts
   // across reordered IDs (H.c A6.1). FIXED beats share an address and complete in beat order.
@@ -1536,7 +1600,7 @@ function void axi_agent_scoreboard::check_memory();
     // Every bus-written byte must match subordinate memory, except unmapped bytes whose writes are
     // dropped
     foreach (m_ref[addr]) begin
-      if (m_unknown.exists(addr)) begin
+      if (m_unknown.exists(addr) || cfg.m_link.route(addr) != int'(sub)) begin
         continue;
       end
       if (cfg.m_mapped_mem && !(addr >= cfg.m_mapped_lo && addr <= cfg.m_mapped_hi)) begin
@@ -1560,9 +1624,16 @@ function void axi_agent_scoreboard::check_memory();
       end
     end
 
-    // Memory must contain only bus-written bytes
+    // Memory must contain only bus-written bytes, at addresses that route to this subordinate
     foreach (mem.system_memory[addr]) begin
-      if (!m_ref.exists(addr) && !m_unknown.exists(addr)) begin
+      int owner = cfg.m_link.route(addr);
+
+      if (owner != int'(sub)) begin
+        `uvm_error(get_full_name(),
+                   $sformatf("Subordinate %0d holds 0x%0h at address 0x%0h, which routes to %0s.",
+                             sub, mem.system_memory[addr], addr,
+                             owner < 0 ? "no subordinate" : $sformatf("subordinate %0d", owner)))
+      end else if (!m_ref.exists(addr) && !m_unknown.exists(addr)) begin
         `uvm_error(get_full_name(),
                    $sformatf("Address 0x%0h holds 0x%0h, but no write on the bus touched it.", addr,
                              mem.system_memory[addr]))

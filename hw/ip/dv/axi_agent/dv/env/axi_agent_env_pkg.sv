@@ -32,6 +32,13 @@ package axi_agent_env_pkg;
   parameter bit [31:0]   LiteRegsBase  = AxiWinBase;
   parameter int unsigned LiteRegsBytes = 256;
 
+  // Crossbar endpoint counts, subordinate window sizes from the bottom up, and manager ID width.
+  // The remaining window has no route.
+  parameter int unsigned XbarNumMgrs   = 2;
+  parameter int unsigned XbarNumSubs   = 3;
+  parameter int unsigned XbarSubBytes  = 32'h0000_5000;
+  parameter int unsigned XbarMgrIdBits = 4;
+
   // Return zero-based beat n's address and byte lanes [lower, upper] using independent pulp_axi
   // burst equations. FIXED bursts reuse their first beat's lanes (AMBA AXI H.c A3.4.2), but
   // axi_pkg::beat_upper_byte gets later unaligned FIXED beats wrong.
