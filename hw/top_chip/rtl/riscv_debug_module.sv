@@ -52,6 +52,7 @@ module riscv_debug_module #(
   logic                   proc_debug_req;
 
   // JTAG to DMI signals
+  logic          debug_rst_n;
   logic          debug_req_valid;
   logic          debug_req_ready;
   dm::dmi_req_t  debug_req;
@@ -121,7 +122,7 @@ module riscv_debug_module #(
     .rst_ni           (rst_ni),
     .testmode_i       (1'b0),
     .test_rst_ni      (1'b1),
-    .dmi_rst_no       ( ),
+    .dmi_rst_no       (debug_rst_n),
     .dmi_req_valid_o  (debug_req_valid),
     .dmi_req_ready_i  (debug_req_ready),
     .dmi_req_o        (debug_req),
@@ -235,7 +236,7 @@ module riscv_debug_module #(
     .master_r_err_i       ('0),
     .master_r_other_err_i ('0),
     .master_r_rdata_i     (dm_host_r_rdata),
-    .dmi_rst_ni           (rst_ni),
+    .dmi_rst_ni           (debug_rst_n),
     .dmi_req_valid_i      (debug_req_valid),
     .dmi_req_ready_o      (debug_req_ready),
     .dmi_req_i            (debug_req),
