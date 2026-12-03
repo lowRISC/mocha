@@ -2,11 +2,11 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// AXI agent self-test scoreboard. Predict subordinate responses from accepted policies. Predict
-// read data from an independent byte memory built from writes. Compare manager and subordinate
-// observations. Compare sequence results with manager observations per direction and ID,
-// preserving same-ID order (AMBA AXI H.c A5.1). At test end, compare subordinate memory and require
-// every transaction and record to be complete and paired.
+// AXI agent self-test scoreboard. Predict subordinate responses from accepted policies and error
+// regions. Predict read data from an independent byte memory built from writes. Compare manager and
+// subordinate observations. Compare sequence results with manager observations per direction and
+// ID, preserving same-ID order (AMBA AXI H.c A5.1). At test end, compare subordinate memory and
+// require every transaction and record to be complete and paired.
 
 class axi_agent_scoreboard extends dv_base_scoreboard #(
     .CFG_T(axi_agent_env_cfg),
@@ -52,8 +52,7 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   // Reference memory, one entry per written byte
   local bit [7:0] m_ref[addr_t];
 
-  // Bytes written with an unknown value, which a manager may drive on a lane that it does not
-  // strobe (H.c A3.4.4)
+  // Unknown bytes from reset-aborted writes or error writes that may have updated memory
   local bit m_unknown[addr_t];
 
   // The scoreboard's own activity counts (see get_count)
@@ -67,6 +66,9 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern function void report_phase(uvm_phase phase);
 
   // Class specific methods
+
+  // On reset release, invalidate bytes of open writes and discard all transactions in flight
+  extern virtual function void reset(string kind = "HARD");
 
   // Return a probe or scoreboard activity count by name (see axi_agent_probe_if)
   extern function int unsigned get_count(string name);
@@ -107,6 +109,12 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
                                        output bit [AxiSizeWidth-1:0] size,
                                        output bit [AxiBurstWidth-1:0] burst);
 
+  // Return whether beat n of a burst touches a byte in the error region of the subordinate agent
+  extern local function bit beat_in_err_region(axi_sub_agent_cfg sub_cfg, addr_t addr,
+                                               bit [AxiSizeWidth-1:0] size,
+                                               bit [AxiLenWidth-1:0] len,
+                                               bit [AxiBurstWidth-1:0] burst, int unsigned n);
+
   // Predict and check a subordinate-agent completion from its accepted policy, then update
   // reference memory
   extern local function void check_agent_write(axi_mon_write_item item, axi_sub_txn rec);
@@ -114,6 +122,12 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
 
   // Return the byte that the subordinate agent should read at addr, and whether it is known
   extern local function bit [7:0] expected_byte(addr_t addr, output bit known);
+
+  // Return the burst's byte range [lo, hi] from its transaction container, starting at the address
+  // for unaligned INCR (H.c A3.4.1)
+  extern local function void get_range(addr_t addr, bit [AxiSizeWidth-1:0] size,
+                                       bit [AxiLenWidth-1:0] len, bit [AxiBurstWidth-1:0] burst,
+                                       output addr_t lo, output addr_t hi);
 
   // Pair and compare the completions at both ends
   extern local function void pair_link(bit dir, id_t id);
@@ -385,6 +399,60 @@ function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
   pair_link(dir, id);
 endfunction : on_sub_txn
 
+function void axi_agent_scoreboard::reset(string kind = "HARD");
+  super.reset(kind);
+
+  // A reset-aborted write may have changed memory
+  foreach (m_sub_open[1][id]) begin
+    foreach (m_sub_open[1][id][i]) begin
+      axi_mon_write_item item;
+      addr_t             lo, hi;
+
+      if (!$cast(item, m_sub_open[1][id][i])) begin
+        `uvm_fatal(get_full_name(), "An open write is not an axi_mon_write_item.")
+      end
+      // Use offsets from lo to avoid wrapping past the highest address
+      get_range(item.m_awaddr, item.m_awsize, item.m_awlen, item.m_awburst, lo, hi);
+      for (addr_t offset = 0; offset <= hi - lo; offset++) begin
+        m_unknown[lo + offset] = 1'b1;
+      end
+      count("writes_cut_by_reset");
+    end
+  end
+
+  // Reset discards outstanding transactions
+  for (int dir = 0; dir < 2; dir++) begin
+    m_mgr_open[dir].delete();
+    m_sub_open[dir].delete();
+    m_accepts[dir].delete();
+    m_link_mgr[dir].delete();
+    m_link_sub[dir].delete();
+  end
+endfunction : reset
+
+function void axi_agent_scoreboard::get_range(addr_t addr, bit [AxiSizeWidth-1:0] size,
+                                              bit [AxiLenWidth-1:0] len,
+                                              bit [AxiBurstWidth-1:0] burst,
+                                              output addr_t lo, output addr_t hi);
+  int unsigned nbytes = 1 << size;
+  int unsigned total = nbytes * (len + 1);
+
+  case (burst)
+    axi_pkg::BURST_FIXED: begin
+      lo = addr;
+      hi = (addr / nbytes) * nbytes + nbytes - 1;
+    end
+    axi_pkg::BURST_WRAP: begin
+      lo = (addr / total) * total;
+      hi = lo + total - 1;
+    end
+    default: begin
+      lo = addr;
+      hi = (addr / nbytes) * nbytes + total - 1;
+    end
+  endcase
+endfunction : get_range
+
 function void axi_agent_scoreboard::sub_burst(bit is_lite, logic [AxiLenWidth-1:0] len_in,
                                               logic [AxiSizeWidth-1:0] size_in,
                                               logic [AxiBurstWidth-1:0] burst_in,
@@ -401,6 +469,29 @@ function void axi_agent_scoreboard::sub_burst(bit is_lite, logic [AxiLenWidth-1:
     burst = burst_in;
   end
 endfunction : sub_burst
+
+function bit axi_agent_scoreboard::beat_in_err_region(axi_sub_agent_cfg sub_cfg, addr_t addr,
+                                                      bit [AxiSizeWidth-1:0] size,
+                                                      bit [AxiLenWidth-1:0] len,
+                                                      bit [AxiBurstWidth-1:0] burst,
+                                                      int unsigned n);
+  int unsigned bus_bytes = cfg.m_data_width / 8;
+  addr_t       mask = sub_cfg.m_err_addr_mask;
+  addr_t       beat_addr, word_addr;
+  int unsigned lower, upper;
+
+  if (!sub_cfg.m_err_addr_valid) begin
+    return 1'b0;
+  end
+  beat_lanes(addr, size, len, burst, bus_bytes, n, beat_addr, lower, upper);
+  word_addr = beat_addr - (beat_addr % bus_bytes);
+  for (int unsigned lane = lower; lane <= upper; lane++) begin
+    if (((word_addr + lane) & ~mask) == (sub_cfg.m_err_addr & ~mask)) begin
+      return 1'b1;
+    end
+  end
+  return 1'b0;
+endfunction : beat_in_err_region
 
 function bit [7:0] axi_agent_scoreboard::expected_byte(addr_t addr, output bit known);
   known = !m_unknown.exists(addr);
@@ -419,13 +510,19 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
   bit [AxiLenWidth-1:0]  len;
   bit [AxiSizeWidth-1:0] size;
   bit [AxiBurstWidth-1:0] burst;
+  bit                    in_region = 1'b0;
   axi_resp_e             exp_resp;
 
   count("writes_checked");
   sub_burst(lite, item.m_awlen, item.m_awsize, item.m_awburst, len, size, burst);
 
-  // Response priority: policy error, then rejected AXI4-Lite strobes
-  if (policy.m_force_error) begin
+  // Response priority: error region, policy error, then rejected AXI4-Lite strobes
+  for (int unsigned n = 0; n < item.m_wdata.size() && n <= len; n++) begin
+    in_region |= beat_in_err_region(sub_cfg, item.m_awaddr, size, len, burst, n);
+  end
+  if (in_region) begin
+    exp_resp = sub_cfg.m_err_resp;
+  end else if (policy.m_force_error) begin
     exp_resp = policy.m_error_resp;
   end else if (lite && sub_cfg.m_lite_strb_policy == AxiLiteStrbErrorPartial &&
                item.m_wstrb[0] !== low_bits(bus_bytes)) begin
@@ -487,9 +584,11 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
   count("reads_checked");
   sub_burst(lite, item.m_arlen, item.m_arsize, item.m_arburst, len, size, burst);
 
-  // Each beat takes the policy error
+  // Each beat takes its region or policy error
   for (int unsigned n = 0; n < item.m_rdata.size(); n++) begin
-    if (policy.m_force_error) begin
+    if (beat_in_err_region(sub_cfg, item.m_araddr, size, len, burst, n)) begin
+      exp_resp.push_back(sub_cfg.m_err_resp);
+    end else if (policy.m_force_error) begin
       exp_resp.push_back(policy.m_error_resp);
     end else begin
       exp_resp.push_back(RespOkay);

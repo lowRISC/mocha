@@ -18,6 +18,9 @@ package axi_agent_env_pkg;
   parameter bit [31:0]   AxiWinBase  = 32'h1000_0000;
   parameter int unsigned AxiWinBytes = 32'h0001_0000;
 
+  // The 4KB page that the subordinate agent answers with an error in the error test
+  parameter bit [31:0] AgentErrPage = AxiWinBase + 32'hd000;
+
   // Return zero-based beat n's address and byte lanes [lower, upper] using independent pulp_axi
   // burst equations. FIXED bursts reuse their first beat's lanes (AMBA AXI H.c A3.4.2), but
   // axi_pkg::beat_upper_byte gets later unaligned FIXED beats wrong.
