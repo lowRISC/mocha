@@ -19,7 +19,7 @@
   fusesoc_core: lowrisc:mocha_dv:top_chip_sim:0.1
 
   // Testplan hjson file.
-  testplan: ""
+  testplan: "{self_dir}/../data/chip_testplan.hjson"
 
   // Import additional common sim cfg files.
   import_cfgs: [
