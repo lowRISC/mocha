@@ -1,0 +1,678 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "top_chip"
+
+  // Firmware variants: a testpoint runs both the vanilla (non-CHERI) and the CHERI firmware image
+  // whenever its tests list names both. A single test name means one variant only.
+
+  testpoints: [
+
+    ///////////////////////////////////////////////////////////////////////////
+    // Serial Interfaces: UART, SPI, I2C                                     //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_uart_smoke
+      desc: '''Verify UART register reachability and its TX/RX datapath at the chip level.
+
+            SW turns on both system and line loopback, transmits the bytes of "Test String" one at a
+            time and reads each one back. The bytes stay inside the IP and the UART agent only
+            monitors the pins. The test passes when every received byte matches.
+            '''
+      stage: V1
+      tests: ["uart_smoke",
+              "uart_smoke_cheri"]
+    }
+    {
+      name: chip_uart_tx_rx
+      desc: '''Verify UART TX/RX over the chip pins using an agent-side loopback.
+
+            The vseq writes a random byte count from 1 to 32 and random bytes into the SW image. SW
+            sends them out of `uart_tx_o` with both loopbacks off. The UART agent echoes each byte
+            onto `uart_rx_i`. SW checks every byte it receives, and the vseq fails the test if SW
+            passes before every byte was echoed.
+            '''
+      stage: V1
+      tests: ["uart_tx_rx",
+              "uart_tx_rx_cheri"]
+    }
+    {
+      name: chip_spi_device_smoke
+      desc: '''Verify SPI device register reachability and a basic agent-driven SPI transaction
+            at the chip level.
+
+            An SPI agent configured as an SPI host drives the chip spi_device pins. SW writes and
+            reads back alternating 0x55555555 and 0xAAAAAAAA patterns in spi_device CSRs, then
+            programs a JEDEC ID that the vseq randomizes. The agent sends Read JEDEC ID and checks
+            that the response matches the programmed ID. SW also raises two spi_device interrupts
+            through `INTR_TEST` and checks that MIP.MEIP and MIP.SEIP set and clear through the
+            PLIC claim and complete.
+            '''
+      stage: V1
+      tests: ["spi_device_smoke",
+              "spi_device_smoke_cheri"]
+    }
+    {
+      name: chip_spi_device_upload
+      desc: '''Verify SPI device upload path from an external SPI host to SW at the chip level.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: chip_spi_host_smoke
+      desc: '''Verify SPI host TX and RX data integrity at the chip level.
+
+            An SPI agent configured as an SPI device answers the chip spi_host pins, playing each
+            4-byte word it receives back to the host during the next word of the same transaction.
+            SW configures the SPI host (`CONFIGOPTS`, `CSID`, `CONTROL`) and reads back
+            `CONFIGOPTS` to confirm reachability via xbar_peri. In one transaction it then sends a
+            word, sends a second word while receiving the first back, and receives the second, and
+            passes if both received words match.
+            '''
+      stage: V1
+      tests: ["spi_host_smoke",
+              "spi_host_smoke_cheri"]
+    }
+    {
+      name: chip_spi_host_tx_rx
+      desc: '''Verify SPI host TX and RX over the chip pins against an agent-driven external SPI
+            device (a proper transmit test, beyond the two-word echo smoke).
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: chip_i2c_host_tx_rx
+      desc: '''Verify I2C controller-mode TX and RX at the chip level.
+
+            The DV I2C agent is configured as a target-mode responder. SW configures the I2C
+            block in controller mode by writing its timing configuration registers, which also
+            confirms register reachability via xbar_peri. SW then drives a write transfer
+            followed by a read-back transfer against the agent. The number of bytes per transfer
+            and the 7-bit target address are randomized (the byte count is constrained to the
+            TX/RX FIFO depth) and the payload is a walking-ones pattern. The test passes when
+            every byte read back matches the byte written, confirming an agent-driven
+            controller-mode transaction over the chip I2C pins in both directions.
+            '''
+      stage: V1
+      tests: ["i2c_host_tx_rx",
+              "i2c_host_tx_rx_cheri"]
+    }
+    {
+      name: chip_i2c_device_tx_rx
+      desc: '''Verify I2C target-mode RX and TX at the chip level.
+
+            The DV I2C agent is configured as a controller-mode initiator and the I2C block runs in
+            target mode. SW loads a walking-ones pattern into its TX FIFO. The agent reads it,
+            checks the byte count and writes the same bytes back. The test passes when the ACQ FIFO
+            holds exactly the bytes SW sent.
+            '''
+      stage: V1
+      tests: ["i2c_device_tx_rx",
+              "i2c_device_tx_rx_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // GPIO                                                                  //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_gpio_smoke
+      desc: '''Verify GPIO output drive and input sample at the chip level.
+
+            SW enables all 32 GPIO pins as outputs (`GPIO_REG_DIRECT_OE = 0xFFFFFFFF`) and
+            drives a walking-ones pattern across all pins. After the last pin, output enables
+            are cleared to allow the pads to be driven externally. The UVM vseq monitors pin
+            values via `gpio_vif` and waits for each expected walking-1 pattern using
+            `DV_SPINWAIT`. Once output enables are cleared (pins go to Z), the vseq drives
+            0x55555555 onto the GPIO input pads. SW polls `GPIO_REG_DATA_IN` for this
+            pattern and passes when it is observed.
+            '''
+      stage: V1
+      tests: ["gpio_smoke",
+              "gpio_smoke_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // ROM Control                                                           //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_rom_ctrl_smoke
+      desc: '''Verify that the CPU boots through the ROM and reads the ROM and its expected digest.
+
+            The ROM passes its integrity check, runs its startup code and jumps to the SW image.
+            SW reads the ROM window at every load width and byte lane, and re-reads distinct
+            doublewords, comparing each value with this build's bootrom image. It then reads
+            `EXP_DIGEST` and compares it with the digest stored in that image, and checks that
+            `FATAL_ALERT_CAUSE` is clear. The test passes when every value matches.
+            '''
+      stage: V1
+      tests: ["rom_ctrl_smoke",
+              "rom_ctrl_smoke_cheri"]
+    }
+    {
+      name: chip_rom_ctrl_integrity_check
+      desc: '''Verify that a ROM whose contents do not match its digest never lets CVA6 fetch
+            from it.
+
+            Before reset release, flip one data bit of a random ROM word through the backdoor and
+            give the word the ECC of its new data, so that only the digest check can catch it.
+            Check that rom_ctrl reports the check done but not good, that pwrmgr keeps fetch_en
+            Off, and that no AXI transaction completes, since the ROM isolation stalls the first
+            CVA6 fetch.
+            '''
+      stage: V2
+      tests: ["rom_ctrl_integrity_check"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // System Management: Clock, Reset, Power                                //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_clkmgr_smoke
+      desc: '''Verify software control of gateable and hintable clocks via the clock manager.
+
+            Two sub-tests:
+            - Gateable clock: reads the current enable state of `CLKMGR_GATEABLE_CLOCK_IO_PERI`,
+              toggles it, reads back to confirm the change, then restores and re-confirms.
+            - Hintable clock: same read-toggle-verify-restore sequence for
+              `CLKMGR_HINTABLE_CLOCK_MAIN`; also checks that when the hint is set the clock
+              enabled status reflects it.
+
+            Both clocks drive nothing in Mocha, so these sub-tests only reach the registers.
+            TODO: enable the main and IO clock measurements against the AON clock and check that
+            `RECOV_ERR_CODE` records no measurement error.
+            '''
+      stage: V1
+      tests: ["clkmgr_smoke",
+              "clkmgr_smoke_cheri"]
+    }
+    {
+      name: chip_rstmgr_smoke
+      desc: '''Verify the software-requested reset path through the reset manager.
+
+            On the first boot (POR cause), SW reads the reset cause register, clears the POR
+            bit, and requests a software reset via `rstmgr_software_reset_request`. On the
+            second boot (SW reset cause), SW reads the register, confirms
+            `RSTMGR_RESET_INFO_SW_RESET` is set, clears it, and signals pass. Any other reset
+            cause sequence is a failure.
+            '''
+      stage: V1
+      tests: ["rstmgr_smoke",
+              "rstmgr_smoke_cheri"]
+    }
+    {
+      name: chip_pwrmgr_smoke
+      desc: '''Verify power manager CSR accessibility and reset-state correctness.
+
+            Three sub-tests:
+            - Control register: confirms reset value contains only `MAIN_PD_N`, writes
+              `LOW_POWER_HINT | CORE_CLK_EN | IO_CLK_EN`, syncs (`pwrmgr_cfg_sync`), reads
+              back, then restores and re-confirms.
+            - Wakeup enable register: confirms reset value is 0, writes
+              `SOC_PROXY_EXT_WKUP_REQ`, syncs, reads back, clears, and re-confirms.
+            - Status registers: confirms `WAKEUP_STATUS`, `RESET_STATUS`,
+              `ESCALATE_RESET_STATUS`, and `WAKE_INFO` are all 0 at reset, then clears
+              `WAKE_INFO` and confirms it remains 0.
+
+            Wakeups, reset requests and low power are tied off in top_chip_system.sv, so the chip
+            path is the boot. TODO: check in the vseq that pwrmgr only raises `fetch_en` after
+            rom_ctrl reports a good ROM check.
+            '''
+      stage: V1
+      tests: ["pwrmgr_smoke",
+              "pwrmgr_smoke_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // Interrupt Infrastructure: RV_PLIC, RV_TIMER                           //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_rv_plic_smoke
+      desc: '''Verify PLIC register access and end-to-end interrupt routing to the CPU.
+
+            Three sub-tests run in sequence:
+            - Register R/W: writes and reads back priority and interrupt-enable registers for
+              both machine and supervisor privilege modes.
+            - Machine-mode IRQ: configures PLIC priority and threshold, enables the UART
+              interrupt, SW-forces `uart_intr_rx_frame_err`, polls until MIP.MEIP asserts,
+              claims the interrupt ID via PLIC, clears the UART interrupt, completes the
+              claim, and confirms MIP.MEIP de-asserts.
+            - Supervisor-mode IRQ: same full claim/complete cycle using `uart_intr_rx_timeout`
+              and MIP.SEIP.
+            '''
+      stage: V1
+      tests: ["rv_plic_smoke",
+              "rv_plic_smoke_cheri"]
+    }
+    {
+      name: chip_rv_plic_all_irqs
+      desc: '''Verify end-to-end interrupt routing from every PLIC-connected IP to the CPU.
+
+            SW walks every PLIC source. Each IP raises one of its interrupts through its
+            `INTR_TEST` register, then SW sees MIP.MEIP set, claims the expected source ID, clears
+            the interrupt at the IP, completes the claim and sees MIP.MEIP clear. One source also
+            goes through the supervisor context and MIP.SEIP. The test passes when every source
+            arrives on its own ID. Source 31, `ethernet_irq_i`, is only connected on the FPGA and is
+            not covered.
+            '''
+      stage: V1
+      tests: ["rv_plic_all_irqs_test",
+              "rv_plic_all_irqs_test_cheri"]
+    }
+    {
+      name: chip_rv_plic_priority
+      desc: '''Verify PLIC priority arbitration with simultaneous interrupt sources at the chip
+            level.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: chip_rv_timer_smoke
+      desc: '''Verify RV timer counter accuracy and interrupt-pending flag delivery.
+
+            Two sub-tests:
+            - Accuracy test: schedules the timer 100 μs in the future, enables its interrupt,
+              and uses the hart cycle counter to confirm the interrupt-pending flag is clear
+              before 90 μs and set after 110 μs (±10 μs tolerance around the target).
+            - IRQ pending test: schedules the timer 50 μs out, enables the interrupt, and
+              verifies MIP.MTIP was clear before expiry and set after the timer fires.
+            '''
+      stage: V1
+      tests: ["rv_timer_smoke",
+              "rv_timer_smoke_cheri"]
+    }
+    {
+      name: chip_rv_timer_irq
+      desc: '''Verify preemptable machine-mode timer interrupt delivery end-to-end.
+
+            SW keeps interrupts globally off and enables the machine timer interrupt. Ten times, it
+            schedules the timer 100 μs ahead and waits with `WAIT_FOR_CONDITION_PREEMPTABLE`, which
+            opens the global enable after each wfi. The trap handler clears the timer and sets
+            `interrupt_handled`. A missing interrupt hangs the test until timeout and any other
+            interrupt fails it.
+            '''
+      stage: V1
+      tests: ["rv_timer_irq",
+              "rv_timer_irq_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // Debug: RV_DM                                                          //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_rv_dm_smoke
+      desc: '''Verify that the CPU reaches the debug module through the AXI crossbar.
+
+            SW reads the six entry points at the start of the debug ROM and checks each one. It
+            then writes `data0` and `data1` and reads them back. No debugger is attached, so
+            `dmactive` is low and the debug module holds the data registers at 0, which a write to
+            a memory would not do. The test passes when every read matches.
+            '''
+      stage: V1
+      tests: ["rv_dm_smoke",
+              "rv_dm_smoke_cheri"]
+    }
+    {
+      name: chip_rv_dm_jtag
+      desc: '''Verify JTAG-to-debug-module connectivity and basic hart control at the chip level.
+
+            A JTAG agent on the chip JTAG pins reads the DTM IDCODE, activates the debug module and
+            reads dmstatus and hartinfo to confirm the single hart is visible. It halts the hart,
+            reads a GPR through an abstract command, then resumes the hart. The test passes when
+            each step reports the expected dmstatus.
+            '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: chip_rv_dm_ndm_reset
+      desc: '''Verify that the debug module can issue a non-debug-module (NDM) reset via JTAG DMI
+            and remains accessible throughout.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: chip_rv_dm_sba
+      desc: '''Verify debug-module System Bus Access (SBA) to chip memory at the chip level.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: chip_rv_dm_cap_reg_access
+      desc: '''Verify full CHERI capability readout from the core to the debug module (RC-1).
+            '''
+      stage: V2
+      tests: []
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // Mailbox                                                             //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_mailbox_smoke
+      desc: '''Verify Mailbox FIFO operation from the CPU side at the chip level.
+
+            SW flushes both FIFOs, sets the thresholds to `MAILBOX_FIFO_DEPTH` and enables all three
+            interrupts. It checks that the read FIFO is empty and the write FIFO is not full, then
+            writes `MAILBOX_FIFO_DEPTH` words and checks that the write FIFO is full with only the
+            w_full interrupt pending in `IRQP`. It flushes the FIFOs and acknowledges w_full. The
+            test passes when the write FIFO is then not full and nothing is pending.
+            '''
+      stage: V1
+      tests: ["mailbox_smoke",
+              "mailbox_smoke_cheri"]
+    }
+
+    {
+      name: chip_mailbox_ext_tx_rx
+      desc: '''Verify bidirectional mailbox message passing between the external AXI port and
+            the CPU at the chip level.
+
+            An AXI manager agent on the external mailbox port writes a message that SW reads back,
+            and SW writes a message that the agent reads. The vseq also checks that
+            `mailbox_ext_irq_o` rises when a message waits for the external side. The test passes
+            when both messages arrive intact.
+            '''
+      stage: V1
+      tests: []
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // Entropy Source and KMAC                                               //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_entropy_src_smoke
+      desc: '''Verify entropy source basic operation and accessibility at the chip level.
+
+            The testbench drives the noise source on the chip entropy_src RNG ports. SW reads 12
+            words from `ENTROPY_DATA` in bypass mode, then 16 in FIPS mode. Each word must be
+            non-zero, not all ones and different from the previous one. SW then raises
+            es_fatal_err and es_health_test_failed through `INTR_TEST` and checks MIP.MEIP and
+            MIP.SEIP through the PLIC.
+            '''
+      stage: V1
+      tests: ["entropy_src_smoke",
+              "entropy_src_smoke_cheri"]
+    }
+    {
+      name: chip_kmac_rom_app
+      desc: '''Verify the KMAC application interface used by the ROM controller for boot-time
+            integrity checking.
+
+            The CPU only boots if the digest rom_ctrl computed through KMAC matches the stored one.
+            SW then checks that `FATAL_ALERT_CAUSE` is clear and that every `DIGEST` word equals its
+            `EXP_DIGEST` word and is neither all zeros nor all ones.
+            '''
+      stage: V1
+      tests: ["kmac_rom_app_test",
+              "kmac_rom_app_test_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // Tag Controller                                                        //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_tag_ctrl_smoke
+      desc: '''Verify DRAM data accesses through the tag controller at the chip level.
+
+            SW writes and reads back DRAM through the tag controller: the lowest and highest
+            addresses, every access size, back-to-back writes then reads, 32-, 16- and 8-bit partial
+            writes into a doubleword, and sparse writes across the DRAM window. The DRAM is the
+            testbench memory model on the chip DRAM port. The test passes when every read returns
+            the value written. TODO: check in the vseq that the writes reach the DRAM port, since
+            the D-cache can hold them all.
+            '''
+      stage: V1
+      tests: ["tagctrl_smoke",
+              "tagctrl_smoke_cheri"]
+    }
+
+    {
+      name: chip_tag_ctrl_tags
+      desc: '''Verify CHERI capability tag tracking through the tag controller for DRAM accesses
+            at the chip level.
+
+            SW stores valid capabilities to DRAM and checks that their tags are set. Word,
+            half-word, byte and null-capability writes to one slot must clear only that slot's tag.
+            SW then stores enough capabilities to evict tag cache lines and checks that every tag
+            survives the eviction and refill. The test passes when every tag reads as expected.
+
+            CHERI firmware only.
+            '''
+      stage: V2
+      tests: ["tagctrl_tag_test_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // AXI Atomics                                                           //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_axi_riscv_atomics
+      desc: '''Verify atomic memory operations from the CPU through axi_riscv_atomics to DRAM.
+
+            SW runs 32-bit and 64-bit atomic memory operations on DRAM and checks that each one
+            returns the old value and leaves the expected value in memory. The vseq checks that the
+            atomic transactions reach axi_riscv_atomics. The test passes when every operation
+            matches.
+            '''
+      stage: V1
+      tests: []
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // AXI SRAM                                                              //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_axi_sram_smoke
+      desc: '''Verify AXI SRAM read/write data integrity with back-to-back 64-bit accesses.
+
+            SW uses inline assembly to issue 8 consecutive 64-bit stores of known values
+            immediately followed by 8 64-bit loads, then compares each loaded value to the stored
+            value. The CHERI build makes an SRAM capability in t0 with auipc and yaddrw, the
+            vanilla build moves the address into t0, and both use sd and ld.
+            '''
+      stage: V1
+      tests: ["axi_sram_smoke",
+              "axi_sram_smoke_cheri"]
+    }
+    {
+      name: chip_axi_sram_tag
+      desc: '''Verify CHERI capability tag storage and per-slot invalidation in AXI SRAM.
+
+            SW uses sy, ly, ytagr and yeq on the tag bits that AXI SRAM stores itself, across
+            three scenarios:
+            - Tags start unset, storing valid capabilities sets them, and a word, half-word, byte
+              or doubleword write to a capability slot clears only that slot's tag.
+            - Storing a null capability with `sy zero` clears the tag, and a write to the
+              most-significant word of a slot also clears it.
+            - Half-word and byte writes to the most-significant part of a slot invalidate only
+              that slot.
+            In vanilla mode the test body is empty and passes.
+            '''
+      stage: V2
+      tests: ["axi_sram_tag_test",
+              "axi_sram_tag_test_cheri"]
+    }
+    {
+      name: chip_axi_sram_tag_reset
+      desc: '''Verify that a software reset clears the capability tags in AXI SRAM.
+
+            On the first boot SW stores valid capabilities at both ends of AXI SRAM, checks that
+            their tags are set and requests a software reset. On the second boot SW checks that the
+            reset cause is a software reset and that every one of those tags is clear. The test
+            passes when both checks hold. In vanilla mode only the reset sequence runs.
+            '''
+      stage: V2
+      tests: ["axi_sram_tag_reset_test",
+              "axi_sram_tag_reset_test_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // AXI Crossbar                                                          //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_axi_xbar_smoke
+      desc: '''Verify AXI crossbar address decoding and routing to the SRAM, ROM, mailbox and SW-DV
+            window at the chip level.
+
+            SW writes and reads back both ends of the SRAM window and the mailbox registers, reads
+            the ROM against this build's bootrom image and reads `HW_ID` in the SW-DV window. The
+            test passes when every value matches and `HW_ID` is a known platform ID. The CHERI
+            build makes the same untagged accesses.
+            '''
+      stage: V1
+      tests: ["axi_xbar_smoke",
+              "axi_xbar_smoke_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // TileLink Crossbar                                                     //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_tl_xbar_smoke
+      desc: '''Verify TileLink crossbar (xbar_peri) address decoding and routing to every TL-UL
+            device at the chip level.
+
+            Testbench-driven, with the AXI driver in place of CVA6. Through the chip register
+            model, reach one register in each of the twelve xbar_peri devices: read its reset
+            value, write its complement, read it through the backdoor of the device's instance,
+            read it back, then restore the reset value and read it again. rom_ctrl has nothing
+            writable, so its DIGEST_0 is read through both paths and must be non-zero. The test
+            fails if the register model and xbar_peri disagree on the set of devices. No software
+            runs, so there is no CHERI variant.
+            '''
+      stage: V1
+      tests: ["tl_xbar_smoke"]
+    }
+    {
+      name: chip_tl_errors
+      desc: '''Verify TL-UL error responses through xbar_peri at the chip level.
+
+            Built with CVA6 swapped for the AXI driver. The vseq sends each xbar_peri device
+            accesses it must reject, such as unmapped addresses and unsupported sizes. The test
+            passes when each one returns an error response and leaves the device registers
+            unchanged.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // CPU: CVA6                                                             //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_cva6_smoke
+      desc: '''Verify CVA6 integration with the chip memories and traps.
+
+            SW executes from the ROM and DRAM, writes and reads back AXI SRAM, and stores to DRAM
+            then forces the line out of the D-cache. The vseq checks that the store reaches the
+            DRAM port. SW then takes an exception and a machine timer interrupt. The test passes
+            when every access returns what was written and both traps return.
+            '''
+      stage: V1
+      tests: []
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // Test Framework                                                        //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_test_framework_smoke
+      desc: '''Verify the DV test framework and the SW-to-DV communication path that underlie all
+            firmware-driven tests.
+
+            SW reads `HW_ID` in the SW-DV window, prints the platform name on the UART and fails on
+            an unknown ID. The test framework writes the in-test and pass tokens to
+            `SW_DV_TEST_STATUS_ADDR`, and the testbench ends the test on `sw_test_done`.
+            '''
+      stage: V1
+      tests: ["test_framework_test",
+              "test_framework_test_cheri"]
+    }
+    {
+      name: chip_test_framework_dv_log
+      desc: '''Verify the SW-to-DV logging path used by the firmware tests.
+
+            SW emits log messages through the `log` register in the SW-DV window. The testbench
+            decodes each one against the message database extracted from the image at build time,
+            and confirms a known sequence of messages arrives in order, each decoding to the
+            expected text, covering a plain message and a printf-style message whose arguments are
+            formatted from the values SW passed. Only the format identifier and the arguments cross
+            the window, so the message text stays out of the image and off the UART.
+            '''
+      stage: V1
+      tests: ["dv_log_smoketest",
+              "dv_log_smoketest_cheri"]
+    }
+    {
+      name: chip_test_framework_exception
+      desc: '''Verify that the DV test framework exception handler correctly identifies and
+            skips over illegal instructions.
+
+            SW deliberately executes two `unimp` instructions: a 4-byte encoding (tval =
+            0xC0001073) and a 2-byte compressed encoding (tval = 0x0000). The exception handler
+            intercepts each illegal-instruction trap (cause = 2), inspects `tval` to determine
+            the instruction width, advances `epc` by 4 or 2 accordingly, and returns. The test
+            passes if SW resumes execution after both `unimp` instructions and reaches the
+            final `return true`.
+            '''
+      stage: V1
+      tests: ["test_framework_exception_test",
+              "test_framework_exception_test_cheri"]
+    }
+    {
+      name: chip_axi_driver_smoke
+      desc: '''Verify the AXI driver that replaces CVA6 in the testbench-driven build.
+
+            Built with CVA6 swapped for the AXI driver, so no SW runs. The vseq writes a random
+            number of words at a random offset in AXI SRAM through the AXI driver and reads them
+            back. The test passes when every word reads back as written.
+            '''
+      stage: V1
+      tests: ["axi_driver_smoke"]
+    }
+    {
+      name: chip_test_framework_fail
+      desc: '''Verify that a SW failure fails the test.
+
+            SW writes the fail token to `SW_DV_TEST_STATUS_ADDR`. The vseq expects that verdict and
+            passes when the testbench reports the failure before the test timeout.
+            '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: chip_mem_bkdr_access
+      desc: '''Verify the testbench backdoor access to the ROM, AXI SRAM and DRAM model.
+
+            Built with CVA6 swapped for the AXI driver. For AXI SRAM and DRAM, the vseq writes a
+            unique word at several offsets, including the first and the last, through the backdoor
+            and reads them through the AXI driver, then does the reverse. For the ROM it compares
+            AXI reads with the loaded image. The test passes when every read matches.
+            '''
+      stage: V1
+      tests: []
+    }
+
+  ]
+}
