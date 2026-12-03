@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // AXI agent self-test scoreboard. Predict subordinate responses from accepted policies, error
-// regions and per-ID exclusive monitors. Predict read data from an independent byte memory built
-// from writes. Compare manager and subordinate observations across the link. Compare sequence
-// results with manager observations per direction and ID, preserving same-ID order (AMBA AXI H.c
-// A5.1). At test end, compare subordinate memory and require every transaction and record to be
-// complete and paired.
+// regions and per-ID exclusive monitors, or from the pulp_axi link description. Predict read data
+// from an independent byte memory built from writes. Compare manager and subordinate observations
+// across direct links, or per-beat AXI4-Lite bridging. Compare sequence results with manager
+// observations per direction and ID, preserving same-ID order (AMBA AXI H.c A5.1). At test end,
+// compare subordinate memory and require every transaction and record to be complete and paired.
 
 class axi_agent_scoreboard extends dv_base_scoreboard #(
     .CFG_T(axi_agent_env_cfg),
@@ -56,6 +56,13 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   local int unsigned m_link_mgr_idx[int unsigned][2][id_t][$];
   local axi_mon_item m_link_sub[int unsigned][2][id_t][$];
 
+  // Per direction on the bridge: unpaired manager bursts in order, unclaimed AXI4-Lite completions
+  // and total completion count
+  local axi_agent_bridge_burst m_bridge_bursts[2][$];
+  local axi_mon_item           m_bridge_spares[2][$];
+  local int unsigned           m_bridge_spare_nums[2][$];
+  local int unsigned           m_bridge_num_done[2];
+
   // Reference memory, one entry per written byte
   local bit [7:0] m_ref[addr_t];
 
@@ -95,6 +102,10 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local task process_sub_txns(int unsigned sub);
   extern local task process_sub_accepts(int unsigned sub);
   extern local task process_mgr_driver_txns();
+
+  // At each clock edge, compare the bridge write bursts that are complete apart from beats with no
+  // strobes
+  extern local task process_bridge_suppression();
 
   extern local function void count(string name, int unsigned n = 1);
 
@@ -138,6 +149,18 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local function void check_agent_read(int unsigned sub, axi_mon_read_item item,
                                               axi_sub_txn rec, bit predict);
 
+  // Predict and check a pulp_axi completion from the link description, then update reference
+  // memory. predict selects read data checking.
+  extern local function void check_model_write(axi_mon_write_item item);
+  extern local function void check_model_read(axi_mon_read_item item, bit predict);
+
+  // Return the address-based pulp_axi error for beat n, where writes count only strobed bytes
+  extern local function bit model_addr_error(addr_t addr, bit [AxiSizeWidth-1:0] size,
+                                             bit [AxiLenWidth-1:0] len,
+                                             bit [AxiBurstWidth-1:0] burst, int unsigned n,
+                                             bit is_write, logic [AxiMaxStrbWidth-1:0] strb,
+                                             output bit [AxiRespWidth-1:0] resp);
+
   // Return the byte that a subordinate agent should read at addr, and whether it is known
   extern local function bit [7:0] expected_byte(int unsigned sub, addr_t addr, output bit known);
 
@@ -163,6 +186,18 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local function void pair_link(int unsigned sub, bit dir, id_t id);
   extern local function void compare_link(axi_mon_item mgr_item, int unsigned mgr,
                                           axi_mon_item sub_item, int unsigned sub);
+
+  // Match an AXI4-Lite completion, numbered num in its direction, to a waiting burst beat by
+  // address. Return 0 if none matches.
+  extern local function bit bridge_place(bit dir, axi_mon_item xfer, int unsigned num);
+
+  // Compare and remove bridge bursts once the manager burst and all AXI4-Lite transfers complete.
+  // With may_suppress, also take a write burst whose beats without a transfer have no strobes, once
+  // its B is in an earlier time step, or at any time with at_end (H.c B1.1.3, B1.3.1).
+  extern local function void bridge_complete(bit dir, bit may_suppress = 1'b0, bit at_end = 1'b0);
+
+  // Compare a manager-end burst with the AXI4-Lite transfers that the bridge made of it
+  extern local function void compare_bridge(axi_agent_bridge_burst burst);
 
   // Pair records with monitored transactions and compare them
   extern local function void compare_mgr_driver_txns(int unsigned mgr, bit dir, id_t id);
@@ -208,6 +243,11 @@ task axi_agent_scoreboard::run_phase(uvm_phase phase);
     super.run_phase(phase);
     process_mgr_driver_txns();
   join_none
+  if (cfg.m_link.m_kind == axi_agent_link_cfg::LinkLiteBridge) begin
+    fork
+      process_bridge_suppression();
+    join_none
+  end
   foreach (m_mgr_txn_fifos[i]) begin
     automatic int unsigned mgr = i;
 
@@ -306,6 +346,15 @@ task axi_agent_scoreboard::process_mgr_driver_txns();
   end
 endtask : process_mgr_driver_txns
 
+task axi_agent_scoreboard::process_bridge_suppression();
+  // A bridge takes every child B before it sends the burst's B (H.c B1.3.1), so a transfer still
+  // missing at the next edge was suppressed
+  forever begin
+    @(posedge cfg.clk_rst_vif.clk);
+    bridge_complete(1'b1, 1'b1);
+  end
+endtask : process_bridge_suppression
+
 function void axi_agent_scoreboard::close_request(bit is_sub, int unsigned idx, axi_mon_item item);
   bit                dir = is_write(item);
   id_t               id = get_id(item);
@@ -376,6 +425,50 @@ function void axi_agent_scoreboard::on_mgr_request(int unsigned mgr, axi_mon_ite
                                             item.convert2string(), mgr, prot, cfg.m_fixed_prot))
     end
   end
+
+  // The bridge makes an AXI4-Lite transfer to the address of each beat (H.c A3.4.2, B1.3.1)
+  if (cfg.m_link.m_kind == axi_agent_link_cfg::LinkLiteBridge) begin
+    axi_agent_bridge_burst  burst = axi_agent_bridge_burst::type_id::create("burst");
+    int unsigned            bus_bytes = cfg.m_data_width / 8;
+    bit [AxiLenWidth-1:0]   len;
+    bit [AxiSizeWidth-1:0]  size;
+    bit [AxiBurstWidth-1:0] burst_type;
+    axi_mon_item            spares[$];
+    int unsigned            spare_nums[$];
+
+    if ($cast(witem, item)) begin
+      len        = witem.m_awlen;
+      size       = witem.m_awsize;
+      burst_type = witem.m_awburst;
+    end else if ($cast(ritem, item)) begin
+      len        = ritem.m_arlen;
+      size       = ritem.m_arsize;
+      burst_type = ritem.m_arburst;
+    end
+    burst.m_req = item;
+    for (int unsigned n = 0; n <= int'(len); n++) begin
+      addr_t       beat_addr;
+      int unsigned lower, upper;
+
+      beat_lanes(item.get_addr(), size, len, burst_type, bus_bytes, n, beat_addr, lower, upper);
+      burst.m_beat_addrs.push_back(beat_addr);
+      burst.m_transfers.push_back(null);
+      burst.m_transfer_nums.push_back(0);
+    end
+    m_bridge_bursts[dir].push_back(burst);
+
+    // Give the new burst any transfers that completed before its request was seen
+    spares     = m_bridge_spares[dir];
+    spare_nums = m_bridge_spare_nums[dir];
+    m_bridge_spares[dir].delete();
+    m_bridge_spare_nums[dir].delete();
+    foreach (spares[i]) begin
+      if (!bridge_place(dir, spares[i], spare_nums[i])) begin
+        m_bridge_spares[dir].push_back(spares[i]);
+        m_bridge_spare_nums[dir].push_back(spare_nums[i]);
+      end
+    end
+  end
 endfunction : on_mgr_request
 
 function void axi_agent_scoreboard::on_mgr_txn(int unsigned mgr, axi_mon_item item);
@@ -392,9 +485,34 @@ function void axi_agent_scoreboard::on_mgr_txn(int unsigned mgr, axi_mon_item it
     compare_mgr_driver_txns(mgr, dir, id);
   end
 
-  m_link_mgr[0][dir][id].push_back(item);
-  m_link_mgr_idx[0][dir][id].push_back(mgr);
-  pair_link(0, dir, id);
+  case (cfg.m_link.m_kind)
+    axi_agent_link_cfg::LinkLiteBridge: begin
+      // Same-ID transactions complete in request order (H.c A5.1). Wait for both sides. The final
+      // AXI4-Lite transfer may complete at the same edge.
+      bit found = 1'b0;
+
+      foreach (m_bridge_bursts[dir][i]) begin
+        axi_agent_bridge_burst burst = m_bridge_bursts[dir][i];
+
+        if (burst.m_txn == null && get_id(burst.m_req) == id) begin
+          burst.m_txn      = item;
+          burst.m_txn_time = $realtime;
+          found = 1'b1;
+          break;
+        end
+      end
+      if (!found) begin
+        `uvm_error(get_full_name(), $sformatf("%0s completed at the bridge with no request.",
+                                              item.convert2string()))
+      end
+      bridge_complete(dir);
+    end
+    default: begin
+      m_link_mgr[0][dir][id].push_back(item);
+      m_link_mgr_idx[0][dir][id].push_back(mgr);
+      pair_link(0, dir, id);
+    end
+  endcase
 endfunction : on_mgr_txn
 
 function void axi_agent_scoreboard::on_sub_request(int unsigned sub, axi_mon_item item);
@@ -435,13 +553,15 @@ function void axi_agent_scoreboard::on_sub_txn(int unsigned sub, axi_mon_item it
     predict = m_sub_read_predict[sub][id].pop_front();
   end
 
-  if (m_accepts.exists(sub) && m_accepts[sub][dir].exists(id) &&
-      m_accepts[sub][dir][id].size() > 0) begin
-    rec = m_accepts[sub][dir][id].pop_front();
-  end else begin
-    `uvm_error(get_full_name(),
-               $sformatf("%0s completed at subordinate end %0d, whose agent never accepted it.",
-                         item.convert2string(), sub))
+  if (cfg.m_link.m_sub_is_agent) begin
+    if (m_accepts.exists(sub) && m_accepts[sub][dir].exists(id) &&
+        m_accepts[sub][dir][id].size() > 0) begin
+      rec = m_accepts[sub][dir][id].pop_front();
+    end else begin
+      `uvm_error(get_full_name(),
+                 $sformatf("%0s completed at subordinate end %0d, whose agent never accepted it.",
+                           item.convert2string(), sub))
+    end
   end
   if (!cfg.en_scb) begin
     return;
@@ -472,15 +592,29 @@ function void axi_agent_scoreboard::on_sub_txn(int unsigned sub, axi_mon_item it
   if ($cast(witem, item)) begin
     if (rec != null) begin
       check_agent_write(sub, witem, rec);
+    end else if (!cfg.m_link.m_sub_is_agent) begin
+      check_model_write(witem);
     end
   end else if ($cast(ritem, item)) begin
     if (rec != null) begin
       check_agent_read(sub, ritem, rec, predict);
+    end else if (!cfg.m_link.m_sub_is_agent) begin
+      check_model_read(ritem, predict);
     end
   end
 
-  m_link_sub[sub][dir][id].push_back(item);
-  pair_link(sub, dir, id);
+  if (cfg.m_link.m_kind == axi_agent_link_cfg::LinkLiteBridge) begin
+    int unsigned num = m_bridge_num_done[dir]++;
+
+    if (!bridge_place(dir, item, num)) begin
+      m_bridge_spares[dir].push_back(item);
+      m_bridge_spare_nums[dir].push_back(num);
+    end
+    bridge_complete(dir);
+  end else begin
+    m_link_sub[sub][dir][id].push_back(item);
+    pair_link(sub, dir, id);
+  end
 endfunction : on_sub_txn
 
 function void axi_agent_scoreboard::reset(string kind = "HARD");
@@ -506,6 +640,9 @@ function void axi_agent_scoreboard::reset(string kind = "HARD");
     end
   end
 
+  // Compare bridge write bursts that completed before the reset, apart from suppressed beats
+  bridge_complete(1'b1, 1'b1);
+
   // Reset discards outstanding transactions and exclusive monitors
   m_mgr_open.delete();
   m_sub_open.delete();
@@ -514,6 +651,11 @@ function void axi_agent_scoreboard::reset(string kind = "HARD");
   m_link_mgr.delete();
   m_link_mgr_idx.delete();
   m_link_sub.delete();
+  for (int dir = 0; dir < 2; dir++) begin
+    m_bridge_bursts[dir].delete();
+    m_bridge_spares[dir].delete();
+    m_bridge_spare_nums[dir].delete();
+  end
   m_excl.delete();
 endfunction : reset
 
@@ -725,7 +867,7 @@ function void axi_agent_scoreboard::check_agent_write(int unsigned sub, axi_mon_
     exp_resp = RespOkay;
   end
 
-  if (item.m_bresp[1:0] !== exp_resp) begin
+  if (cfg.m_link.m_predict_responses && item.m_bresp[1:0] !== exp_resp) begin
     `uvm_error(get_full_name(),
                $sformatf({"%0s at subordinate end %0d was answered %0d, but its policy (%0s) asks ",
                           "for %0d."},
@@ -813,7 +955,7 @@ function void axi_agent_scoreboard::check_agent_read(int unsigned sub, axi_mon_r
     addr_t       beat_addr;
     int unsigned lower, upper;
 
-    if (item.m_rresp[n][1:0] !== exp_resp[n]) begin
+    if (cfg.m_link.m_predict_responses && item.m_rresp[n][1:0] !== exp_resp[n]) begin
       `uvm_error(get_full_name(),
                  $sformatf({"R beat %0d of %0s at subordinate end %0d has RRESP %0d, but %0d ",
                             "was expected (policy %0s)."},
@@ -863,6 +1005,123 @@ function void axi_agent_scoreboard::check_agent_read(int unsigned sub, axi_mon_r
     end
   end
 endfunction : check_agent_read
+
+function bit axi_agent_scoreboard::model_addr_error(addr_t addr, bit [AxiSizeWidth-1:0] size,
+                                                    bit [AxiLenWidth-1:0] len,
+                                                    bit [AxiBurstWidth-1:0] burst,
+                                                    int unsigned n, bit is_write,
+                                                    logic [AxiMaxStrbWidth-1:0] strb,
+                                                    output bit [AxiRespWidth-1:0] resp);
+  int unsigned bus_bytes = cfg.m_data_width / 8;
+  addr_t       beat_addr;
+  int unsigned lower, upper;
+
+  resp = RespOkay;
+  beat_lanes(addr, size, len, burst, bus_bytes, n, beat_addr, lower, upper);
+  for (int unsigned lane = lower; lane <= upper; lane++) begin
+    addr_t byte_addr = beat_addr - (beat_addr % bus_bytes) + lane;
+
+    if (is_write && strb[lane] !== 1'b1) begin
+      continue;
+    end
+    foreach (cfg.m_link.m_model_err_ranges[i]) begin
+      if (byte_addr >= cfg.m_link.m_model_err_ranges[i].lo &&
+          byte_addr <= cfg.m_link.m_model_err_ranges[i].hi) begin
+        resp = cfg.m_link.m_model_err_ranges[i].resp;
+        return 1'b1;
+      end
+    end
+  end
+  return 1'b0;
+endfunction : model_addr_error
+
+function void axi_agent_scoreboard::check_model_write(axi_mon_write_item item);
+  int unsigned           bus_bytes = cfg.m_data_width / 8;
+  bit                    is_addr_err = 1'b0;
+  bit [AxiRespWidth-1:0] addr_resp;
+  bit [AxiRespWidth-1:0] exp_resp;
+  logic [AxiRespWidth-1:0] resp = item.m_bresp;
+  bit                    update;
+
+  count("writes_checked");
+  for (int unsigned n = 0; n < item.m_wdata.size() && !is_addr_err; n++) begin
+    is_addr_err = model_addr_error(item.m_awaddr, item.m_awsize, item.m_awlen, item.m_awburst, n,
+                                   1'b1, item.m_wstrb[n], addr_resp);
+  end
+  exp_resp = is_addr_err ? addr_resp : RespOkay;
+  if (cfg.m_link.m_predict_responses && resp !== exp_resp) begin
+    `uvm_error(get_full_name(), $sformatf("%0s was answered with BRESP %0d, but %0d was expected.",
+                                          item.convert2string(), resp, exp_resp))
+  end
+
+  // OKAY writes update memory, while error writes follow the link's configured behavior
+  update = (resp === RespOkay);
+  if (!update && !(resp[1] === 1'b1 && cfg.m_link.m_error_writes_may_update)) begin
+    return;
+  end
+  for (int unsigned n = 0; n < item.m_wdata.size(); n++) begin
+    addr_t       beat_addr;
+    int unsigned lower, upper;
+
+    beat_lanes(item.m_awaddr, item.m_awsize, item.m_awlen, item.m_awburst, bus_bytes, n,
+               beat_addr, lower, upper);
+    for (int unsigned lane = lower; lane <= upper; lane++) begin
+      addr_t byte_addr = beat_addr - (beat_addr % bus_bytes) + lane;
+
+      if (item.m_wstrb[n][lane] !== 1'b1) begin
+        continue;
+      end
+      if (update) begin
+        m_ref[byte_addr] = item.m_wdata[n][8 * lane +: 8];
+        if (m_unknown.exists(byte_addr)) begin
+          m_unknown.delete(byte_addr);
+        end
+      end else begin
+        m_unknown[byte_addr] = 1'b1;
+      end
+    end
+  end
+endfunction : check_model_write
+
+function void axi_agent_scoreboard::check_model_read(axi_mon_read_item item, bit predict);
+  int unsigned bus_bytes = cfg.m_data_width / 8;
+
+  count("reads_checked");
+  for (int unsigned n = 0; n < item.m_rdata.size(); n++) begin
+    addr_t                 beat_addr;
+    int unsigned           lower, upper;
+    bit [AxiRespWidth-1:0] exp_resp;
+
+    void'(model_addr_error(item.m_araddr, item.m_arsize, item.m_arlen, item.m_arburst, n, 1'b0,
+                           '0, exp_resp));
+    if (cfg.m_link.m_predict_responses && item.m_rresp[n] !== exp_resp) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("R beat %0d of %0s has RRESP %0d, but %0d was expected.", n,
+                           item.convert2string(), item.m_rresp[n], exp_resp))
+    end
+
+    // Error data is unspecified, and unwritten pulp_axi bytes are unknown
+    if (item.m_rresp[n][1] !== 1'b0 || !predict) begin
+      continue;
+    end
+    beat_lanes(item.m_araddr, item.m_arsize, item.m_arlen, item.m_arburst, bus_bytes, n,
+               beat_addr, lower, upper);
+    for (int unsigned lane = lower; lane <= upper; lane++) begin
+      addr_t      byte_addr = beat_addr - (beat_addr % bus_bytes) + lane;
+      logic [7:0] value = item.m_rdata[n][8 * lane +: 8];
+
+      if (!m_ref.exists(byte_addr) || m_unknown.exists(byte_addr)) begin
+        continue;
+      end
+      count("read_bytes_checked");
+      if (value !== m_ref[byte_addr]) begin
+        `uvm_error(get_full_name(),
+                   $sformatf("R beat %0d of %0s has 0x%0h for byte 0x%0h, but 0x%0h was expected.",
+                             n, item.convert2string(), value, byte_addr, m_ref[byte_addr]))
+      end
+    end
+  end
+endfunction : check_model_read
 
 function void axi_agent_scoreboard::pair_link(int unsigned sub, bit dir, id_t id);
   while (m_link_mgr.exists(sub) && m_link_mgr[sub][dir].exists(id) &&
@@ -957,6 +1216,160 @@ function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, int unsi
     count("link_reads_matched");
   end
 endfunction : compare_link
+
+function bit axi_agent_scoreboard::bridge_place(bit dir, axi_mon_item xfer, int unsigned num);
+  // Sequences never overlap byte ranges of transfers in flight, so addresses identify bridge bursts
+  // across reordered IDs (H.c A6.1). FIXED beats share an address and complete in beat order.
+  foreach (m_bridge_bursts[dir][i]) begin
+    axi_agent_bridge_burst burst = m_bridge_bursts[dir][i];
+
+    foreach (burst.m_beat_addrs[n]) begin
+      if (burst.m_transfers[n] == null && burst.m_beat_addrs[n] === xfer.get_addr()) begin
+        burst.m_transfers[n]     = xfer;
+        burst.m_transfer_nums[n] = num;
+        return 1'b1;
+      end
+    end
+  end
+  return 1'b0;
+endfunction : bridge_place
+
+function void axi_agent_scoreboard::bridge_complete(bit dir, bit may_suppress = 1'b0,
+                                                   bit at_end = 1'b0);
+  int unsigned bus_bytes = cfg.m_data_width / 8;
+  int          i = 0;
+
+  while (i < m_bridge_bursts[dir].size()) begin
+    axi_agent_bridge_burst burst = m_bridge_bursts[dir][i];
+    bit                    suppressed;
+
+    // A write with no strobes from an AXI4 burst may be suppressed (H.c B1.1.3)
+    suppressed = may_suppress && dir && burst.m_txn != null &&
+                 (at_end || burst.m_txn_time < $realtime) &&
+                 burst.has_strobed_transfers(bus_bytes);
+    if (burst.m_txn != null && (burst.has_all_transfers() || suppressed)) begin
+      compare_bridge(burst);
+      m_bridge_bursts[dir].delete(i);
+    end else begin
+      i++;
+    end
+  end
+endfunction : bridge_complete
+
+function void axi_agent_scoreboard::compare_bridge(axi_agent_bridge_burst burst);
+  int unsigned       bus_bytes = cfg.m_data_width / 8;
+  axi_mon_item       item = burst.m_txn;
+  axi_mon_write_item mw, lw;
+  axi_mon_read_item  mr, lr;
+  axi_mon_item       xfers[$], extra[$];
+  int unsigned       nums[$];
+
+  burst.map_transfers(bus_bytes, xfers, nums, extra);
+  foreach (extra[i]) begin
+    `uvm_error(get_full_name(), $sformatf("%0s at the bridge belongs to no beat of %0s.",
+                                          extra[i].convert2string(), item.convert2string()))
+  end
+
+  if ($cast(mw, item)) begin
+    axi_resp_e   exp_bresp = RespOkay;
+    int unsigned first_error_num;
+    bit          any_error = 1'b0;
+    string       resps;
+
+    foreach (mw.m_wdata[n]) begin
+      addr_t       beat_addr;
+      int unsigned lower, upper;
+      bit          zero_strobe;
+
+      zero_strobe = burst.is_zero_strobe(n, bus_bytes);
+      if (zero_strobe) begin
+        count("bridge_zero_strobe_beats");
+      end
+      if (n < xfers.size() && xfers[n] == null && zero_strobe) begin
+        // The bridge suppressed a write with no strobes (H.c B1.1.3)
+        count("bridge_suppressed_beats");
+        continue;
+      end
+      if (n >= xfers.size() || xfers[n] == null || !$cast(lw, xfers[n])) begin
+        `uvm_error(get_full_name(), $sformatf("W beat %0d of %0s has no AXI4-Lite write.", n,
+                                              item.convert2string()))
+        continue;
+      end
+
+      // Each beat becomes an AXI4-Lite write at its beat address (H.c A3.4.2), preserving AxPROT,
+      // strobes and data (B1.3.1)
+      beat_lanes(mw.m_awaddr, mw.m_awsize, mw.m_awlen, mw.m_awburst, bus_bytes, n, beat_addr,
+                 lower, upper);
+      if (lw.m_awprot !== mw.m_awprot ||
+          (lw.m_wstrb[0] & low_bits(bus_bytes)) !== (mw.m_wstrb[n] & low_bits(bus_bytes))) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"W beat %0d of %0s (beat address 0x%0h) became %0s with AWPROT %0d ",
+                              "WSTRB 0x%0h."},
+                             n, item.convert2string(), beat_addr, lw.convert2string(),
+                             lw.m_awprot, lw.m_wstrb[0]))
+      end
+      for (int unsigned lane = 0; lane < bus_bytes; lane++) begin
+        if (mw.m_wstrb[n][lane] === 1'b1 &&
+            lw.m_wdata[0][8 * lane +: 8] !== mw.m_wdata[n][8 * lane +: 8]) begin
+          `uvm_error(get_full_name(), $sformatf("W beat %0d of %0s changed on lane %0d.", n,
+                                                item.convert2string(), lane))
+        end
+      end
+
+      // Keep the first error
+      resps = {resps, $sformatf(" %0d", lw.m_bresp)};
+      if (lw.m_bresp[1] === 1'b1) begin
+        if (!any_error || nums[n] < first_error_num) begin
+          exp_bresp       = axi_resp_e'(lw.m_bresp[1:0]);
+          first_error_num = nums[n];
+        end
+        any_error = 1'b1;
+      end
+    end
+
+    // Combine AXI4-Lite write responses, retaining the first SLVERR or DECERR through the burst
+    // (H.c B1.3.1)
+    if (mw.m_bresp !== exp_bresp) begin
+      `uvm_error(get_full_name(),
+                 $sformatf({"%0s got BRESP %0d, but its AXI4-Lite writes were answered%0s, in ",
+                            "beat order, so %0d was expected."},
+                           item.convert2string(), mw.m_bresp, resps, exp_bresp))
+    end
+    count("bridge_writes_matched");
+    if (any_error && mw.m_wdata.size() > 1) begin
+      count("bridge_error_bursts");
+    end
+  end else if ($cast(mr, item)) begin
+    foreach (mr.m_rdata[n]) begin
+      addr_t       beat_addr;
+      int unsigned lower, upper;
+
+      if (n >= xfers.size() || xfers[n] == null || !$cast(lr, xfers[n])) begin
+        `uvm_error(get_full_name(), $sformatf("R beat %0d of %0s has no AXI4-Lite read.", n,
+                                              item.convert2string()))
+        continue;
+      end
+
+      // Each beat comes from an AXI4-Lite read of the address of the beat, with its response
+      beat_lanes(mr.m_araddr, mr.m_arsize, mr.m_arlen, mr.m_arburst, bus_bytes, n, beat_addr,
+                 lower, upper);
+      if (lr.m_arprot !== mr.m_arprot || lr.m_rresp[0] !== mr.m_rresp[n]) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"R beat %0d of %0s (beat address 0x%0h, RRESP %0d) came from %0s ",
+                              "with ARPROT %0d RRESP %0d."},
+                             n, item.convert2string(), beat_addr, mr.m_rresp[n],
+                             lr.convert2string(), lr.m_arprot, lr.m_rresp[0]))
+      end
+      for (int unsigned lane = lower; lane <= upper && mr.m_rresp[n][1] === 1'b0; lane++) begin
+        if (lr.m_rdata[0][8 * lane +: 8] !== mr.m_rdata[n][8 * lane +: 8]) begin
+          `uvm_error(get_full_name(), $sformatf("R beat %0d of %0s changed on lane %0d.", n,
+                                                item.convert2string(), lane))
+        end
+      end
+    end
+    count("bridge_reads_matched");
+  end
+endfunction : compare_bridge
 
 function void axi_agent_scoreboard::compare_mgr_driver_txns(int unsigned mgr, bit dir, id_t id);
   while (m_mon_txns.exists(mgr) && m_mon_txns[mgr][dir].exists(id) &&
@@ -1080,7 +1493,7 @@ function void axi_agent_scoreboard::compare_txn(axi_agent_mgr_txn txn, axi_mon_i
 endfunction : compare_txn
 
 function void axi_agent_scoreboard::check_applied_policies();
-  for (int unsigned sub = 0; sub < cfg.m_link.m_num_subs; sub++) begin
+  for (int unsigned sub = 0; sub < cfg.m_link.m_num_subs && cfg.m_link.m_sub_is_agent; sub++) begin
     axi_sub_rsp_item sent[$];
     int unsigned     num_applied = m_applied.exists(sub) ? m_applied[sub].size() : 0;
 
@@ -1306,6 +1719,20 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
       end
     end
   end
+  bridge_complete(1'b1, 1'b1, 1'b1);
+  for (int dir = 0; dir < 2; dir++) begin
+    foreach (m_bridge_bursts[dir][i]) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("%0s at the bridge %0s.", m_bridge_bursts[dir][i].m_req.convert2string(),
+                           m_bridge_bursts[dir][i].m_txn == null ?
+                           "never completed at the manager end" :
+                           "is missing AXI4-Lite transfers"))
+    end
+    foreach (m_bridge_spares[dir][i]) begin
+      `uvm_error(get_full_name(), $sformatf("%0s at the bridge came from no burst.",
+                                            m_bridge_spares[dir][i].convert2string()))
+    end
+  end
   foreach (m_accepts[sub]) begin
     for (int dir = 0; dir < 2; dir++) begin
       foreach (m_accepts[sub][dir][id]) begin
@@ -1330,7 +1757,7 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
                          get_count("writes_checked"), get_count("reads_checked")))
   end
 
-  if (cfg.en_scb_mem_chk) begin
+  if (cfg.en_scb_mem_chk && cfg.m_link.m_sub_is_agent) begin
     check_memory();
   end
 

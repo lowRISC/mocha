@@ -2,8 +2,9 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// AXI agent self-test environment with an agent at each link endpoint. On the agent link, tb.sv
-// cross-wires two axi_if instances because one interface can drive only one role.
+// AXI agent self-test environment with an agent at each link endpoint. Agents observing pulp_axi
+// models are passive. On the agent link, tb.sv cross-wires two axi_if instances because one
+// interface can drive only one role.
 
 class axi_agent_env extends dv_base_env #(
     .CFG_T               (axi_agent_env_cfg),
@@ -67,6 +68,8 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   if (cfg.m_bus_probe_vifs.size() == 0) begin
     `uvm_fatal(get_full_name(), "Failed to get bus_probe_vif_0 from uvm_config_db")
   end
+  void'(uvm_config_db#(virtual axi_agent_pulp_ctrl_if)::get(this, "", "pulp_ctrl_vif",
+                                                            cfg.m_pulp_ctrl_vif));
 
   // tb.sv configures interfaces before UVM build
   cfg.m_addr_width  = mgr_vifs[0].aw_if.addr_width;
@@ -97,11 +100,12 @@ function void axi_agent_env::build_phase(uvm_phase phase);
     cfg.m_link.m_addr_hi = ((space < AxiWinBytes) ? space : AxiWinBytes) - 1;
   end
 
-  if (sub_vifs[0].w_if.data_width !== mgr_vifs[0].w_if.data_width ||
-      sub_vifs[0].aw_if.id_w_width !== mgr_vifs[0].aw_if.id_w_width ||
-      sub_vifs[0].ar_if.id_r_width !== mgr_vifs[0].ar_if.id_r_width ||
-      sub_vifs[0].aw_if.addr_width !== mgr_vifs[0].aw_if.addr_width ||
-      sub_vifs[0].is_lite !== mgr_vifs[0].is_lite) begin
+  if (cfg.m_link.m_kind == axi_agent_link_cfg::LinkSameBus &&
+      (sub_vifs[0].w_if.data_width !== mgr_vifs[0].w_if.data_width ||
+       sub_vifs[0].aw_if.id_w_width !== mgr_vifs[0].aw_if.id_w_width ||
+       sub_vifs[0].ar_if.id_r_width !== mgr_vifs[0].ar_if.id_r_width ||
+       sub_vifs[0].aw_if.addr_width !== mgr_vifs[0].aw_if.addr_width ||
+       sub_vifs[0].is_lite !== mgr_vifs[0].is_lite)) begin
     `uvm_fatal(get_full_name(), "The two interfaces describe different buses.")
   end
 
@@ -110,7 +114,9 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   foreach (m_mgr_agents[i]) begin
     string name = $sformatf("m_mgr_agents[%0d]", i);
 
-    mgr_vifs[i].set_drive_x_when_idle(cfg.m_drive_x_when_idle);
+    if (cfg.m_link.m_mgr_is_agent) begin
+      mgr_vifs[i].set_drive_x_when_idle(cfg.m_drive_x_when_idle);
+    end
     m_mgr_agents[i] = axi_mgr_agent::type_id::create(name, this);
     m_mgr_agents[i].set_vif(mgr_vifs[i]);
   end
@@ -118,7 +124,9 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   foreach (m_sub_agents[i]) begin
     string name = $sformatf("m_sub_agents[%0d]", i);
 
-    sub_vifs[i].set_drive_x_when_idle(cfg.m_drive_x_when_idle);
+    if (cfg.m_link.m_sub_is_agent) begin
+      sub_vifs[i].set_drive_x_when_idle(cfg.m_drive_x_when_idle);
+    end
     m_sub_agents[i] = axi_sub_agent::type_id::create(name, this);
     m_sub_agents[i].set_vif(sub_vifs[i]);
     m_sub_agents[i].set_cfg(cfg.m_sub_agent_cfgs[i]);
@@ -153,14 +161,18 @@ function void axi_agent_env::connect_phase(uvm_phase phase);
     virtual_sequencer.m_sub_agent      = m_sub_agent;
     virtual_sequencer.m_mgr_sequencers = new[m_mgr_agents.size()];
     virtual_sequencer.m_sub_sequencers = new[m_sub_agents.size()];
-    foreach (m_mgr_agents[i]) begin
-      virtual_sequencer.m_mgr_sequencers[i] = m_mgr_agents[i].get_sequencer();
+    if (cfg.m_link.m_mgr_is_agent) begin
+      foreach (m_mgr_agents[i]) begin
+        virtual_sequencer.m_mgr_sequencers[i] = m_mgr_agents[i].get_sequencer();
+      end
+      virtual_sequencer.m_mgr_sequencer = virtual_sequencer.m_mgr_sequencers[0];
     end
-    virtual_sequencer.m_mgr_sequencer = virtual_sequencer.m_mgr_sequencers[0];
-    foreach (m_sub_agents[i]) begin
-      virtual_sequencer.m_sub_sequencers[i] = m_sub_agents[i].get_sequencer();
+    if (cfg.m_link.m_sub_is_agent) begin
+      foreach (m_sub_agents[i]) begin
+        virtual_sequencer.m_sub_sequencers[i] = m_sub_agents[i].get_sequencer();
+      end
+      virtual_sequencer.m_sub_sequencer = virtual_sequencer.m_sub_sequencers[0];
     end
-    virtual_sequencer.m_sub_sequencer = virtual_sequencer.m_sub_sequencers[0];
     virtual_sequencer.m_mgr_driver_txn_port.connect(
         scoreboard.m_mgr_driver_txn_fifo.analysis_export);
   end

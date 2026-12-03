@@ -11,8 +11,12 @@ filesets:
     depend:
       - lowrisc:mocha_dv:axi_agent_test:0.1
       - lowrisc:mocha_dv:axi_agent_sva:0.1
+      - lowrisc:mocha_dv:axi_agent_pulp:0.1
+      - lowrisc:mocha_dv:axi_vip
       - lowrisc:dv:common_ifs
+      - pulp-platform.org::axi
     files:
+      - tb/axi_agent_lite_glue.sv
       - tb/tb.sv
     file_type: systemVerilogSource
 

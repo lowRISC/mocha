@@ -7,6 +7,23 @@
 //
 //   agent            manager agent to subordinate agent, widths from +axi_data_width,
 //                    +axi_id_width, +axi_addr_width, +axi_user_width and +axi_lite
+//   pulp_mgr         pulp_axi axi_rand_master to subordinate agent, 64 bit data, 5 bit IDs
+//   pulp_lite_mgr    pulp_axi AXI4-Lite driver to subordinate agent in AXI4-Lite mode, 32 bit data
+//   sim_mem          manager agent to pulp_axi axi_sim_mem, 64 bit data, 5 bit IDs
+//   rand_slave       manager agent to pulp_axi axi_rand_slave, 64 bit data, 5 bit IDs
+//   lite_regs        manager agent in AXI4-Lite mode to pulp_axi axi_lite_regs, 64 bit data
+//   lite_rand_slave  manager agent in AXI4-Lite mode to pulp_axi axi_lite_rand_slave, 32 bit data
+//   lite_bridge      manager agent to pulp_axi axi_to_axi_lite to subordinate agent in AXI4-Lite
+//                    mode, 64 bit data
+//   lite_to_axi      pulp_axi AXI4-Lite driver to pulp_axi axi_lite_to_axi to subordinate agent,
+//                    32 bit data
+//
+// pulp_axi applies at 2ns and samples at 8ns after each rising edge of a 10ns clock, avoiding races
+// with agent clocking blocks. The protocol assertions let the side that a pulp_axi model drives
+// change up to 2ns after the edge.
+
+`include "axi/typedef.svh"
+`include "axi/assign.svh"
 
 module tb;
   import uvm_pkg::*;
@@ -18,6 +35,24 @@ module tb;
 
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
+
+  localparam time         ApplTime   = 2ns;
+  localparam time         TestTime   = 8ns;
+  localparam int unsigned ApplTimePs = ApplTime / 1ps;
+
+  typedef logic [31:0] addr_t;
+  typedef logic [1:0]  user_t;
+  typedef logic [4:0]  id5_t;
+  typedef logic [63:0] data64_t;
+  typedef logic [7:0]  strb64_t;
+  typedef logic [31:0] data32_t;
+  typedef logic [3:0]  strb32_t;
+
+  `AXI_TYPEDEF_ALL(axi64, addr_t, id5_t, data64_t, strb64_t, user_t)
+  `AXI_TYPEDEF_ALL(axi32_id0, addr_t, logic [0:0], data32_t, strb32_t, user_t)
+  `AXI_TYPEDEF_ALL(axi64_id0, addr_t, logic [0:0], data64_t, strb64_t, user_t)
+  `AXI_LITE_TYPEDEF_ALL(lite32, addr_t, data32_t, strb32_t)
+  `AXI_LITE_TYPEDEF_ALL(lite64, addr_t, data64_t, strb64_t)
 
   // Probe every axi_if to check required bus activity
   bind axi_if axi_agent_probe_if u_probe (
@@ -58,8 +93,36 @@ module tb;
     .is_lite   (is_lite           )
   );
 
-  wire agent_clk, agent_rst_n;
+  // Struct port and axi_if for an agent endpoint facing pulp_axi. tb publishes the bus directly, so
+  // CfgScope names no component.
+  `define AXI_AGENT_VIP(inst, req, resp, id_w, addr_w, data_w, lite, mode, clk, rst_n) \
+    axi_vip_if #(                                                                    \
+      .req_t    (req               ),                                                \
+      .resp_t   (resp              ),                                                \
+      .IdWidth  (id_w              ),                                                \
+      .AddrWidth(addr_w            ),                                                \
+      .DataWidth(data_w            ),                                                \
+      .UserWidth(2                 ),                                                \
+      .IsLite   (lite              ),                                                \
+      .IfMode   (mode              ),                                                \
+      .CfgScope ({"tb.", `"inst`"})                                                  \
+    ) inst (                                                                         \
+      .clk_i (clk  ),                                                                \
+      .rst_ni(rst_n)                                                                 \
+    )
+
+  wire agent_clk, agent_rst_n, pm_clk, pm_rst_n, pl_clk, pl_rst_n, sm_clk, sm_rst_n;
+  wire rs_clk, rs_rst_n, ls_clk, ls_rst_n, lr_clk, lr_rst_n, br_clk, br_rst_n;
+  wire lt_clk, lt_rst_n;
   clk_rst_if agent_clk_rst_if (.clk(agent_clk), .rst_n(agent_rst_n));
+  clk_rst_if pm_clk_rst_if    (.clk(pm_clk),    .rst_n(pm_rst_n));
+  clk_rst_if pl_clk_rst_if    (.clk(pl_clk),    .rst_n(pl_rst_n));
+  clk_rst_if sm_clk_rst_if    (.clk(sm_clk),    .rst_n(sm_rst_n));
+  clk_rst_if rs_clk_rst_if    (.clk(rs_clk),    .rst_n(rs_rst_n));
+  clk_rst_if ls_clk_rst_if    (.clk(ls_clk),    .rst_n(ls_rst_n));
+  clk_rst_if lr_clk_rst_if    (.clk(lr_clk),    .rst_n(lr_rst_n));
+  clk_rst_if br_clk_rst_if    (.clk(br_clk),    .rst_n(br_rst_n));
+  clk_rst_if lt_clk_rst_if    (.clk(lt_clk),    .rst_n(lt_rst_n));
 
   // Cross-wire two interfaces so each agent owns its driven side, because if_mode permits only one
   // active role per instance. Leave the undriven side at 'z.
@@ -170,18 +233,457 @@ module tb;
                                                        AxiMaxRUserWidth, conn_fill);
   assign u_agent_sub_if.r_if.rready    = u_agent_mgr_if.r_if.rready;
 
+  // pulp_mgr: pulp_axi random manager to subordinate agent
+  AXI_BUS_DV #(
+    .AXI_ADDR_WIDTH(32),
+    .AXI_DATA_WIDTH(64),
+    .AXI_ID_WIDTH  (5 ),
+    .AXI_USER_WIDTH(2 )
+  ) pm_dv (
+    .clk_i(pm_clk)
+  );
+  axi64_req_t  pm_req;
+  axi64_resp_t pm_resp;
+  `AXI_ASSIGN_TO_REQ(pm_req, pm_dv)
+  `AXI_ASSIGN_FROM_RESP(pm_dv, pm_resp)
+  `AXI_AGENT_VIP(u_pm_sub, axi64_req_t, axi64_resp_t, 5, 32, 64, 1'b0, Subordinate, pm_clk,
+                 pm_rst_n);
+  assign u_pm_sub.axi_req = pm_req;
+  assign pm_resp          = u_pm_sub.axi_resp;
+
+  axi_agent_pulp_ctrl_if pm_ctrl();
+
+  // +pulp_mgr_kind selects the random manager. Default writes are serial so memory comparison knows
+  // overlapping write order. Exclude WRAP and exclusive accesses: axi_rand_master misaligns WRAP
+  // and adds a beat to exclusive bursts (AMBA AXI H.c A3.4.1, A7.2.4). Limit bursts to 16 beats
+  // because it does not cap FIXED lengths (A3.4.1). Select incr for INCR-only bursts up to 256
+  // beats, which pulp_axi's INCR-only axi_scoreboard checks in read-only runs.
+  `define PM_MASTER_T(name, fixed, beats)              \
+    typedef axi_test::axi_rand_master #(               \
+      .AW                  (32      ),                 \
+      .DW                  (64      ),                 \
+      .IW                  (5       ),                 \
+      .UW                  (2       ),                 \
+      .TA                  (ApplTime),                 \
+      .TT                  (TestTime),                 \
+      .MAX_READ_TXNS       (8       ),                 \
+      .MAX_WRITE_TXNS      (1       ),                 \
+      .AX_MAX_WAIT_CYCLES  (4       ),                 \
+      .W_MAX_WAIT_CYCLES   (2       ),                 \
+      .RESP_MAX_WAIT_CYCLES(4       ),                 \
+      .AXI_MAX_BURST_LEN   (beats   ),                 \
+      .AXI_EXCLS           (1'b0    ),                 \
+      .AXI_BURST_FIXED     (fixed   ),                 \
+      .AXI_BURST_INCR      (1'b1    ),                 \
+      .AXI_BURST_WRAP      (1'b0    )                  \
+    ) name;
+  `PM_MASTER_T(pm_master_t, 1'b1, 16)
+  `PM_MASTER_T(pm_incr_master_t, 1'b0, 256)
+  `undef PM_MASTER_T
+
+  typedef axi_test::axi_scoreboard #(
+    .IW(5       ),
+    .AW(32      ),
+    .DW(64      ),
+    .UW(2       ),
+    .TT(TestTime)
+  ) pm_scoreboard_t;
+
+  initial begin : pm_run
+    automatic string           kind = "mixed";
+    automatic pm_master_t      master;
+    automatic pm_incr_master_t incr_master;
+    automatic pm_scoreboard_t  scoreboard;
+
+    void'($value$plusargs("pulp_mgr_kind=%s", kind));
+    case (kind)
+      "incr": begin
+        incr_master = new(pm_dv);
+        incr_master.add_memory_region(AxiWinBase, AxiWinBase + AxiWinBytes - 1,
+                                      axi_pkg::NORMAL_NONCACHEABLE_BUFFERABLE);
+        scoreboard = new(pm_dv);
+      end
+      default: begin
+        master = new(pm_dv);
+        master.add_memory_region(AxiWinBase, AxiWinBase + AxiWinBytes - 1,
+                                 axi_pkg::NORMAL_NONCACHEABLE_BUFFERABLE);
+      end
+    endcase
+    wait (pm_rst_n === 1'b1);
+    if (scoreboard != null) begin
+      scoreboard.monitor();
+    end
+    forever begin
+      wait (pm_ctrl.start);
+      pm_ctrl.start = 1'b0;
+      // The scoreboard invalidates old bytes at B, but earlier reads may still return them (AMBA
+      // AXI H.c A6.1). Check read data only in runs without writes.
+      if (scoreboard != null && pm_ctrl.n_writes == 0) begin
+        scoreboard.enable_read_check();
+      end
+      case (kind)
+        "incr": begin
+          incr_master.run(pm_ctrl.n_reads, pm_ctrl.n_writes);
+        end
+        default: begin
+          master.run(pm_ctrl.n_reads, pm_ctrl.n_writes);
+        end
+      endcase
+      pm_ctrl.runs_done++;
+    end
+  end
+
+  // pulp_lite_mgr: pulp_axi AXI4-Lite driver to subordinate agent in AXI4-Lite mode
+  AXI_LITE_DV #(
+    .AXI_ADDR_WIDTH(32),
+    .AXI_DATA_WIDTH(32)
+  ) pl_dv (
+    .clk_i(pl_clk)
+  );
+  lite32_req_t     pl_lite_req;
+  lite32_resp_t    pl_lite_resp;
+  axi32_id0_req_t  pl_req;
+  axi32_id0_resp_t pl_resp;
+  `AXI_LITE_ASSIGN_TO_REQ(pl_lite_req, pl_dv)
+  `AXI_LITE_ASSIGN_FROM_RESP(pl_dv, pl_lite_resp)
+  axi_agent_lite_to_full #(
+    .DataWidth  (32              ),
+    .lite_req_t (lite32_req_t    ),
+    .lite_resp_t(lite32_resp_t   ),
+    .req_t      (axi32_id0_req_t ),
+    .resp_t     (axi32_id0_resp_t)
+  ) u_pl_glue (
+    .lite_req_i (pl_lite_req ),
+    .lite_resp_o(pl_lite_resp),
+    .req_o      (pl_req      ),
+    .resp_i     (pl_resp     )
+  );
+  `AXI_AGENT_VIP(u_pl_sub, axi32_id0_req_t, axi32_id0_resp_t, 1, 32, 32, 1'b1, Subordinate, pl_clk,
+                 pl_rst_n);
+  assign u_pl_sub.axi_req = pl_req;
+  assign pl_resp          = u_pl_sub.axi_resp;
+
+  axi_agent_pulp_ctrl_if pl_ctrl();
+
+  // Random unaligned addresses and strobes violate H.c A3.4.4. Use directed accesses through the
+  // same driver.
+  typedef axi_test::axi_lite_rand_master #(
+    .AW      (32                      ),
+    .DW      (32                      ),
+    .TA      (ApplTime                ),
+    .TT      (TestTime                ),
+    .MIN_ADDR(AxiWinBase              ),
+    .MAX_ADDR(AxiWinBase + 255        )
+  ) lite_master_t;
+
+  initial begin : pl_run
+    automatic lite_master_t master = new(pl_dv, "pl_master");
+
+    master.reset();
+    wait (pl_rst_n === 1'b1);
+    forever begin
+      automatic logic [31:0]    addr, rdata;
+      automatic axi_pkg::resp_t resp;
+
+      wait (pl_ctrl.op_write.size() > 0);
+      addr = pl_ctrl.op_addr.pop_front();
+      if (pl_ctrl.op_write.pop_front()) begin
+        master.write(addr, axi_pkg::prot_t'(0), pl_ctrl.op_wdata.pop_front(),
+                     pl_ctrl.op_wstrb.pop_front(), resp);
+      end else begin
+        void'(pl_ctrl.op_wdata.pop_front());
+        void'(pl_ctrl.op_wstrb.pop_front());
+        master.read(addr, axi_pkg::prot_t'(0), rdata, resp);
+      end
+      pl_ctrl.ops_done++;
+    end
+  end
+
+  // sim_mem: manager agent to pulp_axi axi_sim_mem, with two pages that answer SLVERR and DECERR
+  axi64_resp_t sm_resp;
+  `AXI_AGENT_VIP(u_sm_mgr, axi64_req_t, axi64_resp_t, 5, 32, 64, 1'b0, Manager, sm_clk, sm_rst_n);
+  assign u_sm_mgr.axi_resp = sm_resp;
+  axi_sim_mem #(
+    .AddrWidth        (32          ),
+    .DataWidth        (64          ),
+    .IdWidth          (5           ),
+    .UserWidth        (2           ),
+    .axi_req_t        (axi64_req_t ),
+    .axi_rsp_t        (axi64_resp_t),
+    .UninitializedData("random"    ),
+    .ApplDelay        (ApplTime    ),
+    .AcqDelay         (TestTime    )
+  ) u_sm_mem (
+    .clk_i             (sm_clk          ),
+    .rst_ni            (sm_rst_n        ),
+    .axi_req_i         (u_sm_mgr.axi_req),
+    .axi_rsp_o         (sm_resp         ),
+    .mon_w_valid_o     (                ),
+    .mon_w_addr_o      (                ),
+    .mon_w_data_o      (                ),
+    .mon_w_id_o        (                ),
+    .mon_w_user_o      (                ),
+    .mon_w_beat_count_o(                ),
+    .mon_w_last_o      (                ),
+    .mon_r_valid_o     (                ),
+    .mon_r_addr_o      (                ),
+    .mon_r_data_o      (                ),
+    .mon_r_id_o        (                ),
+    .mon_r_user_o      (                ),
+    .mon_r_beat_count_o(                ),
+    .mon_r_last_o      (                )
+  );
+
+  initial begin : sm_error_pages
+    for (int unsigned i = 0; i < 4096; i++) begin
+      u_sm_mem.rerr[SimMemSlverrPage + i] = axi_pkg::RESP_SLVERR;
+      u_sm_mem.werr[SimMemSlverrPage + i] = axi_pkg::RESP_SLVERR;
+      u_sm_mem.rerr[SimMemDecerrPage + i] = axi_pkg::RESP_DECERR;
+      u_sm_mem.werr[SimMemDecerrPage + i] = axi_pkg::RESP_DECERR;
+    end
+  end
+
+  // axi_rand_slave on rand_slave reorders reads across IDs. MAPPED writes always get OKAY, and
+  // RAND_RESP does not affect reads in four-state simulation, so all responses are OKAY.
+  AXI_BUS_DV #(
+    .AXI_ADDR_WIDTH(32),
+    .AXI_DATA_WIDTH(64),
+    .AXI_ID_WIDTH  (5 ),
+    .AXI_USER_WIDTH(2 )
+  ) rs_dv (
+    .clk_i(rs_clk)
+  );
+  axi64_resp_t rs_resp;
+  `AXI_AGENT_VIP(u_rs_mgr, axi64_req_t, axi64_resp_t, 5, 32, 64, 1'b0, Manager, rs_clk, rs_rst_n);
+  `AXI_ASSIGN_FROM_REQ(rs_dv, u_rs_mgr.axi_req)
+  `AXI_ASSIGN_TO_RESP(rs_resp, rs_dv)
+  assign u_rs_mgr.axi_resp = rs_resp;
+
+  typedef axi_test::axi_rand_slave #(
+    .AW                  (32      ),
+    .DW                  (64      ),
+    .IW                  (5       ),
+    .UW                  (2       ),
+    .TA                  (ApplTime),
+    .TT                  (TestTime),
+    .AX_MAX_WAIT_CYCLES  (4       ),
+    .R_MAX_WAIT_CYCLES   (2       ),
+    .RESP_MAX_WAIT_CYCLES(4       ),
+    .MAPPED              (1'b1    )
+  ) rs_slave_t;
+
+  initial begin : rs_run
+    automatic rs_slave_t slave = new(rs_dv);
+
+    wait (rs_rst_n === 1'b1);
+    slave.run();
+  end
+
+  // lite_regs: manager agent in AXI4-Lite mode to pulp_axi axi_lite_regs
+  axi64_id0_req_t  ls_req;
+  axi64_id0_resp_t ls_resp;
+  lite64_req_t     ls_lite_req;
+  lite64_resp_t    ls_lite_resp;
+  `AXI_AGENT_VIP(u_ls_mgr, axi64_id0_req_t, axi64_id0_resp_t, 1, 32, 64, 1'b1, Manager, ls_clk,
+                 ls_rst_n);
+  assign ls_req            = u_ls_mgr.axi_req;
+  assign u_ls_mgr.axi_resp = ls_resp;
+  axi_agent_full_to_lite #(
+    .lite_req_t (lite64_req_t    ),
+    .lite_resp_t(lite64_resp_t   ),
+    .req_t      (axi64_id0_req_t ),
+    .resp_t     (axi64_id0_resp_t)
+  ) u_ls_glue (
+    .req_i      (ls_req      ),
+    .resp_o     (ls_resp     ),
+    .lite_req_o (ls_lite_req ),
+    .lite_resp_i(ls_lite_resp)
+  );
+  axi_lite_regs #(
+    .RegNumBytes (LiteRegsBytes),
+    .AxiAddrWidth(32           ),
+    .AxiDataWidth(64           ),
+    .req_lite_t  (lite64_req_t ),
+    .resp_lite_t (lite64_resp_t)
+  ) u_ls_regs (
+    .clk_i      (ls_clk      ),
+    .rst_ni     (ls_rst_n    ),
+    .axi_req_i  (ls_lite_req ),
+    .axi_resp_o (ls_lite_resp),
+    .wr_active_o(            ),
+    .rd_active_o(            ),
+    .reg_d_i    ('0          ),
+    .reg_load_i ('0          ),
+    .reg_q_o    (            )
+  );
+
+  // lite_rand_slave: AXI4-Lite manager to axi_lite_rand_slave, with random data and responses and
+  // no memory
+  AXI_LITE_DV #(
+    .AXI_ADDR_WIDTH(32),
+    .AXI_DATA_WIDTH(32)
+  ) lr_dv (
+    .clk_i(lr_clk)
+  );
+  axi32_id0_req_t  lr_req;
+  axi32_id0_resp_t lr_resp;
+  lite32_req_t     lr_lite_req;
+  lite32_resp_t    lr_lite_resp;
+  `AXI_AGENT_VIP(u_lr_mgr, axi32_id0_req_t, axi32_id0_resp_t, 1, 32, 32, 1'b1, Manager, lr_clk,
+                 lr_rst_n);
+  assign lr_req            = u_lr_mgr.axi_req;
+  assign u_lr_mgr.axi_resp = lr_resp;
+  axi_agent_full_to_lite #(
+    .lite_req_t (lite32_req_t    ),
+    .lite_resp_t(lite32_resp_t   ),
+    .req_t      (axi32_id0_req_t ),
+    .resp_t     (axi32_id0_resp_t)
+  ) u_lr_glue (
+    .req_i      (lr_req      ),
+    .resp_o     (lr_resp     ),
+    .lite_req_o (lr_lite_req ),
+    .lite_resp_i(lr_lite_resp)
+  );
+  `AXI_LITE_ASSIGN_FROM_REQ(lr_dv, lr_lite_req)
+  `AXI_LITE_ASSIGN_TO_RESP(lr_lite_resp, lr_dv)
+
+  typedef axi_test::axi_lite_rand_slave #(
+    .AW                  (32      ),
+    .DW                  (32      ),
+    .TA                  (ApplTime),
+    .TT                  (TestTime),
+    .AX_MAX_WAIT_CYCLES  (4       ),
+    .R_MAX_WAIT_CYCLES   (2       ),
+    .RESP_MAX_WAIT_CYCLES(4       )
+  ) lr_slave_t;
+
+  initial begin : lr_run
+    automatic lr_slave_t slave = new(lr_dv, "lr_slave");
+
+    slave.reset();
+    wait (lr_rst_n === 1'b1);
+    slave.run();
+  end
+
+  // lite_bridge: manager agent to pulp_axi axi_to_axi_lite to subordinate agent in AXI4-Lite mode
+  axi64_req_t      br_req;
+  axi64_resp_t     br_resp;
+  lite64_req_t     br_lite_req;
+  lite64_resp_t    br_lite_resp;
+  axi64_id0_req_t  br_sub_req;
+  axi64_id0_resp_t br_sub_resp;
+  `AXI_AGENT_VIP(u_br_mgr, axi64_req_t, axi64_resp_t, 5, 32, 64, 1'b0, Manager, br_clk, br_rst_n);
+  assign br_req            = u_br_mgr.axi_req;
+  assign u_br_mgr.axi_resp = br_resp;
+  axi_to_axi_lite #(
+    .AxiAddrWidth   (32           ),
+    .AxiDataWidth   (64           ),
+    .AxiIdWidth     (5            ),
+    .AxiUserWidth   (2            ),
+    .AxiMaxWriteTxns(4            ),
+    .AxiMaxReadTxns (4            ),
+    .full_req_t     (axi64_req_t  ),
+    .full_resp_t    (axi64_resp_t ),
+    .lite_req_t     (lite64_req_t ),
+    .lite_resp_t    (lite64_resp_t)
+  ) u_br_bridge (
+    .clk_i     (br_clk      ),
+    .rst_ni    (br_rst_n    ),
+    .test_i    (1'b0        ),
+    .slv_req_i (br_req      ),
+    .slv_resp_o(br_resp     ),
+    .mst_req_o (br_lite_req ),
+    .mst_resp_i(br_lite_resp)
+  );
+  axi_agent_lite_to_full #(
+    .DataWidth  (64              ),
+    .lite_req_t (lite64_req_t    ),
+    .lite_resp_t(lite64_resp_t   ),
+    .req_t      (axi64_id0_req_t ),
+    .resp_t     (axi64_id0_resp_t)
+  ) u_br_glue (
+    .lite_req_i (br_lite_req ),
+    .lite_resp_o(br_lite_resp),
+    .req_o      (br_sub_req  ),
+    .resp_i     (br_sub_resp )
+  );
+  `AXI_AGENT_VIP(u_br_sub, axi64_id0_req_t, axi64_id0_resp_t, 1, 32, 64, 1'b1, Subordinate, br_clk,
+                 br_rst_n);
+  assign u_br_sub.axi_req = br_sub_req;
+  assign br_sub_resp      = u_br_sub.axi_resp;
+
+  // lite_to_axi: AXI4-Lite driver through axi_lite_to_axi to the subordinate agent
+  AXI_LITE_DV #(
+    .AXI_ADDR_WIDTH(32),
+    .AXI_DATA_WIDTH(32)
+  ) lt_dv (
+    .clk_i(lt_clk)
+  );
+  lite32_req_t     lt_lite_req;
+  lite32_resp_t    lt_lite_resp;
+  axi32_id0_req_t  lt_req;
+  axi32_id0_resp_t lt_resp;
+  `AXI_LITE_ASSIGN_TO_REQ(lt_lite_req, lt_dv)
+  `AXI_LITE_ASSIGN_FROM_RESP(lt_dv, lt_lite_resp)
+  axi_lite_to_axi #(
+    .AxiDataWidth(32              ),
+    .req_lite_t  (lite32_req_t    ),
+    .resp_lite_t (lite32_resp_t   ),
+    .axi_req_t   (axi32_id0_req_t ),
+    .axi_resp_t  (axi32_id0_resp_t)
+  ) u_lt_bridge (
+    .slv_req_lite_i (lt_lite_req ),
+    .slv_resp_lite_o(lt_lite_resp),
+    .slv_aw_cache_i ('0          ),
+    .slv_ar_cache_i ('0          ),
+    .mst_req_o      (lt_req      ),
+    .mst_resp_i     (lt_resp     )
+  );
+  `AXI_AGENT_VIP(u_lt_sub, axi32_id0_req_t, axi32_id0_resp_t, 1, 32, 32, 1'b0, Subordinate, lt_clk,
+                 lt_rst_n);
+  assign u_lt_sub.axi_req = lt_req;
+  assign lt_resp          = u_lt_sub.axi_resp;
+
+  axi_agent_pulp_ctrl_if lt_ctrl();
+
+  initial begin : lt_run
+    automatic lite_master_t master = new(lt_dv, "lt_master");
+
+    master.reset();
+    wait (lt_rst_n === 1'b1);
+    forever begin
+      automatic logic [31:0]    addr, rdata;
+      automatic axi_pkg::resp_t resp;
+
+      wait (lt_ctrl.op_write.size() > 0);
+      addr = lt_ctrl.op_addr.pop_front();
+      if (lt_ctrl.op_write.pop_front()) begin
+        master.write(addr, axi_pkg::prot_t'(0), lt_ctrl.op_wdata.pop_front(),
+                     lt_ctrl.op_wstrb.pop_front(), resp);
+      end else begin
+        void'(lt_ctrl.op_wdata.pop_front());
+        void'(lt_ctrl.op_wstrb.pop_front());
+        master.read(addr, axi_pkg::prot_t'(0), rdata, resp);
+      end
+      lt_ctrl.ops_done++;
+    end
+  end
+
+  `undef AXI_AGENT_VIP
+
   initial begin
-    string                     link;
-    int unsigned               data_width;
-    int unsigned               id_width;
-    int unsigned               addr_width;
-    int unsigned               user_width;
-    bit                        is_lite;
-    virtual clk_rst_if         clk_rst_vif;
-    axi_vif_t                  mgr_vif;
-    axi_vif_t                  sub_vif;
-    virtual axi_agent_probe_if probe_vif;
-    virtual axi_agent_probe_if bus_probes[$];
+    string                         link;
+    int unsigned                   data_width;
+    int unsigned                   id_width;
+    int unsigned                   addr_width;
+    int unsigned                   user_width;
+    bit                            is_lite;
+    virtual clk_rst_if             clk_rst_vif;
+    axi_vif_t                      mgr_vif;
+    axi_vif_t                      sub_vif;
+    virtual axi_agent_probe_if     probe_vif;
+    virtual axi_agent_probe_if     bus_probes[$];
+    virtual axi_agent_pulp_ctrl_if pulp_ctrl_vif;
 
     // Configure agent-link widths at run time to share one build
     link       = "agent";
@@ -222,6 +724,14 @@ module tb;
     end
     x_unstrobed_wdata = $test$plusargs("axi_x_unstrobed_wdata");
 
+    // pulp_axi models drive their side ApplTime after each rising edge
+    u_pm_sub.u_axi_if.set_mgr_max_output_delay_ps(ApplTimePs);
+    u_pl_sub.u_axi_if.set_mgr_max_output_delay_ps(ApplTimePs);
+    u_lt_sub.u_axi_if.set_mgr_max_output_delay_ps(ApplTimePs);
+    u_sm_mgr.u_axi_if.set_sub_max_output_delay_ps(ApplTimePs);
+    u_rs_mgr.u_axi_if.set_sub_max_output_delay_ps(ApplTimePs);
+    u_lr_mgr.u_axi_if.set_sub_max_output_delay_ps(ApplTimePs);
+
     case (link)
       "agent": begin
         clk_rst_vif = agent_clk_rst_if;
@@ -229,6 +739,58 @@ module tb;
         sub_vif     = u_agent_sub_if;
         probe_vif   = u_agent_mgr_if.u_probe;
         bus_probes  = '{u_agent_mgr_if.u_probe, u_agent_sub_if.u_probe};
+      end
+      "pulp_mgr": begin
+        clk_rst_vif   = pm_clk_rst_if;
+        mgr_vif       = u_pm_sub.u_axi_if;
+        sub_vif       = u_pm_sub.u_axi_if;
+        probe_vif     = u_pm_sub.u_axi_if.u_probe;
+        pulp_ctrl_vif = pm_ctrl;
+      end
+      "pulp_lite_mgr": begin
+        clk_rst_vif   = pl_clk_rst_if;
+        mgr_vif       = u_pl_sub.u_axi_if;
+        sub_vif       = u_pl_sub.u_axi_if;
+        probe_vif     = u_pl_sub.u_axi_if.u_probe;
+        pulp_ctrl_vif = pl_ctrl;
+      end
+      "sim_mem": begin
+        clk_rst_vif = sm_clk_rst_if;
+        mgr_vif     = u_sm_mgr.u_axi_if;
+        sub_vif     = u_sm_mgr.u_axi_if;
+        probe_vif   = u_sm_mgr.u_axi_if.u_probe;
+      end
+      "rand_slave": begin
+        clk_rst_vif = rs_clk_rst_if;
+        mgr_vif     = u_rs_mgr.u_axi_if;
+        sub_vif     = u_rs_mgr.u_axi_if;
+        probe_vif   = u_rs_mgr.u_axi_if.u_probe;
+      end
+      "lite_regs": begin
+        clk_rst_vif = ls_clk_rst_if;
+        mgr_vif     = u_ls_mgr.u_axi_if;
+        sub_vif     = u_ls_mgr.u_axi_if;
+        probe_vif   = u_ls_mgr.u_axi_if.u_probe;
+      end
+      "lite_rand_slave": begin
+        clk_rst_vif = lr_clk_rst_if;
+        mgr_vif     = u_lr_mgr.u_axi_if;
+        sub_vif     = u_lr_mgr.u_axi_if;
+        probe_vif   = u_lr_mgr.u_axi_if.u_probe;
+      end
+      "lite_bridge": begin
+        clk_rst_vif = br_clk_rst_if;
+        mgr_vif     = u_br_mgr.u_axi_if;
+        sub_vif     = u_br_sub.u_axi_if;
+        probe_vif   = u_br_mgr.u_axi_if.u_probe;
+        bus_probes  = '{u_br_mgr.u_axi_if.u_probe, u_br_sub.u_axi_if.u_probe};
+      end
+      "lite_to_axi": begin
+        clk_rst_vif   = lt_clk_rst_if;
+        mgr_vif       = u_lt_sub.u_axi_if;
+        sub_vif       = u_lt_sub.u_axi_if;
+        probe_vif     = u_lt_sub.u_axi_if.u_probe;
+        pulp_ctrl_vif = lt_ctrl;
       end
       default: begin
         `uvm_fatal("tb", $sformatf("There is no link called %0s.", link))
@@ -241,11 +803,19 @@ module tb;
     uvm_config_db#(axi_vif_t)::set(null, "*.env", "sub_vif_0", sub_vif);
     uvm_config_db#(virtual axi_agent_probe_if)::set(null, "*.env", "probe_vif", probe_vif);
 
-    // Publish a probe for every bus of the link, for the checks at the end of the test
+    // Publish a probe for every bus of the link, for the checks at the end of the test. A link on
+    // one bus has only probe_vif.
+    if (bus_probes.size() == 0) begin
+      bus_probes.push_back(probe_vif);
+    end
     foreach (bus_probes[i]) begin
       uvm_config_db#(virtual axi_agent_probe_if)::set(null, "*.env",
                                                       $sformatf("bus_probe_vif_%0d", i),
                                                       bus_probes[i]);
+    end
+    if (pulp_ctrl_vif != null) begin
+      uvm_config_db#(virtual axi_agent_pulp_ctrl_if)::set(null, "*.env", "pulp_ctrl_vif",
+                                                          pulp_ctrl_vif);
     end
 
     $timeformat(-12, 0, " ps", 12);

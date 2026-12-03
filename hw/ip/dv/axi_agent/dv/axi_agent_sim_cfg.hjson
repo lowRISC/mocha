@@ -4,7 +4,7 @@
 {
   name: axi_agent
 
-  // Self-test agents against each other, with no DUT
+  // Self-test agents against each other and pulp_axi, with no DUT
   dut: tb
 
   tb: tb
@@ -136,7 +136,50 @@
       uvm_test_seq: axi_agent_backpressure_vseq
       run_opts: ["+axi_drive_x_when_idle=1"]
     }
+    {
+      name: axi_agent_pulp_mgr
+      uvm_test_seq: axi_agent_pulp_mgr_vseq
+      run_opts: ["+axi_link=pulp_mgr"]
+    }
+    {
+      name: axi_agent_pulp_mgr_incr
+      uvm_test_seq: axi_agent_pulp_mgr_vseq
+      run_opts: ["+axi_link=pulp_mgr", "+pulp_mgr_kind=incr"]
+    }
+    {
+      name: axi_agent_pulp_lite_mgr
+      uvm_test_seq: axi_agent_pulp_lite_mgr_vseq
+      run_opts: ["+axi_link=pulp_lite_mgr"]
+    }
+    {
+      name: axi_agent_sim_mem
+      uvm_test_seq: axi_agent_sim_mem_vseq
+      run_opts: ["+axi_link=sim_mem"]
+    }
+    {
+      name: axi_agent_rand_slave
+      uvm_test_seq: axi_agent_rand_slave_vseq
+      run_opts: ["+axi_link=rand_slave"]
+    }
+    {
+      name: axi_agent_lite_regs
+      uvm_test_seq: axi_agent_lite_regs_vseq
+      run_opts: ["+axi_link=lite_regs"]
+    }
+    {
+      name: axi_agent_lite_bridge
+      uvm_test_seq: axi_agent_lite_bridge_vseq
+      run_opts: ["+axi_link=lite_bridge"]
+    }
+    {
+      name: axi_agent_lite_to_axi
+      uvm_test_seq: axi_agent_pulp_lite_mgr_vseq
+      run_opts: ["+axi_link=lite_to_axi"]
+    }
   ]
+
+  // pulp_axi's axi_scoreboard reports wrong read data with $warning, which no other pattern catches
+  run_fail_patterns: ["^.*Unexpected RData ID.*$"]
 
   regressions: [
     {
@@ -169,6 +212,14 @@
         "axi_agent_reg_layer_lite",
         "axi_agent_reg_layer_lite_32",
         "axi_agent_reg_predictor",
+        "axi_agent_pulp_mgr",
+        "axi_agent_pulp_mgr_incr",
+        "axi_agent_pulp_lite_mgr",
+        "axi_agent_sim_mem",
+        "axi_agent_rand_slave",
+        "axi_agent_lite_regs",
+        "axi_agent_lite_bridge",
+        "axi_agent_lite_to_axi",
       ]
     }
   ]

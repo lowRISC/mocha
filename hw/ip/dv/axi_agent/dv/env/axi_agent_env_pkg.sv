@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// AXI agent self-test package. Check agents against each other on the link that +axi_link selects
-// (see axi_agent_link_cfg and tb.sv).
+// AXI agent self-test package. Check agents directly against each other and against independent
+// pulp_axi models, selected by +axi_link (see axi_agent_link_cfg and tb.sv).
 package axi_agent_env_pkg;
 
   import uvm_pkg::*;
@@ -21,6 +21,16 @@ package axi_agent_env_pkg;
 
   // The 4KB page that the subordinate agent answers with an error in the error test
   parameter bit [31:0] AgentErrPage = AxiWinBase + 32'hd000;
+
+  // Half-size sim_mem window to promote reads of written bytes (unwritten bytes are random). The
+  // top 4KB pages return SLVERR and DECERR.
+  parameter int unsigned SimMemWinBytes   = 32'h0000_8000;
+  parameter bit [31:0]   SimMemSlverrPage = AxiWinBase + 32'h6000;
+  parameter bit [31:0]   SimMemDecerrPage = AxiWinBase + 32'h7000;
+
+  // The axi_lite_regs block on the lite_regs link
+  parameter bit [31:0]   LiteRegsBase  = AxiWinBase;
+  parameter int unsigned LiteRegsBytes = 256;
 
   // Return zero-based beat n's address and byte lanes [lower, upper] using independent pulp_axi
   // burst equations. FIXED bursts reuse their first beat's lanes (AMBA AXI H.c A3.4.2), but
@@ -53,6 +63,7 @@ package axi_agent_env_pkg;
   `include "axi_agent_link_cfg.svh"
   `include "axi_agent_env_cfg.svh"
   `include "axi_agent_mgr_txn.svh"
+  `include "axi_agent_bridge_burst.svh"
   `include "axi_agent_rand_req.svh"
   `include "axi_agent_reg_block.svh"
   `include "axi_agent_reg_ok_filter.svh"

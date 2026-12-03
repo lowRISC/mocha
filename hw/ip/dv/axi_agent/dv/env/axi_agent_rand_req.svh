@@ -17,10 +17,11 @@ class axi_agent_rand_req extends axi_txn_request_item;
   bit [AxiMaxAddrWidth-1:0] m_addr_hi;
 
   // Which bursts to pick
-  bit          m_allow_fixed = 1'b1;
-  bit          m_allow_wrap  = 1'b1;
-  bit          m_allow_lock  = 1'b0;
-  int unsigned m_max_len     = 15;
+  bit          m_allow_fixed   = 1'b1;
+  bit          m_allow_wrap    = 1'b1;
+  bit          m_allow_lock    = 1'b0;
+  bit          m_fixed_aligned = 1'b0;
+  int unsigned m_max_len       = 15;
 
   // Percentage of INCR bursts that end on the last byte of a 4KB page
   int unsigned m_to_boundary_pct = 15;
@@ -59,6 +60,10 @@ function void axi_agent_rand_req::set_bus(axi_agent_env_cfg cfg);
   m_is_lite    = cfg.m_is_lite;
   m_addr_lo    = cfg.m_link.m_addr_lo;
   m_addr_hi    = cfg.m_link.m_addr_hi;
+  m_allow_wrap = cfg.m_link.m_allows_wrap;
+  if (!cfg.m_link.m_allows_unaligned_fixed) begin
+    m_fixed_aligned = 1'b1;
+  end
 endfunction : set_bus
 
 function void axi_agent_rand_req::get_range(output bit [AxiMaxAddrWidth-1:0] lo,
@@ -103,6 +108,7 @@ constraint axi_agent_rand_req::shape_c {
   !m_allow_fixed -> m_burst != BurstFixed;
   !m_allow_wrap -> m_burst != BurstWrap;
   !m_allow_lock -> m_lock == 0;
+  (m_fixed_aligned && m_burst == BurstFixed) -> (m_addr & ((1 << m_size) - 1)) == 0;
   m_to_boundary dist {1 := m_to_boundary_pct, 0 := 100 - m_to_boundary_pct};
   m_to_boundary -> (m_burst == BurstIncr &&
                     ((((m_addr >> m_size) + m_len + 1) << m_size) % 4096) == 0);

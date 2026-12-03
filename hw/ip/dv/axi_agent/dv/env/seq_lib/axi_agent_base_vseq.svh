@@ -24,7 +24,8 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   int unsigned m_write_pct        = 50;
   int unsigned m_partial_strb_pct = 30;
 
-  // Burst selection (see axi_agent_rand_req). m_long_pct selects INCR bursts over 16 beats.
+  // Burst selection (see axi_agent_rand_req). axi_agent_link_cfg also limits WRAP and unaligned
+  // FIXED to what the far end accepts. m_long_pct selects INCR bursts over 16 beats.
   bit          m_allow_fixed = 1'b1;
   bit          m_allow_wrap  = 1'b1;
   bit          m_allow_lock  = 1'b0;
@@ -55,6 +56,9 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   local addr_t m_busy_lo[$];
   local addr_t m_busy_hi[$];
 
+  // Held by the write in flight on a link with m_serial_writes
+  local semaphore m_write_turn;
+
   // Standard SV/UVM methods
   extern function new(string name = "");
   extern task body();
@@ -82,8 +86,8 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   extern protected task send(input axi_agent_rand_req req, input bit is_write,
                              output axi_transfer_seq seq, input int unsigned mgr = 0);
 
-  // Reserve req's bytes, then send req once the bus is ready. A reset can start while the
-  // reservation waits, so wait for the bus after it.
+  // Reserve req's bytes, and the write turn on a link with m_serial_writes, then send req once the
+  // bus is ready. A reset can start while the reservation waits, so wait for the bus after it.
   extern protected task reserve_and_send(input axi_agent_rand_req req, input bit is_write,
                                          output axi_transfer_seq seq, input int unsigned mgr = 0);
 
@@ -127,6 +131,7 @@ endclass : axi_agent_base_vseq
 
 function axi_agent_base_vseq::new(string name = "");
   super.new(name);
+  m_write_turn = new(1);
 endfunction : new
 
 task axi_agent_base_vseq::body();
@@ -177,7 +182,7 @@ function axi_agent_rand_req axi_agent_base_vseq::new_req();
 
   req.set_bus(cfg);
   req.m_allow_fixed = m_allow_fixed;
-  req.m_allow_wrap  = m_allow_wrap;
+  req.m_allow_wrap  = req.m_allow_wrap && m_allow_wrap;
   req.m_allow_lock  = m_allow_lock;
   req.m_max_len     = m_max_len;
   req.m_long_pct    = m_long_pct;
@@ -269,9 +274,17 @@ endfunction : record
 
 task axi_agent_base_vseq::reserve_and_send(input axi_agent_rand_req req, input bit is_write,
                                            output axi_transfer_seq seq, input int unsigned mgr = 0);
+  bit is_serial = is_write && cfg.m_link.m_serial_writes;
+
   reserve(req);
+  if (is_serial) begin
+    m_write_turn.get(1);
+  end
   wait_ready();
   send(req, is_write, seq, mgr);
+  if (is_serial) begin
+    m_write_turn.put(1);
+  end
   unreserve(req);
 endtask : reserve_and_send
 

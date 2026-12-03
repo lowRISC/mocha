@@ -31,8 +31,8 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   int unsigned m_sub_ruser_width;
   bit          m_sub_is_lite;
 
-  // Expect a sequence record for every manager transfer (disabled for direct channel sequences and
-  // register-layer tests)
+  // Expect a sequence record for every manager transfer (disabled for direct channel sequences,
+  // register-layer tests and external managers)
   bit m_mgr_records = 1'b1;
 
   // Build a predictor from the first manager's monitor (enabled by +axi_reg_predictor)
@@ -53,8 +53,9 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   // Minimum activity counts checked in check_phase (see axi_agent_scoreboard::get_count)
   int unsigned m_min_counts[string];
 
-  // The probe on the bus at the (first) manager end
-  virtual axi_agent_probe_if m_probe_vif;
+  // The probe on the bus at the (first) manager end, and the control of a pulp_axi manager
+  virtual axi_agent_probe_if     m_probe_vif;
+  virtual axi_agent_pulp_ctrl_if m_pulp_ctrl_vif;
 
   // The probes on every bus of the link
   virtual axi_agent_probe_if m_bus_probe_vifs[$];
@@ -74,6 +75,9 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
 
   // Class specific methods
   extern virtual function void initialize();
+
+  // pulp_axi applies at 2ns and samples at 8ns after each rising edge, which requires a 10ns clock
+  extern constraint pulp_clk_c;
 
   // Favor idle X to expose sampling outside handshakes
   extern constraint drive_x_when_idle_c;
@@ -99,6 +103,7 @@ function void axi_agent_env_cfg::initialize();
   void'($value$plusargs("axi_reg_predictor=%0b", m_reg_predictor));
   m_link = axi_agent_link_cfg::type_id::create("m_link");
   m_link.configure(link_name);
+  m_mgr_records = m_link.m_mgr_is_agent;
 
   m_sub_agent_cfgs = new[m_link.m_num_subs];
   foreach (m_sub_agent_cfgs[i]) begin
@@ -116,6 +121,10 @@ function void axi_agent_env_cfg::post_randomize();
     m_sub_agent_cfgs[i].m_default_byte        = m_default_byte;
   end
 endfunction : post_randomize
+
+constraint axi_agent_env_cfg::pulp_clk_c {
+  m_link.m_name != "agent" -> clk_freq_mhz == 100;
+}
 
 constraint axi_agent_env_cfg::drive_x_when_idle_c {
   m_drive_x_when_idle dist {1'b1 := 3, 1'b0 := 1};
