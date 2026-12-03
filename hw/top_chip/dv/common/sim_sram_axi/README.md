@@ -25,8 +25,6 @@ In DV, this is envisioned to be used for the following purposes:
 
 These usecases apply to Verilator as well, which has its own monitors for the test status and the SW log (see below).
 
-This module is attached as a subordinate device on the main AXI crossbar via the dedicated `SwDvWindow` port, so its position in the design is fixed by the crossbar's address map rather than by where it is instantiated.
-
 ## Customizations
 
 `sim_sram_axi_sink` exposes one parameter:
@@ -40,13 +38,6 @@ This module is attached as a subordinate device on the main AXI crossbar via the
 
 The `sim_sram_axi_sink` serves as the physical anchor for Verification Interfaces that sniff the traffic.
 
-In addition, the module instantiates the `sim_sram_axi_if` interface to allow the testbench to control the `start_addr` and the `sw_dv_size` of the SRAM (defaults to 0) at run-time by hierarchically referencing them, e.g.:
-```systemverilog
-  // In top level testbench which instantiates the `sim_sram_axi_sink`:
-  initial tb.dut.u_sim_sram.u_sim_sram_if.start_addr = 32'h3000_0000;
-  initial tb.dut.u_sim_sram.u_sim_sram_if.sw_dv_size = 32'h0000_0080;
-```
-
 The module instantiates `sim_sram_axi_if`, which exposes `req` and `resp` signals capturing the redirected AXI transactions.
 From these signals it pairs each accepted write address with the first data beat of its burst, whichever channel is accepted first.
 Each pair raises `wr_valid` for one cycle, with the address in `wr_addr` and the data in `wr_data`.
@@ -55,10 +46,10 @@ In the Testbench Top (`tb.sv`), higher-level verification interfaces are `bind`-
 1.  **`sw_test_status_if`**: Monitors writes to `SW_DV_TEST_STATUS_ADDR` to detect if the test Passed or Failed.
 2.  **`sw_logger_if`**: Monitors writes to `SW_DV_LOG_ADDR` to decode SW log messages.
     The SW writes the address of a static `log_fields_t` struct (severity, file, line, nargs, format string) plus any variadic arguments.
-    A pre-generated `<name>.logs.txt` database (produced by `extract_sw_logs.py` at build time) maps each struct address to its fields;
-    the interface looks up the address, substitutes the arguments, and prints the formatted message to the simulation log.
+    A pre-generated `<name>.logs.txt` database (produced by `extract_sw_logs.py` at build time) maps each struct address to its fields.
+    The interface looks up the address, substitutes the arguments, and prints the formatted message to the simulation log.
 
-The Verilator top (`top_chip_verilator.sv`) hangs the same two monitors off the same signals.
+The Verilator top (`top_chip_verilator.sv`) monitors the test status and the SW log from the same signals.
 `sw_test_status_if` is reused as is, since it is written to work with or without UVM.
 `sw_logger_if` is not, because it imports `uvm_pkg`, so `sw_dv_log_dpi` takes its place and forwards the log stream to a C++ decoder over DPI.
 The decoder reads the `log_fields_t` entries straight out of the firmware ELF that `-E` loads, so the Verilator flow needs neither the `.logs.txt` database nor an extra build step.
