@@ -1,0 +1,37 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Waivers for axi_sram for Verilator tool. The block itself needs none; these cover the vendored
+// code top_pkg pulls in, taken from the top-level waivers in top_chip_system.vlt.
+// TODO(#925): Drop the dependencies axi_sram does not need, then remove these waivers.
+
+`verilator_config
+
+// Mute RTL style warnings from CHERI CVA6
+lint_off -rule DECLFILENAME -file "*/cva6_cheri/core/*.sv"
+lint_off -rule GENUNNAMED -file "*/cva6_cheri/common/*.sv"
+lint_off -rule GENUNNAMED -file "*/cva6_cheri/core/*.sv"
+lint_off -rule UNUSEDSIGNAL -file "*/cva6_cheri/core/*.sv"
+lint_off -rule WIDTHTRUNC -file "*/cva6_cheri/core/*.sv"
+lint_off -rule WIDTHEXPAND -file "*/cva6_cheri/core/*.sv"
+
+// Mute RTL style warnings from PULP AXI
+lint_off -rule DECLFILENAME -file "*/pulp-platform*_axi*/src/*.sv"
+lint_off -rule GENUNNAMED -file "*/pulp-platform*_axi*/src/*.sv"
+lint_off -rule UNUSEDSIGNAL -file "*/pulp-platform*_axi*/src/*.sv"
+lint_off -rule WIDTHEXPAND -file "*/pulp-platform*_axi*/src/*.sv"
+
+// Mute RTL style warning from lowRISC common cells
+lint_off -rule DECLFILENAME -file "*/lowrisc_common_cells_all*/rtl/cdc_fifo_gray.sv" -match "*cdc_fifo_gray_src*"
+lint_off -rule DECLFILENAME -file "*/lowrisc_common_cells_all*/rtl/cb_filter.sv" -match "*module hash_block*"
+lint_off -rule GENUNNAMED -file "*/lowrisc_common_cells_all*/rtl/gray_to_binary.sv" -match "*genblk1*"
+lint_off -rule GENUNNAMED -file "*/lowrisc_common_cells_all*/rtl/popcount.sv" -match "*genblk1*"
+
+// Width, range and style warnings in vendored floating-point IP
+lint_off -rule WIDTHEXPAND -file "*/cvfpu/*.sv"
+lint_off -rule ASCRANGE -file "*/cvfpu/*.sv"
+lint_off -rule GENUNNAMED -file "*/cvfpu/*.sv"
+lint_off -rule GENUNNAMED -file "*/fpu_div_sqrt_mvp/hdl/*.sv"
+lint_off -rule UNUSEDPARAM -file "*/fpu_div_sqrt_mvp/hdl/*.sv"
+lint_off -rule IMPORTSTAR -file "*/fpu_div_sqrt_mvp/hdl/*.sv"

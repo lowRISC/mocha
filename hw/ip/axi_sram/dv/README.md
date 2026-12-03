@@ -63,7 +63,7 @@ The response bounds are measured from the point the memory has everything it nee
 After reset the SRAM clears every tag before it serves requests, so a request made during that window is bounded from its end.
 `CapReadRuserBeatsAgree_A` excludes a tag write landing between a capability read's two beats: the beats are separate memory accesses, and a write the manager has not ordered against the read may be seen by either of them.
 
-[axi_sram]: ../../../top_chip/rtl/axi_sram.sv
+[axi_sram]: ../rtl/axi_sram.sv
 [arch]: ../../../../doc/ref/arch.md
 [vplan]: ../data/axi_sram_vplan.hjson
 [top_chip_dv]: ../../../top_chip/dv/README.md
