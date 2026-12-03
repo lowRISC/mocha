@@ -39,6 +39,8 @@
     "{proj_root}/hw/vendor/lowrisc_ip/ip/rom_ctrl/dv/rom_ctrl_32kB_sim_cfg.hjson",
 
     // Top-level IPs.
+    "{proj_root}/hw/ip/axi_sram/dv/axi_sram_sim_cfg.hjson",
+
     // Top level.
     "{proj_root}/hw/top_chip/dv/top_chip_sim_cfg.hjson"
   ]
