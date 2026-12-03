@@ -90,6 +90,10 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   // Give the scoreboard a record of what a transfer sequence got back
   extern protected function void record(axi_transfer_seq seq);
 
+  // Send one transfer once the bus is ready, and check that every response to it is exp_resp
+  extern protected task send_expect(axi_agent_rand_req req, bit is_write, axi_resp_e exp_resp,
+                                    string what);
+
   // Send num randomized axi_transfer_seq, axi_single_write_seq and axi_single_read_seq instances in
   // turn, serially. Use only set_bus_properties() constraints. Check that all
   // burst bytes fit the address width and, below 64 bits, an address past the bus maximum is
@@ -266,6 +270,22 @@ task axi_agent_base_vseq::reserve_and_send(input axi_agent_rand_req req, input b
   send(req, is_write, seq);
   unreserve(req);
 endtask : reserve_and_send
+
+task axi_agent_base_vseq::send_expect(axi_agent_rand_req req, bit is_write, axi_resp_e exp_resp,
+                                      string what);
+  axi_transfer_seq seq;
+
+  wait_ready();
+  send(req, is_write, seq);
+  foreach (seq.m_responses[n]) begin
+    if (seq.m_responses[n].m_resp != exp_resp) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("%0s: response %0d to %0s 0x%0h with ID 0x%0h was %0d, not %0s.", what,
+                           n, is_write ? "write" : "read", req.m_addr, req.m_id,
+                           seq.m_responses[n].m_resp, exp_resp.name()))
+    end
+  end
+endtask : send_expect
 
 task axi_agent_base_vseq::send_bus_seqs(int unsigned num);
   axi_vif_t    vif = p_sequencer.m_mgr_agent.get_vif();

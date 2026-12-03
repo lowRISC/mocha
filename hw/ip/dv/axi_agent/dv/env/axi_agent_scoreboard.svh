@@ -2,11 +2,11 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// AXI agent self-test scoreboard. Predict subordinate responses from accepted policies and error
-// regions. Predict read data from an independent byte memory built from writes. Compare manager and
-// subordinate observations. Compare sequence results with manager observations per direction and
-// ID, preserving same-ID order (AMBA AXI H.c A5.1). At test end, compare subordinate memory and
-// require every transaction and record to be complete and paired.
+// AXI agent self-test scoreboard. Predict subordinate responses from accepted policies, error
+// regions and per-ID exclusive monitors. Predict read data from an independent byte memory built
+// from writes. Compare manager and subordinate observations. Compare sequence results with manager
+// observations per direction and ID, preserving same-ID order (AMBA AXI H.c A5.1). At test end,
+// compare subordinate memory and require every transaction and record to be complete and paired.
 
 class axi_agent_scoreboard extends dv_base_scoreboard #(
     .CFG_T(axi_agent_env_cfg),
@@ -32,6 +32,10 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   local axi_mon_item m_mgr_open[2][id_t][$];
   local axi_mon_item m_sub_open[2][id_t][$];
 
+  // Whether read data prediction was on when the subordinate saw each open read request, per ID,
+  // oldest first. A read requested before then may overlap earlier writes (H.c A6.1).
+  local bit m_sub_read_predict[id_t][$];
+
   // Monitored transactions and sequence records waiting to be paired, per direction and ID
   local axi_mon_item      m_mon_txns[2][id_t][$];
   local axi_agent_mgr_txn m_drv_txns[2][id_t][$];
@@ -54,6 +58,15 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
 
   // Unknown bytes from reset-aborted writes or error writes that may have updated memory
   local bit m_unknown[addr_t];
+
+  // Exclusive monitor per ID (H.c A7.2.3): the exclusive read, set when the subordinate accepts it,
+  // until a write to its bytes. Writes to those bytes in flight at that point are unordered against
+  // the read (A6.1), so a matching exclusive write may then fail.
+  typedef struct {
+    axi_txn_request_item req;
+    axi_sub_txn          unordered[$];
+  } excl_mon_t;
+  local excl_mon_t m_excl[id_t];
 
   // The scoreboard's own activity counts (see get_count)
   local int unsigned m_counts[string];
@@ -116,9 +129,9 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
                                                bit [AxiBurstWidth-1:0] burst, int unsigned n);
 
   // Predict and check a subordinate-agent completion from its accepted policy, then update
-  // reference memory
+  // reference memory. predict selects read data checking.
   extern local function void check_agent_write(axi_mon_write_item item, axi_sub_txn rec);
-  extern local function void check_agent_read(axi_mon_read_item item, axi_sub_txn rec);
+  extern local function void check_agent_read(axi_mon_read_item item, axi_sub_txn rec, bit predict);
 
   // Return the byte that the subordinate agent should read at addr, and whether it is known
   extern local function bit [7:0] expected_byte(addr_t addr, output bit known);
@@ -128,6 +141,17 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local function void get_range(addr_t addr, bit [AxiSizeWidth-1:0] size,
                                        bit [AxiLenWidth-1:0] len, bit [AxiBurstWidth-1:0] burst,
                                        output addr_t lo, output addr_t hi);
+
+  // Set or clear the ID's monitor when the subordinate accepts an exclusive read. An exclusive read
+  // with an error leaves the monitor empty (A7.2.1).
+  extern local function void set_excl(axi_sub_txn rec);
+
+  // Match exclusive writes to their ID's monitored read using all AXI4 attributes in H.c A7.2.4,
+  // and report whether a write unordered against that read was in flight
+  extern local function bit excl_matches(axi_mon_write_item item, output bit unordered);
+
+  // Invalidate monitors whose bytes a write changed, unless the write was unordered against them
+  extern local function void clear_excl(addr_t addr, axi_sub_txn rec);
 
   // Pair and compare the completions at both ends
   extern local function void pair_link(bit dir, id_t id);
@@ -303,7 +327,26 @@ function void axi_agent_scoreboard::close_request(bit is_sub, axi_mon_item item)
 endfunction : close_request
 
 function void axi_agent_scoreboard::on_mgr_request(axi_mon_item item);
-  m_mgr_open[is_write(item)][get_id(item)].push_back(item);
+  bit                dir = is_write(item);
+  axi_mon_write_item witem;
+  axi_mon_read_item  ritem;
+
+  m_mgr_open[dir][get_id(item)].push_back(item);
+
+  if (cfg.m_has_fixed_prot) begin
+    logic [AxiProtWidth-1:0] prot;
+
+    if ($cast(witem, item)) begin
+      prot = witem.m_awprot;
+    end else if ($cast(ritem, item)) begin
+      prot = ritem.m_arprot;
+    end
+    count("fixed_prot_checked");
+    if (prot !== cfg.m_fixed_prot) begin
+      `uvm_error(get_full_name(), $sformatf("%0s at the manager has AxPROT %0d, not %0d.",
+                                            item.convert2string(), prot, cfg.m_fixed_prot))
+    end
+  end
 endfunction : on_mgr_request
 
 function void axi_agent_scoreboard::on_mgr_txn(axi_mon_item item);
@@ -326,12 +369,18 @@ endfunction : on_mgr_txn
 
 function void axi_agent_scoreboard::on_sub_request(axi_mon_item item);
   m_sub_open[is_write(item)][get_id(item)].push_back(item);
+  if (!is_write(item)) begin
+    m_sub_read_predict[get_id(item)].push_back(cfg.m_predict_reads);
+  end
 endfunction : on_sub_request
 
 function void axi_agent_scoreboard::on_sub_accept(axi_sub_txn rec);
   m_accepts[rec.m_is_write][id_t'(rec.m_req.m_id)].push_back(rec);
   if (rec.m_policy_from_seq) begin
     m_applied.push_back(rec.m_policy);
+  end
+  if (!rec.m_is_write) begin
+    set_excl(rec);
   end
 
   // AW and AR accepted at the same edge
@@ -349,8 +398,12 @@ function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
   axi_sub_txn        rec;
   axi_mon_write_item witem;
   axi_mon_read_item  ritem;
+  bit                predict = 1'b0;
 
   close_request(1'b1, item);
+  if (!dir && m_sub_read_predict.exists(id) && m_sub_read_predict[id].size() > 0) begin
+    predict = m_sub_read_predict[id].pop_front();
+  end
 
   if (m_accepts[dir].exists(id) && m_accepts[dir][id].size() > 0) begin
     rec = m_accepts[dir][id].pop_front();
@@ -391,7 +444,7 @@ function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
     end
   end else if ($cast(ritem, item)) begin
     if (rec != null) begin
-      check_agent_read(ritem, rec);
+      check_agent_read(ritem, rec, predict);
     end
   end
 
@@ -420,7 +473,7 @@ function void axi_agent_scoreboard::reset(string kind = "HARD");
     end
   end
 
-  // Reset discards outstanding transactions
+  // Reset discards outstanding transactions and exclusive monitors
   for (int dir = 0; dir < 2; dir++) begin
     m_mgr_open[dir].delete();
     m_sub_open[dir].delete();
@@ -428,6 +481,8 @@ function void axi_agent_scoreboard::reset(string kind = "HARD");
     m_link_mgr[dir].delete();
     m_link_sub[dir].delete();
   end
+  m_sub_read_predict.delete();
+  m_excl.delete();
 endfunction : reset
 
 function void axi_agent_scoreboard::get_range(addr_t addr, bit [AxiSizeWidth-1:0] size,
@@ -496,27 +551,112 @@ endfunction : beat_in_err_region
 function bit [7:0] axi_agent_scoreboard::expected_byte(addr_t addr, output bit known);
   known = !m_unknown.exists(addr);
 
+  // Mapped memories drop unmapped writes, and unmapped reads return the subordinate's default byte
+  if (cfg.m_mapped_mem && !(addr >= cfg.m_mapped_lo && addr <= cfg.m_mapped_hi)) begin
+    count("unmapped_bytes_checked");
+    return cfg.m_sub_agent_cfg.m_default_byte;
+  end
   if (m_ref.exists(addr)) begin
     return m_ref[addr];
   end
+  if (cfg.m_mapped_mem) begin
+    count("mapped_default_bytes_checked");
+    return mapped_mem_default(addr);
+  end
   return cfg.m_sub_agent_cfg.m_default_byte;
 endfunction : expected_byte
+
+function void axi_agent_scoreboard::set_excl(axi_sub_txn rec);
+  axi_sub_agent_cfg    sub_cfg = cfg.m_sub_agent_cfg;
+  axi_txn_request_item req = rec.m_req;
+  id_t                 id = id_t'(req.m_id);
+  bit                  any_error = rec.m_policy.m_force_error;
+  excl_mon_t           mon;
+  addr_t               bytes;
+
+  if (cfg.m_sub_is_lite || !sub_cfg.m_exclusive_support || !req.m_lock) begin
+    return;
+  end
+  for (int unsigned n = 0; n <= int'(req.m_len); n++) begin
+    any_error |= beat_in_err_region(sub_cfg, req.m_addr, req.m_size, req.m_len, req.m_burst, n);
+  end
+  if (any_error) begin
+    m_excl.delete(id);
+    return;
+  end
+
+  // Exclusive reads are size-aligned (H.c A7.2.4), so their bytes end without wrapping
+  mon.req = req;
+  bytes   = (addr_t'(req.m_len) + 1) << req.m_size;
+  foreach (m_accepts[1][wid]) begin
+    foreach (m_accepts[1][wid][i]) begin
+      axi_txn_request_item wr = m_accepts[1][wid][i].m_req;
+      addr_t               lo, hi;
+
+      get_range(wr.m_addr, wr.m_size, wr.m_len, wr.m_burst, lo, hi);
+      if (lo <= req.m_addr + bytes - 1 && req.m_addr <= hi) begin
+        mon.unordered.push_back(m_accepts[1][wid][i]);
+      end
+    end
+  end
+  m_excl[id] = mon;
+endfunction : set_excl
+
+function bit axi_agent_scoreboard::excl_matches(axi_mon_write_item item, output bit unordered);
+  axi_txn_request_item rd;
+  id_t                 id = item.m_awid;
+
+  unordered = 1'b0;
+  if (!m_excl.exists(id)) begin
+    return 1'b0;
+  end
+  rd        = m_excl[id].req;
+  unordered = (m_excl[id].unordered.size() > 0);
+  return (rd.m_addr === item.m_awaddr && rd.m_region === item.m_awregion &&
+          rd.m_len === item.m_awlen && rd.m_size === item.m_awsize &&
+          rd.m_burst === item.m_awburst && rd.m_lock === item.m_awlock &&
+          rd.m_cache === item.m_awcache && rd.m_prot === item.m_awprot);
+endfunction : excl_matches
+
+function void axi_agent_scoreboard::clear_excl(addr_t addr, axi_sub_txn rec);
+  id_t ids[$];
+
+  // Exclusive reads are size-aligned (H.c A7.2.4). Compare offsets from the read address to avoid
+  // wrapping at the top of the address space.
+  foreach (m_excl[id]) begin
+    axi_txn_request_item rd = m_excl[id].req;
+    addr_t               base = rd.m_addr;
+    int unsigned         bytes = (int'(rd.m_len) + 1) << rd.m_size;
+    axi_sub_txn          found[$] = m_excl[id].unordered.find(t) with (t == rec);
+
+    if (addr >= base && addr - base < bytes && found.size() == 0) begin
+      ids.push_back(id);
+    end
+  end
+  foreach (ids[i]) begin
+    m_excl.delete(ids[i]);
+  end
+endfunction : clear_excl
 
 function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, axi_sub_txn rec);
   axi_sub_agent_cfg      sub_cfg = cfg.m_sub_agent_cfg;
   axi_sub_rsp_item       policy = rec.m_policy;
   int unsigned           bus_bytes = cfg.m_data_width / 8;
   bit                    lite = cfg.m_sub_is_lite;
+  bit                    exclusive = !lite && sub_cfg.m_exclusive_support &&
+                                     item.m_awlock === 1'b1;
   bit [AxiLenWidth-1:0]  len;
   bit [AxiSizeWidth-1:0] size;
   bit [AxiBurstWidth-1:0] burst;
   bit                    in_region = 1'b0;
   axi_resp_e             exp_resp;
+  bit                    update;
 
   count("writes_checked");
   sub_burst(lite, item.m_awlen, item.m_awsize, item.m_awburst, len, size, burst);
 
-  // Response priority: error region, policy error, then rejected AXI4-Lite strobes
+  // Response priority: error region, policy error, rejected AXI4-Lite strobes, then exclusive-write
+  // outcome
   for (int unsigned n = 0; n < item.m_wdata.size() && n <= len; n++) begin
     in_region |= beat_in_err_region(sub_cfg, item.m_awaddr, size, len, burst, n);
   end
@@ -527,6 +667,18 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
   end else if (lite && sub_cfg.m_lite_strb_policy == AxiLiteStrbErrorPartial &&
                item.m_wstrb[0] !== low_bits(bus_bytes)) begin
     exp_resp = RespSlverr;
+  end else if (exclusive) begin
+    bit unordered;
+
+    exp_resp = excl_matches(item, unordered) ? RespExOkay : RespOkay;
+    // A write that was unordered against the read may have gone first and failed this one. That
+    // write then invalidated the monitor, which stays invalid until the next exclusive read (H.c
+    // A7.2.3).
+    if (exp_resp == RespExOkay && unordered && item.m_bresp[1:0] === RespOkay) begin
+      exp_resp = RespOkay;
+      m_excl.delete(id_t'(item.m_awid));
+      count("exclusive_unordered");
+    end
   end else begin
     exp_resp = RespOkay;
   end
@@ -543,9 +695,13 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
                $sformatf("%0s at the subordinate has BUSER 0x%0h, but its policy has 0x%0h.",
                          item.convert2string(), item.m_buser, policy.m_buser))
   end
+  if (exclusive && exp_resp == RespOkay) begin
+    count("exclusive_failures");
+  end
 
-  // Only OKAY updates memory
-  for (int unsigned n = 0; n < item.m_wdata.size() && exp_resp == RespOkay; n++) begin
+  // OKAY or EXOKAY updates memory, except OKAY for a failed exclusive write
+  update = (exp_resp == RespOkay && !exclusive) || exp_resp == RespExOkay;
+  for (int unsigned n = 0; n < item.m_wdata.size() && update; n++) begin
     addr_t       beat_addr;
     int unsigned lower, upper;
 
@@ -557,6 +713,9 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
           !(lite && sub_cfg.m_lite_strb_policy == AxiLiteStrbIgnore)) begin
         continue;
       end
+      if (cfg.m_mapped_mem && !(byte_addr >= cfg.m_mapped_lo && byte_addr <= cfg.m_mapped_hi)) begin
+        count("unmapped_bytes_written");
+      end
       // A manager may drive any value on a lane that it does not strobe (H.c A3.4.4)
       if ($isunknown(item.m_wdata[n][8 * lane +: 8])) begin
         m_unknown[byte_addr] = 1'b1;
@@ -567,24 +726,30 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
           m_unknown.delete(byte_addr);
         end
       end
+      clear_excl(byte_addr, rec);
     end
   end
 endfunction : check_agent_write
 
-function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi_sub_txn rec);
+function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi_sub_txn rec,
+                                                     bit predict);
   axi_sub_agent_cfg       sub_cfg = cfg.m_sub_agent_cfg;
   axi_sub_rsp_item        policy = rec.m_policy;
   int unsigned            bus_bytes = cfg.m_data_width / 8;
   bit                     lite = cfg.m_sub_is_lite;
+  bit                     exclusive = !lite && sub_cfg.m_exclusive_support &&
+                                      item.m_arlock === 1'b1;
   bit [AxiLenWidth-1:0]   len;
   bit [AxiSizeWidth-1:0]  size;
   bit [AxiBurstWidth-1:0] burst;
   axi_resp_e              exp_resp[$];
+  bit                     any_error = 1'b0;
 
   count("reads_checked");
   sub_burst(lite, item.m_arlen, item.m_arsize, item.m_arburst, len, size, burst);
 
-  // Each beat takes its region or policy error
+  // Each beat takes its region or policy error. Successful exclusive reads get EXOKAY on all beats
+  // (H.c A7.2.5).
   for (int unsigned n = 0; n < item.m_rdata.size(); n++) begin
     if (beat_in_err_region(sub_cfg, item.m_araddr, size, len, burst, n)) begin
       exp_resp.push_back(sub_cfg.m_err_resp);
@@ -592,6 +757,12 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
       exp_resp.push_back(policy.m_error_resp);
     end else begin
       exp_resp.push_back(RespOkay);
+    end
+    any_error |= (exp_resp[n] != RespOkay);
+  end
+  if (exclusive && !any_error) begin
+    foreach (exp_resp[n]) begin
+      exp_resp[n] = RespExOkay;
     end
   end
 
@@ -631,6 +802,9 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
                      $sformatf("R beat %0d of %0s has 0x%0h on inactive lane %0d, not zero.", n,
                                item.convert2string(), value, lane))
         end
+        continue;
+      end
+      if (!predict) begin
         continue;
       end
       exp_value = expected_byte(byte_addr, known);
@@ -891,9 +1065,18 @@ endfunction : check_applied_policies
 function void axi_agent_scoreboard::check_memory();
   axi_mem_model_t mem = cfg.m_sub_agent_cfg.m_mem;
 
-  // Every bus-written byte must match subordinate memory
+  // Every bus-written byte must match subordinate memory, except unmapped bytes whose writes are
+  // dropped
   foreach (m_ref[addr]) begin
     if (m_unknown.exists(addr)) begin
+      continue;
+    end
+    if (cfg.m_mapped_mem && !(addr >= cfg.m_mapped_lo && addr <= cfg.m_mapped_hi)) begin
+      if (mem.addr_exists(addr)) begin
+        `uvm_error(get_full_name(),
+                   $sformatf("Address 0x%0h is not mapped, but the memory holds 0x%0h there.",
+                             addr, mem.system_memory[addr]))
+      end
       continue;
     end
     count("memory_bytes_compared");

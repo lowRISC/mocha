@@ -14,6 +14,11 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   bit [AxiMaxAddrWidth-1:0] m_addr_lo = AxiWinBase;
   bit [AxiMaxAddrWidth-1:0] m_addr_hi = AxiWinBase + AxiWinBytes - 1;
 
+  // Predict read data only when reads cannot overlap writes to the same bytes. Self-test sequences
+  // enforce this, and turn prediction off while they make a read overlap a write. The scoreboard
+  // takes the value it has when the subordinate sees each read request.
+  bit m_predict_reads = 1'b1;
+
   // Manager and subordinate bus properties, copied from interfaces by axi_agent_env. m_id_width and
   // m_user_width are the narrower of the AW and AR widths, which random requests fit.
   int unsigned m_addr_width;
@@ -30,8 +35,21 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   int unsigned m_sub_ruser_width;
   bit          m_sub_is_lite;
 
-  // Expect a sequence record for every manager transfer (disabled for direct channel sequences)
+  // Expect a sequence record for every manager transfer (disabled for direct channel sequences and
+  // register-layer tests)
   bit m_mgr_records = 1'b1;
+
+  // Build a predictor from the manager's monitor (enabled by +axi_reg_predictor)
+  bit m_reg_predictor = 1'b0;
+
+  // Whether every request from the manager must carry the AxPROT value m_fixed_prot
+  bit                    m_has_fixed_prot = 1'b0;
+  bit [AxiProtWidth-1:0] m_fixed_prot;
+
+  // Use axi_agent_mapped_mem for subordinate memory, mapping m_mapped_lo through m_mapped_hi
+  bit                       m_mapped_mem = 1'b0;
+  bit [AxiMaxAddrWidth-1:0] m_mapped_lo;
+  bit [AxiMaxAddrWidth-1:0] m_mapped_hi;
 
   // Response policy sequences in start order, for scoreboard policy-order checks
   axi_sub_rsp_seq m_rsp_seqs[$];
@@ -75,6 +93,8 @@ function void axi_agent_env_cfg::initialize();
   // No register model, so set the flag checked by dv_base_env_cfg::pre_randomize
   is_initialized = 1'b1;
   ral_model_names.delete();
+
+  void'($value$plusargs("axi_reg_predictor=%0b", m_reg_predictor));
 
   m_sub_agent_cfg       = axi_sub_agent_cfg::type_id::create("m_sub_agent_cfg");
   m_sub_agent_cfg.m_mem = axi_mem_model_t::type_id::create("m_mem");

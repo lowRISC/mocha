@@ -40,12 +40,20 @@ package axi_agent_env_pkg;
     upper     = axi_pkg::beat_upper_byte(addr, size, len, burst, bus_bytes, beat);
   endfunction : beat_lanes
 
+  // The value that an unwritten mapped byte of an axi_agent_mapped_mem reads as
+  function automatic bit [7:0] mapped_mem_default(bit [AxiMaxAddrWidth-1:0] addr);
+    return addr[7:0] ^ addr[15:8] ^ 8'h5a;
+  endfunction : mapped_mem_default
+
   typedef class axi_agent_env_cfg;
   typedef dv_base_env_cov #(.CFG_T(axi_agent_env_cfg)) axi_agent_env_cov;
 
+  `include "axi_agent_mapped_mem.svh"
   `include "axi_agent_env_cfg.svh"
   `include "axi_agent_mgr_txn.svh"
   `include "axi_agent_rand_req.svh"
+  `include "axi_agent_reg_block.svh"
+  `include "axi_agent_reg_ok_filter.svh"
   `include "axi_agent_virtual_sequencer.svh"
   `include "axi_agent_scoreboard.svh"
   `include "axi_agent_env.svh"

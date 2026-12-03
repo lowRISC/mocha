@@ -16,6 +16,11 @@ class axi_agent_env extends dv_base_env #(
   axi_mgr_agent m_mgr_agent;
   axi_sub_agent m_sub_agent;
 
+  // Optional predictor from the manager's monitor, filtering failed transactions
+  // (cfg.m_reg_predictor)
+  uvm_reg_predictor #(uvm_sequence_item) m_reg_predictor;
+  axi_agent_reg_ok_filter                m_reg_filter;
+
   // Standard SV/UVM methods
   extern function new(string name, uvm_component parent);
   extern function void build_phase(uvm_phase phase);
@@ -89,6 +94,12 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   m_sub_agent = axi_sub_agent::type_id::create("m_sub_agent", this);
   m_sub_agent.set_vif(sub_vif);
   m_sub_agent.set_cfg(cfg.m_sub_agent_cfg);
+
+  if (cfg.m_reg_predictor) begin
+    m_reg_predictor = uvm_reg_predictor#(uvm_sequence_item)::type_id::create("m_reg_predictor",
+                                                                             this);
+    m_reg_filter    = axi_agent_reg_ok_filter::type_id::create("m_reg_filter", this);
+  end
 endfunction : build_phase
 
 function void axi_agent_env::connect_phase(uvm_phase phase);
@@ -107,5 +118,14 @@ function void axi_agent_env::connect_phase(uvm_phase phase);
     virtual_sequencer.m_sub_sequencer = m_sub_agent.get_sequencer();
     virtual_sequencer.m_mgr_driver_txn_port.connect(
         scoreboard.m_mgr_driver_txn_fifo.analysis_export);
+  end
+
+  if (m_reg_predictor != null) begin
+    m_reg_filter.m_adapter    = m_mgr_agent.get_reg_adapter();
+    m_reg_predictor.adapter   = m_mgr_agent.get_reg_adapter();
+    m_mgr_agent.m_transaction_port.connect(m_reg_filter.analysis_export);
+    m_reg_filter.m_out_port.connect(m_reg_predictor.bus_in);
+    virtual_sequencer.m_reg_predictor = m_reg_predictor;
+    virtual_sequencer.m_reg_filter    = m_reg_filter;
   end
 endfunction : connect_phase
