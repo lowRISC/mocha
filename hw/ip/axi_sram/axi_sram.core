@@ -28,7 +28,7 @@ filesets:
 
   files_verilator_waiver:
     files:
-      - lint/top_chip_system.vlt
+      - lint/axi_sram.vlt
     file_type: vlt
 
 targets:
