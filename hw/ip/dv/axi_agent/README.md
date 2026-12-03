@@ -178,16 +178,21 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 
 ## Self-test
 
-`dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
+`dv/` checks the manager and subordinate agents against each other, and each of them against pulp_axi models and RTL, with the protocol assertions on every interface.
 The scoreboard compares what each sequence got back with what both monitors saw, predicts responses from the policy that the subordinate published, checks read data against a reference memory and compares the subordinate's memory with it at the end of the test.
-A test can turn read data prediction off while it makes a read overlap a write.
-Each read keeps the read data setting in force when the subordinate end saw its request.
+A link can turn response or read data prediction off, for a pulp_axi model whose responses are random and for the pulp_axi manager's mixed traffic.
+Each read keeps the read data setting in force when the subordinate end saw its request, so a read from the mixed traffic that ends after prediction is turned back on is not checked.
 Read data prediction assumes that no write to the same bytes is in flight while a read is, since H.c does not order them (A6.1).
 The sequences reserve the bytes of each transfer to keep to that.
 An exclusive write's response is predicted exactly, unless a write to the exclusive read's bytes was still in flight when the subordinate accepted the read.
 Then OKAY and EXOKAY are both accepted (A6.1).
 An OKAY there means that write went first, so the monitor holds nothing until the next exclusive read, and later matching writes must get OKAY (A7.2.3).
 It fails the test on a transaction that one end saw and the other did not, on a read that never completed, on a W burst that by the end of the test has no AW request or no WLAST on any bus of the link (A3.3), and when a test did less than it needs, for example too few reordered responses or back-to-back transfers.
+Through `axi_to_axi_lite`, it pairs each AXI4-Lite transfer with its beat by address, and checks that each write burst gets the first error response of its AXI4-Lite writes (B1.3.1).
+A write beat with no strobes may have no AXI4-Lite write, since a bridge may suppress it (B1.1.3): once a clock edge has passed since the burst's B, the scoreboard checks the burst without it.
+In `axi_agent_pulp_mgr_incr`, pulp_axi's own `axi_scoreboard` checks the read data of the run that has no writes, since it models INCR bursts only and drops a byte's old value at the write's B.
+This needs the vendor patch `hw/vendor/patches/pulp_axi/0007_Print_axi_scoreboard_expected_data_queue.patch`.
+On the side that a pulp_axi model drives, `tb.sv` sets the output delay of the protocol assertions to the model's 2 ns application delay.
 
 `+axi_link` picks the link under test and `+axi_data_width`, `+axi_id_width`, `+axi_addr_width`, `+axi_user_width` and `+axi_lite` the bus between the two agents.
 Run it with:
@@ -203,7 +208,7 @@ Each feature, the tests that exercise it and the checks that cover it:
 | --- | --- | --- |
 | Bursts, sizes, strobes and widths | `axi_agent_smoke`, `axi_agent_wide_bus`, `axi_agent_widest_bus`, `axi_agent_narrow_id`, `axi_agent_narrow_addr`, `axi_agent_narrow_pins`, `axi_agent_narrow_pins_ones`, `axi_agent_top_addr` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
 | Undriven or high bits above the configured ID, address, WSTRB and USER widths | `axi_agent_narrow_pins`, `axi_agent_narrow_pins_ones` | the monitors' X checks, the knownness and stability assertions, scoreboard compares, ID ordering in both agents |
-| INCR bursts of more than 16 beats, up to 256 | the bus width tests above but `axi_agent_top_addr` | beat counts against AxLEN, minimum counts of bursts longer than 16 beats and of 256 beats |
+| INCR bursts of more than 16 beats, up to 256 | the bus width tests above but `axi_agent_top_addr`, `axi_agent_pulp_mgr_incr` | beat counts against AxLEN, minimum counts of bursts longer than 16 beats and of 256 beats |
 | Transfer sequences randomised with only `set_bus_properties()` | the bus width tests above | the request drivers' width checks with ARUSER one bit narrower than AWUSER, and an address past the top of the bus rejected by the constraints |
 | Transfer sequences started again | the bus width tests above but `axi_agent_top_addr`, `axi_agent_reset` | new data read back after each start, one request and its own responses per start, one data, strobe and WUSER entry per beat after a start with only `m_beat_wdata` cleared, `has_full_transaction()` after a start cut by reset, the second data of a listed W data sequence started twice in memory |
 | Ordering and interleaving | `axi_agent_out_of_order` | B and R ordering assertions, end-to-end compares per ID |
@@ -214,3 +219,4 @@ Each feature, the tests that exercise it and the checks that cover it:
 | Exclusive accesses | `axi_agent_exclusive` | exclusive assertions, EXOKAY prediction in the scoreboard, including a write made while the exclusive read waits for its data, and two exclusive writes after a write whose data came after the read was accepted |
 | Reset | `axi_agent_reset`, `axi_agent_top_addr` | reset assertions, no response from before a reset, no response from a reused B or R accept sequence whose second start is cut by reset, a write waiting on the bytes of a write cut by reset sent after reset release and completed, a write and a read started as reset is released held to the next edge and completed, no transfer sent during reset, no AW, W or AR VALID rising before an edge has sampled the release of a half-period reset, an item at the edge where reset asserts reported unsent on each channel |
 | Register layer | `axi_agent_reg_layer`, `axi_agent_reg_layer_lite`, `axi_agent_reg_layer_lite_32`, `axi_agent_reg_predictor` | mirror checks, fixed AxPROT, failed exclusive writes kept out of the mirror, a two-byte access at an odd address, the adapter on unaligned transfers, register reads with no ARUSER while AWUSER keeps its width |
+| pulp_axi models and RTL | `axi_agent_pulp_mgr`, `axi_agent_pulp_mgr_incr`, `axi_agent_pulp_lite_mgr`, `axi_agent_sim_mem`, `axi_agent_rand_slave`, `axi_agent_lite_regs`, `axi_agent_lite_bridge`, `axi_agent_lite_to_axi`, `axi_agent_xbar` | the assertions and scoreboard checks above at both ends of the link, the bridge's combined responses, and pulp_axi's `axi_scoreboard` as described above. `dv/env/axi_agent_link_cfg.svh` lists what a link leaves out to avoid a known pulp_axi defect: unaligned FIXED bursts on `sim_mem`, WRAP bursts and overlapping writes on `rand_slave`, and WRAP bursts on `lite_bridge`, whose test injects no DECERR |
