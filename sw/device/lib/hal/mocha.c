@@ -12,6 +12,7 @@
 #endif /* defined(__CHERI_PURE_CAPABILITY__) */
 
 static const uintptr_t rom_base = 0x80000ul;
+static const uintptr_t debug_module_base = 0x20000000ul;
 static const uintptr_t mailbox_base = 0x20010000ul;
 static const uintptr_t dv_window_base = 0x20020000ul;
 static const uintptr_t ethernet_base = 0x30000000ul;
@@ -63,6 +64,15 @@ void *mocha_system_sram(void)
     return create_mmio_capability(sram_base, sram_length);
 #else /* !defined(__CHERI_PURE_CAPABILITY__) */
     return (void *)sram_base;
+#endif /* defined(__CHERI_PURE_CAPABILITY__) */
+}
+
+void *mocha_system_debug_module(void)
+{
+#if defined(__CHERI_PURE_CAPABILITY__)
+    return create_mmio_capability(debug_module_base, 0x1000u);
+#else /* !defined(__CHERI_PURE_CAPABILITY__) */
+    return (void *)debug_module_base;
 #endif /* defined(__CHERI_PURE_CAPABILITY__) */
 }
 
