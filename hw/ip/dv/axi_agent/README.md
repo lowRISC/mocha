@@ -129,6 +129,7 @@ Its `bus2reg()` method converts register layer items and completed transactions 
 For a monitored transaction it reports only the bytes that the first beat carries, from its address to the end of its AxSIZE container (A3.4.1).
 It reports a burst or an error response with status `UVM_NOT_OK`.
 `uvm_reg_predictor` updates the mirror whatever the status says, so a testbench where error responses happen needs a filter between the monitor and the predictor that passes only `UVM_IS_OK` transactions.
+`dv/env/axi_agent_reg_ok_filter.svh` is such a filter.
 
 An exclusive write answered OKAY by a subordinate that supports exclusive accesses has failed and left memory unchanged (A7.2.3, A7.2.5).
 Call `set_exclusive_support(1)` on the adapter that feeds the predictor when the subordinate supports them, and the adapter reports such a write as `UVM_NOT_OK`.
@@ -179,8 +180,13 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 
 `dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
 The scoreboard compares what each sequence got back with what both monitors saw, predicts responses from the policy that the subordinate published, checks read data against a reference memory and compares the subordinate's memory with it at the end of the test.
+A test can turn read data prediction off while it makes a read overlap a write.
+Each read keeps the read data setting in force when the subordinate saw its request.
 Read data prediction assumes that no write to the same bytes is in flight while a read is, since H.c does not order them (A6.1).
 The sequences reserve the bytes of each transfer to keep to that.
+An exclusive write's response is predicted exactly, unless a write to the exclusive read's bytes was still in flight when the subordinate accepted the read.
+Then OKAY and EXOKAY are both accepted (A6.1).
+An OKAY there means that write went first, so the monitor holds nothing until the next exclusive read, and later matching writes must get OKAY (A7.2.3).
 It fails the test on a transaction that one end saw and the other did not, on a read that never completed, on a W burst that by the end of the test has no AW request or no WLAST (A3.3), and when a test did less than it needs, for example too few reordered responses or back-to-back transfers.
 
 `+axi_data_width`, `+axi_id_width`, `+axi_addr_width`, `+axi_user_width` and `+axi_lite` set the bus between the two agents.
@@ -203,5 +209,8 @@ Each feature, the tests that exercise it and the checks that cover it:
 | Ordering and interleaving | `axi_agent_out_of_order` | B and R ordering assertions, end-to-end compares per ID |
 | Handshakes and backpressure | `axi_agent_backpressure`, `axi_agent_off_edge`, `axi_agent_x_idle` | VALID, stability and output timing assertions, handshake counts per transfer, the READY-wait bounds at exactly the stalls made on all five channels, the READY delay of AW and AR at an outstanding limit of one |
 | Responses and error injection | `axi_agent_errors`, `axi_agent_rsp_order` | response prediction from the published policy, the first BVALID and RVALID at latencies 0, 1, 2 and 5 |
+| Memory models | `axi_agent_mapped_mem` | read data and memory compares |
 | AXI4-Lite | `axi_agent_lite`, `axi_agent_lite_32` | AXI4-Lite assertions, strobe policy prediction |
+| Exclusive accesses | `axi_agent_exclusive` | exclusive assertions, EXOKAY prediction in the scoreboard, including a write made while the exclusive read waits for its data, and two exclusive writes after a write whose data came after the read was accepted |
 | Reset | `axi_agent_reset`, `axi_agent_top_addr` | reset assertions, no response from before a reset, no response from a reused B or R accept sequence whose second start is cut by reset, a write waiting on the bytes of a write cut by reset sent after reset release and completed, a write and a read started as reset is released held to the next edge and completed, no transfer sent during reset, no AW, W or AR VALID rising before an edge has sampled the release of a half-period reset, an item at the edge where reset asserts reported unsent on each channel |
+| Register layer | `axi_agent_reg_layer`, `axi_agent_reg_layer_lite`, `axi_agent_reg_layer_lite_32`, `axi_agent_reg_predictor` | mirror checks, fixed AxPROT, failed exclusive writes kept out of the mirror, a two-byte access at an odd address, the adapter on unaligned transfers, register reads with no ARUSER while AWUSER keeps its width |
