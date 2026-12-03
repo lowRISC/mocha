@@ -321,6 +321,22 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: rv_dm_smoke
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["debug_module_smoketest_vanilla:5" "bootrom:5"]
+      run_opts: ["+do_uart_tx_log=1",
+                 "+ChipMemDRAM_image_file={run_dir}/debug_module_smoketest_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: rv_dm_smoke_cheri
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["debug_module_smoketest_cheri:5" "bootrom:5"]
+      run_opts: ["+do_uart_tx_log=1",
+                 "+ChipMemDRAM_image_file={run_dir}/debug_module_smoketest_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: rv_dm_ndm_reset_req
       uvm_test_seq: "top_chip_dv_rv_dm_ndm_reset_req_vseq"
       sw_images: ["rv_dm_ndm_reset_req_test_vanilla:5" "bootrom:5"]
@@ -511,6 +527,8 @@
         "clkmgr_smoke_cheri",
         "pwrmgr_smoke",
         "pwrmgr_smoke_cheri",
+        "rv_dm_smoke",
+        "rv_dm_smoke_cheri",
         "entropy_src_smoke",
         "entropy_src_smoke_cheri",
         "kmac_rom_app_test",
@@ -612,6 +630,8 @@
     {
       name: rv_dm
       tests: [
+        "rv_dm_smoke",
+        "rv_dm_smoke_cheri",
         "rv_dm_ndm_reset_req",
         "rv_dm_ndm_reset_req_when_cpu_halted",
         "rv_dm_access_after_wakeup",

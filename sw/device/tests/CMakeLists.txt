@@ -14,6 +14,7 @@ mocha_add_test(NAME entropy_src_smoketest SOURCES entropy_src/smoketest.c LIBRAR
 # Cannot run this on verilator as the ethernet MAC is not in the verilator top
 mocha_add_test(NAME ethernet_smoketest SOURCES ethernet/smoketest.c LIBRARIES ${LIBS} SKIP_VERILATOR)
 mocha_add_test(NAME clkmgr_smoketest SOURCES clkmgr/smoketest.c LIBRARIES ${LIBS})
+mocha_add_test(NAME debug_module_smoketest SOURCES debug_module/smoketest.c LIBRARIES ${LIBS})
 mocha_add_test(NAME gpio_reg_access_test SOURCES gpio/reg_access_test.c LIBRARIES ${LIBS})
 # Can't run this test on FPGA or verilator tops and this test thinks that the GPIO inputs can be
 # driven externally

@@ -39,6 +39,7 @@ static const uintptr_t dram_base = 0x80000000ul;
 /* In order of memory map */
 rom_t mocha_system_rom(void);
 void *mocha_system_sram(void);
+void *mocha_system_debug_module(void);
 mailbox_t mocha_system_mailbox(void);
 ethernet_t mocha_system_ethernet(void);
 gpio_t mocha_system_gpio(void);
