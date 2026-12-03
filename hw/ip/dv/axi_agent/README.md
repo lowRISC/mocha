@@ -1,18 +1,18 @@
 # AXI UVM Agent
 
-The AXI agent drives and monitors the manager side of an AXI4 or AXI4-Lite bus, following the AMBA AXI protocol specification, issue H.c, within the limits listed under [Not supported yet](#not-supported-yet) and [Not checked](#not-checked).
+The AXI agents drive and monitor either side of an AXI4 or AXI4-Lite bus, following the AMBA AXI protocol specification, issue H.c, within the limits listed under [Not supported yet](#not-supported-yet) and [Not checked](#not-checked).
 `axi_agent` observes a bus: it builds a monitor, a reset monitor and a register adapter.
 `axi_mgr_agent` extends it to drive the bus as a manager, with transfer sequences and a register layering sequence, so a `uvm_reg` model can issue its accesses over AXI.
+`axi_sub_agent` extends it to answer the bus as a memory-backed subordinate.
 
 `axi_if` bundles the five channel interfaces (`aw_if`, `w_if`, `b_if`, `ar_if`, `r_if`) and the shared clock and reset.
 The channel interfaces use a max-footprint approach: signals are declared at their widest.
 The bus properties are set at run time through `set_*` calls: `set_addr_width`, `set_data_width`, `set_id_width`, `set_user_width`, `set_lite` and `set_drive_x_when_idle`.
 The monitor, the protocol assertions and the drivers look only at the configured bits of each ID, address, WSTRB and USER signal, so the bits above the configured widths may be left undriven or take any value.
 BRESP and RRESP are two bits wide (A3.4.5).
-`set_if_mode` picks `Manager` when `axi_mgr_agent` drives the bus and `Monitor` when nothing drives it.
+`set_if_mode` picks `Manager` when `axi_mgr_agent` drives the bus, `Subordinate` when `axi_sub_agent` drives it and `Monitor` when nothing drives it.
 An agent drives the bus only when the interface is in its mode, and observes it otherwise.
-The channel interfaces also have a `Subordinate` mode, which drives the subordinate's signals through `sub_cb`.
-Both agents take the bus with `set_vif()`, or as `vif` from `uvm_config_db`.
+The agents take the bus with `set_vif()`, or as `vif` from `uvm_config_db`.
 
 `axi_vip/axi_vip_if.sv` wraps an `axi_if` around a pulp_axi struct port, with `IfMode` and `IsLite` parameters, and publishes it as `vif`.
 
@@ -22,18 +22,18 @@ Both agents take the bus with `set_vif()`, or as `vif` from `uvm_config_db`.
 - Data buses of 32 to 1024 bits, addresses of up to 64 bits, and IDs and USER signals up to each channel interface's maximum; `set_user_width()` gives every channel one USER width, and the channel interfaces' own setters give them different ones.
   H.c has a single USER_REQ_WIDTH for AWUSER and ARUSER (A8.3.1), so equal widths are the conformant setting.
 - INCR bursts of up to 256 transfers, WRAP and FIXED bursts of up to 16, narrow transfers and unaligned start addresses, with the strobes that the address and size give (A3.4).
-- Several transactions in flight, responses out of order across IDs and read data interleaved across IDs, in order within an ID (A5.1).
+- Several transactions in flight on each side, responses out of order across IDs and read data interleaved across IDs, in order within an ID (A5.1).
 - OKAY, EXOKAY, SLVERR and DECERR responses.
-- Exclusive accesses (A7.2).
+- Exclusive accesses, with an exclusive access monitor per ID in the subordinate (A7.2).
 - Reset in the middle of traffic.
 - Payloads whose VALID is low driven X by default, or random but defined with `set_drive_x_when_idle(0)`.
 
 ## Not supported yet
 
-- Atomic transactions (AWATOP, E1.1): `axi_if` has no AWATOP, and `axi_vip_if` drives it as 0 in `Manager` mode.
+- Atomic transactions (AWATOP, E1.1): `axi_if` has no AWATOP.
+  `axi_vip_if` drives it as 0 in `Manager` mode and reports an error for an AW request with a nonzero AWATOP in `Subordinate` mode.
 - AXI5 and ACE signals and extensions, including the three-bit responses of later issues: the interfaces do not carry them.
-- A subordinate agent: the channel interfaces have a `Subordinate` mode, but no agent drives it yet.
-- QoS and REGION semantics: AxQOS and AxREGION are driven and monitored only.
+- QoS and REGION semantics: AxQOS and AxREGION are driven and monitored only, and the subordinate uses AxREGION only to match an exclusive write with its read.
 - Burst accesses through the register layer, which sends one transfer per register access.
 - A functional coverage model.
 
@@ -63,9 +63,59 @@ The manager drivers answer every item at once, unsent, while reset is asserted.
 A sequence that can run into a reset must wait for reset to end itself.
 An item that arrives once reset is released waits for a rising edge that samples ARESETn high before its VALID rises (A3.1.2).
 
+A reset asserted in the time step of a rising edge is taken as asserted before that edge, by every agent.
+The drivers return the items in progress unsent, and the monitor and the subordinate drop what that edge sampled, as they drop every transaction in flight.
+The pins can still show VALID and READY high at that edge, but the reset drops that transfer at once, so only what the agents report depends on this choice.
+
+## Subordinate
+
+The subordinate accepts requests on AW, W and AR, answers on B and R, and keeps its data in the `m_mem` of its `axi_sub_agent_cfg`.
+Give each agent its configuration with `set_cfg()`, or as `cfg` from `uvm_config_db`.
+The agent creates a configuration when it gets none, and a memory when the configuration has none.
+In `build_phase` it copies each setting into the component that uses it.
+To change a setting after that, change it in the configuration and call `apply_cfg()`.
+The subordinate needs no sequence: when none runs, every transaction gets the response that `axi_sub_agent_cfg` gives it, with a latency of `m_default_latency` cycles.
+`axi_sub_rsp_seq` on `get_sequencer()` picks a latency, an error and USER values for each transaction, until `stop()` is called.
+Its items go to transactions in the order the subordinate accepts them, AW or AR, with the write first when both are accepted at one edge.
+A transaction can be answered once its AW and last W handshakes, or its AR handshake, are done.
+With a latency of L cycles, its first BVALID or RVALID is sampled L + 1 edges after that at the earliest, so a latency of 0 can answer at the first edge that H.c A3.3.1 allows.
+The response comes later if the channel is busy or another transaction goes first: an earlier response still waiting for READY, a read burst in progress without `m_read_interleave`, the idle gap after a read beat, an older transaction that must be answered first (the same ID, or any ID without `m_out_of_order`), or another answerable transaction picked first.
+A transaction alone on its channel gets exactly L + 1 edges.
+
+The settings in `axi_sub_agent_cfg`:
+
+- `m_default_byte` is what a byte never written reads as.
+- `m_err_addr_valid`, `m_err_addr` and `m_err_addr_mask` select addresses that are answered with `m_err_resp`, SLVERR or DECERR.
+- `m_aw_ready`, `m_w_ready` and `m_ar_ready` set READY before VALID, the delay to READY after VALID, and so back-to-back transfers.
+- `m_max_outstanding_writes` and `m_max_outstanding_reads` limit the transactions in flight.
+  A request that waits at the limit still gets READY no sooner than its delay after VALID.
+- `m_out_of_order` lets transactions with different IDs complete in any order, and `m_read_interleave` lets their read data interleave.
+  Transactions with the same ID always complete in order.
+- `m_exclusive_support` adds an exclusive access monitor per ID.
+  An exclusive write gets EXOKAY only when it matches the exclusive read on that ID in address, size, length, burst, cache, protection and region, and no other write has touched those bytes since the subordinate accepted the read.
+  The subordinate orders a read at its AR handshake and a write at the later of its AW and last W handshakes.
+  A write that updates the read's bytes after its AR handshake, even while the read waits for its data, therefore fails the next matching exclusive write.
+  H.c A6.1 also allows a subordinate to order that write before the read, and the exclusive write to succeed.
+  A later exclusive read on the ID takes the monitor over (A7.2.1).
+  If that read is answered with an error, the monitor for the ID holds nothing.
+- `m_lite_strb_policy` says what an AXI4-Lite subordinate does with WSTRB.
+- `m_zero_inactive_lanes` zeroes the read data lanes outside a transfer.
+
+A write answered with an error does not change memory.
+A reset drops every transaction in flight.
+
+`m_accept_port` publishes each transaction when the subordinate accepts it, with the response policy it was given, so a scoreboard can predict the response from the policy.
+
+### Memory model
+
+The subordinate reads and writes `m_mem` one byte at a time through the virtual methods of `mem_model`: `addr_is_mapped`, `read_byte` and `write_byte`.
+A byte for which `addr_is_mapped` returns 0 reads as `m_default_byte`.
+The base model maps the bytes that have been written, so a memory with a fixed map and initial contents is a class that overrides these three methods.
+The change to `mem_model` is carried as a patch in `hw/vendor/patches/lowrisc_ip/dv_sv`.
+
 ## Analysis ports
 
-The monitor publishes on `m_request_port`, `m_response_port` and `m_transaction_port`, and both agents forward them on ports of the same names.
+The monitor publishes on `m_request_port`, `m_response_port` and `m_transaction_port`, and `axi_agent` forwards them on ports of the same names.
 A request goes out on `m_request_port` at its AW or AR handshake.
 `m_response_port` carries the transaction so far at each B handshake and each R beat.
 `m_transaction_port` carries each completed transaction, write or read.
@@ -74,14 +124,17 @@ The monitor counts a handshake only when VALID and READY are both 1, and reports
 
 ## Register adapter
 
-Both agents expose an `axi_reg_adapter` through `get_reg_adapter()`, in `Monitor` mode too.
+Every agent exposes an `axi_reg_adapter` through `get_reg_adapter()`, in `Monitor` mode too.
 Its `bus2reg()` method converts register layer items and completed transactions published by the monitor, so it can be connected to a `uvm_reg_predictor`.
 For a monitored transaction it reports only the bytes that the first beat carries, from its address to the end of its AxSIZE container (A3.4.1).
 It reports a burst or an error response with status `UVM_NOT_OK`.
 `uvm_reg_predictor` updates the mirror whatever the status says, so a testbench where error responses happen needs a filter between the monitor and the predictor that passes only `UVM_IS_OK` transactions.
+`dv/env/axi_agent_reg_ok_filter.svh` is such a filter.
 
 An exclusive write answered OKAY by a subordinate that supports exclusive accesses has failed and left memory unchanged (A7.2.3, A7.2.5).
 Call `set_exclusive_support(1)` on the adapter that feeds the predictor when the subordinate supports them, and the adapter reports such a write as `UVM_NOT_OK`.
+`axi_sub_agent` does this for its own adapter in `build_phase` and `apply_cfg()`, from `m_exclusive_support` in its configuration.
+Change `m_exclusive_support` only while no exclusive write is in flight, so that the subordinate and the adapter judge each write with the same setting.
 
 ## Protocol assertions
 
@@ -122,3 +175,42 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 - Whether AxPROT, AxQOS, AxREGION and the USER signals are known.
 - Which of several same-ID requests a response belongs to: the assertions pair responses with requests in order within an ID (A5.1), and only a check of the data, such as a scoreboard, sees a subordinate that answers them out of order.
 - Whether AxCACHE takes an exclusive access to the subordinate monitoring it (A7.2.4).
+
+## Self-test
+
+`dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
+The scoreboard compares what each sequence got back with what both monitors saw, predicts responses from the policy that the subordinate published, checks read data against a reference memory and compares the subordinate's memory with it at the end of the test.
+A test can turn read data prediction off while it makes a read overlap a write.
+Each read keeps the read data setting in force when the subordinate saw its request.
+Read data prediction assumes that no write to the same bytes is in flight while a read is, since H.c does not order them (A6.1).
+The sequences reserve the bytes of each transfer to keep to that.
+An exclusive write's response is predicted exactly, unless a write to the exclusive read's bytes was still in flight when the subordinate accepted the read.
+Then OKAY and EXOKAY are both accepted (A6.1).
+An OKAY there means that write went first, so the monitor holds nothing until the next exclusive read, and later matching writes must get OKAY (A7.2.3).
+It fails the test on a transaction that one end saw and the other did not, on a read that never completed, on a W burst that by the end of the test has no AW request or no WLAST (A3.3), and when a test did less than it needs, for example too few reordered responses or back-to-back transfers.
+
+`+axi_data_width`, `+axi_id_width`, `+axi_addr_width`, `+axi_user_width` and `+axi_lite` set the bus between the two agents.
+Run it with:
+
+```console
+dvsim hw/ip/dv/axi_agent/dv/axi_agent_sim_cfg.hjson -i all -t xcelium
+```
+
+The tests are listed in `data/axi_agent_testplan.hjson`.
+Each feature, the tests that exercise it and the checks that cover it:
+
+| Feature | Tests | Checks |
+| --- | --- | --- |
+| Bursts, sizes, strobes and widths | `axi_agent_smoke`, `axi_agent_wide_bus`, `axi_agent_widest_bus`, `axi_agent_narrow_id`, `axi_agent_narrow_addr`, `axi_agent_narrow_pins`, `axi_agent_narrow_pins_ones`, `axi_agent_top_addr` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
+| Undriven or high bits above the configured ID, address, WSTRB and USER widths | `axi_agent_narrow_pins`, `axi_agent_narrow_pins_ones` | the monitors' X checks, the knownness and stability assertions, scoreboard compares, ID ordering in both agents |
+| INCR bursts of more than 16 beats, up to 256 | the bus width tests above but `axi_agent_top_addr` | beat counts against AxLEN, minimum counts of bursts longer than 16 beats and of 256 beats |
+| Transfer sequences randomised with only `set_bus_properties()` | the bus width tests above | the request drivers' width checks with ARUSER one bit narrower than AWUSER, and an address past the top of the bus rejected by the constraints |
+| Transfer sequences started again | the bus width tests above but `axi_agent_top_addr`, `axi_agent_reset` | new data read back after each start, one request and its own responses per start, one data, strobe and WUSER entry per beat after a start with only `m_beat_wdata` cleared, `has_full_transaction()` after a start cut by reset, the second data of a listed W data sequence started twice in memory |
+| Ordering and interleaving | `axi_agent_out_of_order` | B and R ordering assertions, end-to-end compares per ID |
+| Handshakes and backpressure | `axi_agent_backpressure`, `axi_agent_off_edge`, `axi_agent_x_idle` | VALID, stability and output timing assertions, handshake counts per transfer, the READY-wait bounds at exactly the stalls made on all five channels, the READY delay of AW and AR at an outstanding limit of one |
+| Responses and error injection | `axi_agent_errors`, `axi_agent_rsp_order` | response prediction from the published policy, the first BVALID and RVALID at latencies 0, 1, 2 and 5 |
+| Memory models | `axi_agent_mapped_mem` | read data and memory compares |
+| AXI4-Lite | `axi_agent_lite`, `axi_agent_lite_32` | AXI4-Lite assertions, strobe policy prediction |
+| Exclusive accesses | `axi_agent_exclusive` | exclusive assertions, EXOKAY prediction in the scoreboard, including a write made while the exclusive read waits for its data, and two exclusive writes after a write whose data came after the read was accepted |
+| Reset | `axi_agent_reset`, `axi_agent_top_addr` | reset assertions, no response from before a reset, no response from a reused B or R accept sequence whose second start is cut by reset, a write waiting on the bytes of a write cut by reset sent after reset release and completed, a write and a read started as reset is released held to the next edge and completed, no transfer sent during reset, no AW, W or AR VALID rising before an edge has sampled the release of a half-period reset, an item at the edge where reset asserts reported unsent on each channel |
+| Register layer | `axi_agent_reg_layer`, `axi_agent_reg_layer_lite`, `axi_agent_reg_layer_lite_32`, `axi_agent_reg_predictor` | mirror checks, fixed AxPROT, failed exclusive writes kept out of the mirror, a two-byte access at an odd address, the adapter on unaligned transfers, register reads with no ARUSER while AWUSER keeps its width |
