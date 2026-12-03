@@ -331,15 +331,9 @@ module tb;
     .*
   );
 
-  // Check that signals going into sw_test_status_if and sw_logger_if are always less 32-bits wide
-  `ASSERT(AddrUpperBitsZero_A,
-    `SIM_SRAM_IF.req.aw_valid |-> (`SIM_SRAM_IF.req.aw.addr[top_pkg::AxiAddrWidth-1:32] == 0),
-    `SIM_SRAM_IF.clk_i, !`SIM_SRAM_IF.rst_ni)
-
-  `ASSERT(DataUpperBitsZero_A,
-    `SIM_SRAM_IF.req.w_valid |-> (`SIM_SRAM_IF.req.w.strb[top_pkg::AxiStrbWidth-1:4] == 0),
-    `SIM_SRAM_IF.clk_i, !`SIM_SRAM_IF.rst_ni)
-
+  // AddrUpperBitsZero_A and DataUpperBitsZero_A, which check that what reaches
+  // sw_test_status_if and sw_logger_if fits in 32 bits, live in sim_sram_axi_if so that both this
+  // testbench and the Verilator one get them.
   `ASSERT_INIT(AddrSwDv_A, $size(SW_DV_START_ADDR) == 32)
 
   // ------ Initialisation ------

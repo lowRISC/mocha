@@ -59,4 +59,13 @@ interface sim_sram_axi_if (
     end
   end
 
+  // The bound monitors are 32-bit, so they only ever see the low half of the address and of the
+  // write data. These checks live here rather than in a single testbench top so that every
+  // testbench attaching a sink gets them.
+  `ASSERT(AddrUpperBitsZero_A,
+    req.aw_valid |-> (req.aw.addr[top_pkg::AxiAddrWidth-1:32] == 0), clk_i, !rst_ni)
+
+  `ASSERT(DataUpperBitsZero_A,
+    req.w_valid |-> (req.w.strb[top_pkg::AxiStrbWidth-1:4] == 0), clk_i, !rst_ni)
+
 endinterface : sim_sram_axi_if

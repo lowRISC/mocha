@@ -5,5 +5,6 @@
 
 ROOT_DIR=$(dirname "$0")/..
 
-$ROOT_DIR/build/lowrisc_mocha_top_chip_verilator_0/sim-verilator/Vtop_chip_verilator \
-  $@ > /dev/null 2>&1
+# Output is left on stdout/stderr: ctest captures it and prints it for failing tests only, and the
+# SW-DV log messages are the main thing a software engineer needs from a failed CI run.
+$ROOT_DIR/build/lowrisc_mocha_top_chip_verilator_0/sim-verilator/Vtop_chip_verilator "$@"

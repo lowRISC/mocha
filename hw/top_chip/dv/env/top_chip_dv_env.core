@@ -20,6 +20,7 @@ filesets:
       - lowrisc:dv:rom_ctrl_bkdr_util
       - lowrisc:ip:rom_ctrl_pkg:0.1
       - lowrisc:ip:lc_ctrl_pkg:0.1
+      - lowrisc:mocha_dv:sw_dv:0.1
     files:
       - rom_check_if.sv
       - top_chip_dv_env_pkg.sv

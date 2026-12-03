@@ -6,6 +6,7 @@
 #include <iostream>
 
 #include "Vtop_chip_verilator__Syms.h"
+#include "sw_dv_dpi.h"
 #include "verilated_toplevel.h"
 #include "verilator_memutil.h"
 #include "verilator_sim_ctrl.h"
@@ -21,6 +22,9 @@ class MochaSim {
 
  protected:
   top_chip_verilator _top;
+  // The memory loader is subclassed so that loading a firmware ELF also picks up its SW-DV log
+  // database; see sw_dv_dpi.h.
+  MochaMemUtil _mochamemutil;
   VerilatorMemUtil _memutil;
   MemArea _sram, _dram, _rom;
 
@@ -32,7 +36,8 @@ class MochaSim {
 MochaSim::MochaSim(const char *sram_hier_path, int sram_size_words,
                    const char *dram_hier_path, int dram_size_words,
                    const char *rom_hier_path,  int rom_size_words)
-    : _sram(sram_hier_path, sram_size_words, 8),
+    : _memutil(&_mochamemutil),
+      _sram(sram_hier_path, sram_size_words, 8),
       _dram(dram_hier_path, dram_size_words, 8),
       _rom(rom_hier_path, rom_size_words, 4) {}
 
@@ -63,6 +68,9 @@ int MochaSim::Setup(int argc, char **argv, bool &exit_app) {
   _memutil.RegisterMemoryArea("dram", 0x80000000, &_dram);
   _memutil.RegisterMemoryArea("rom", 0x00080000, &_rom);
   simctrl.RegisterExtension(&_memutil);
+  // The logger is registered so that a DV_LOG_ERROR from the SW fails the run at the end of the
+  // simulation, the way an unhandled uvm_error fails a UVM test.
+  simctrl.RegisterExtension(&SwLogger::GetInstance());
 
   exit_app = false;
   return simctrl.ParseCommandArgs(argc, argv, exit_app);

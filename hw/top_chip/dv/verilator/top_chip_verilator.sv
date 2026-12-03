@@ -6,6 +6,14 @@ module top_chip_verilator (
   input logic clk_i,
   input logic rst_ni
 );
+
+  // Special addresses for SW-DV communication, shared with the UVM testbench via sw_dv_pkg
+  import sw_dv_pkg::SW_DV_START_ADDR;
+  import sw_dv_pkg::SW_DV_SIZE;
+  import sw_dv_pkg::SW_DV_TEST_STATUS_ADDR;
+  import sw_dv_pkg::SW_DV_HW_ID_ADDR;
+  import sw_dv_pkg::SW_DV_LOG_ADDR;
+
   // GPIO signals
   logic [31:0] gpio_inputs;
   logic [31:0] gpio_outputs;
@@ -221,12 +229,6 @@ module top_chip_verilator (
   `define DUT               u_top_chip_system
   `define SIM_SRAM_IF       u_sim_sram.u_sim_sram_if
 
-  // Special addresses for SW-DV communication
-  localparam bit [31:0] VERILATOR_SW_DV_START_ADDR       = 'h2002_0000;
-  localparam bit [31:0] VERILATOR_SW_DV_SIZE             = 'h0000_0100;   // 256 bytes reserved
-  localparam bit [31:0] VERILATOR_SW_DV_TEST_STATUS_ADDR = VERILATOR_SW_DV_START_ADDR + 'h00;
-  localparam bit [31:0] VERILATOR_SW_DV_HW_ID_ADDR       = VERILATOR_SW_DV_START_ADDR + 'h04;
-
   // SW-DV window AXI signals: routed directly from the main crossbar via the dedicated port.
   top_pkg::axi_dev_req_t  sw_dv_req;
   top_pkg::axi_dev_resp_t sw_dv_resp;
@@ -251,15 +253,29 @@ module top_chip_verilator (
     .data     (`SIM_SRAM_IF.wr_data[15:0]    )  // Test status is 16-bits wide
   );
 
+  // SW log monitor, the counterpart of the sw_logger_if bind in the UVM testbench
+  sw_dv_log_dpi #(
+    .SwLogAddr (SW_DV_LOG_ADDR)
+  ) u_sw_dv_log_dpi (
+    .clk_i    (`SIM_SRAM_IF.clk_i            ),
+    .rst_ni   (`SIM_SRAM_IF.rst_ni           ),
+    .wr_valid (`SIM_SRAM_IF.wr_valid         ),
+    .addr     (`SIM_SRAM_IF.wr_addr[31:0]    ), // Only lower 32-bits is enough
+    .data     (`SIM_SRAM_IF.wr_data[31:0]    )  // Log data is 32-bits wide
+  );
+
   // Set special SW-DV registers
   initial begin
-    `SIM_SRAM_IF.start_addr                 = VERILATOR_SW_DV_START_ADDR;
-    `SIM_SRAM_IF.sw_dv_size                 = VERILATOR_SW_DV_SIZE;
-    `SIM_SRAM_IF.hw_id_addr                 = VERILATOR_SW_DV_HW_ID_ADDR;
+    `SIM_SRAM_IF.start_addr                 = SW_DV_START_ADDR;
+    `SIM_SRAM_IF.sw_dv_size                 = SW_DV_SIZE;
+    `SIM_SRAM_IF.hw_id_addr                 = SW_DV_HW_ID_ADDR;
     `SIM_SRAM_IF.hw_id                      = top_pkg::HwIdSimVerilator;
-    u_sw_test_status_if.sw_test_status_addr = VERILATOR_SW_DV_TEST_STATUS_ADDR;
+    u_sw_test_status_if.sw_test_status_addr = SW_DV_TEST_STATUS_ADDR;
   end
 
+  // A failing verdict never reaches this block: sw_test_status_if reports it with $error, which
+  // becomes a $stop, aborting the run with a non-zero exit status. So this only ever runs on the
+  // passing path, and $finish is enough to leave the exit status at 0.
   always @(posedge `SIM_SRAM_IF.clk_i) begin
     if (u_sw_test_status_if.sw_test_done) begin
       $display("Verilator sim termination requested");
