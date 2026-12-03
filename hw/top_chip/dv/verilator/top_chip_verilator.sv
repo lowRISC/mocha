@@ -247,8 +247,8 @@ module top_chip_verilator (
     .rst_ni   (`SIM_SRAM_IF.rst_ni           ),
     .fetch_en (1'b0                          ),
     .wr_valid (`SIM_SRAM_IF.wr_valid         ),
-    .addr     (`SIM_SRAM_IF.req.aw.addr[31:0]), // Only lower 32-bits is enough
-    .data     (`SIM_SRAM_IF.req.w.data[15:0] )  // Test status is 16-bits wide
+    .addr     (`SIM_SRAM_IF.wr_addr[31:0]    ), // Only lower 32-bits is enough
+    .data     (`SIM_SRAM_IF.wr_data[15:0]    )  // Test status is 16-bits wide
   );
 
   // Set special SW-DV registers

@@ -22,8 +22,41 @@ interface sim_sram_axi_if (
   axi_dev_req_t  req;
   axi_dev_resp_t resp;
 
-  // Logic to qualify a valid "Simulation Write"
-  logic wr_valid;
-  assign wr_valid = req.aw_valid && resp.aw_ready && req.w_valid && resp.w_ready;
+  // A "Simulation Write" pairs each accepted AW with the first W beat of its burst. Write data
+  // follows AW order, but either channel may be accepted first (AMBA AXI H.c A3.3.1).
+  logic                    wr_valid;
+  logic [AxiAddrWidth-1:0] wr_addr;
+  logic [AxiDataWidth-1:0] wr_data;
+
+  logic [AxiAddrWidth-1:0] aw_addr_q[$];
+  logic [AxiDataWidth-1:0] w_data_q[$];
+  logic                    w_first;  // The next W beat starts a burst
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      aw_addr_q.delete();
+      w_data_q.delete();
+      w_first  <= 1'b1;
+      wr_valid <= 1'b0;
+      wr_addr  <= '0;
+      wr_data  <= '0;
+    end else begin
+      if (req.aw_valid && resp.aw_ready) begin
+        aw_addr_q.push_back(req.aw.addr);
+      end
+      if (req.w_valid && resp.w_ready) begin
+        if (w_first) begin
+          w_data_q.push_back(req.w.data);
+        end
+        w_first <= req.w.last;
+      end
+      wr_valid <= 1'b0;
+      if (aw_addr_q.size() > 0 && w_data_q.size() > 0) begin
+        wr_valid <= 1'b1;
+        wr_addr  <= aw_addr_q.pop_front();
+        wr_data  <= w_data_q.pop_front();
+      end
+    end
+  end
 
 endinterface : sim_sram_axi_if

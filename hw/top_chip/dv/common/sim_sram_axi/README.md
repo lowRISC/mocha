@@ -17,7 +17,7 @@ The [technology-independent](../../../ip/prim/README.md) `prim_ram_1p` module is
 ![Block Diagram](./doc/sim_sram_axi.svg)
 
 This module is not meant to be synthesized.
-Though it is written with the synthesizable subset of SystemVerilog to be Verilator-friendly, it creates a simulation-only "hole" in the memory map.
+It is written to be Verilator-friendly and creates a simulation-only "hole" in the memory map.
 
 The most typical usecase for this module is for a SW test running on an embedded CPU in the design to be able to exchange information with the testbench.
 In DV, this is envisioned to be used for the following purposes:
@@ -65,9 +65,10 @@ In addition, the module instantiates the `sim_sram_axi_if` interface to allow th
 ```
 
 The module instantiates `sim_sram_axi_if`, which exposes `req` and `resp` signals capturing the redirected AXI transactions.
-These signals are used to generate the `wr_valid` signal, qualifying valid AXI write accesses made to the simulation SRAM range.
+From these signals it pairs each accepted write address with the first data beat of its burst, whichever channel is accepted first.
+Each pair raises `wr_valid` for one cycle, with the address in `wr_addr` and the data in `wr_data`.
 
-In the Testbench Top (`tb.sv`), higher-level verification interfaces are `bind`-ed to this signal and their virtual handle is added into the `uvm_config_db`:
+In the Testbench Top (`tb.sv`), higher-level verification interfaces are `bind`-ed to these signals and their virtual handle is added into the `uvm_config_db`:
 1.  **`sw_test_status_if`**: Monitors writes to `SW_DV_TEST_STATUS_ADDR` to detect if the test Passed or Failed.
 2.  **`sw_logger_if`**: Monitors writes to `SW_DV_LOG_ADDR` to decode SW log messages.
     The SW writes the address of a static `log_fields_t` struct (severity, file, line, nargs, format string) plus any variadic arguments.
