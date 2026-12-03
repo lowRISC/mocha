@@ -151,7 +151,7 @@ The two tops share the SW-DV window, so a software test that talks to the testbe
 | `hw_id` | `HwIdSimUvm` | `HwIdSimVerilator` |
 | Test status | `sw_test_status_if` bound to `sim_sram_axi_if` | the same interface, instantiated rather than bound |
 | SW log | `sw_logger_if` bound to `sim_sram_axi_if` | `sw_dv_log_dpi` plus the C++ decoder in `verilator/sw_dv_dpi.cc` |
-| Window checks | `AddrUpperBitsZero_A`, `DataUpperBitsZero_A` in `sim_sram_axi_if` | the same assertions, `--assert` is on |
+| Window checks | `AddrUpperBitsZero_A`, `DataUpperBitsZero_A`, `DataLowWordStrobed_A` in `sim_sram_axi_if` | none, `prim_assert` macros are empty under Verilator |
 | Verdict | `uvm_error`/`uvm_fatal` fail the test | a failing verdict aborts the run, and a `DV_LOG_ERROR` makes it exit non-zero |
 
 `bind` is not used in the Verilator top because Verilator segfaults on a bound interface when tracing is enabled (verilator#3951), so the monitors are instantiated and wired by hand.

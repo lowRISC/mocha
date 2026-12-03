@@ -59,12 +59,16 @@ interface sim_sram_axi_if (
   end
 
   // The bound monitors are 32-bit, so they only ever see the low half of the address and of the
-  // write data. These checks live here rather than in a single testbench top so that every
-  // testbench attaching a sink gets them.
+  // write data. These checks live here, next to the signals the monitors read. They compile to
+  // nothing under Verilator.
   `ASSERT(AddrUpperBitsZero_A,
     req.aw_valid |-> (req.aw.addr[top_pkg::AxiAddrWidth-1:32] == 0), clk_i, !rst_ni)
 
   `ASSERT(DataUpperBitsZero_A,
     req.w_valid |-> (req.w.strb[top_pkg::AxiStrbWidth-1:4] == 0), clk_i, !rst_ni)
+
+  // Every write into the window must be a 32-bit store to the low four byte lanes, which is what
+  // the SW does (sw/device/lib/hal/dv.h)
+  `ASSERT(DataLowWordStrobed_A, req.w_valid |-> (req.w.strb[3:0] == 4'hF), clk_i, !rst_ni)
 
 endinterface : sim_sram_axi_if

@@ -331,9 +331,8 @@ module tb;
     .*
   );
 
-  // AddrUpperBitsZero_A and DataUpperBitsZero_A, which check that what reaches
-  // sw_test_status_if and sw_logger_if fits in 32 bits, live in sim_sram_axi_if so that both this
-  // testbench and the Verilator one get them.
+  // The checks on what reaches sw_test_status_if and sw_logger_if live in sim_sram_axi_if, next to
+  // the signals they check.
   `ASSERT_INIT(AddrSwDv_A, $size(SW_DV_START_ADDR) == 32)
 
   // ------ Initialisation ------
