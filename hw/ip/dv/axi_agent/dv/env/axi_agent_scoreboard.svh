@@ -4,9 +4,10 @@
 
 // AXI agent self-test scoreboard. Predict subordinate responses from accepted policies, error
 // regions and per-ID exclusive monitors. Predict read data from an independent byte memory built
-// from writes. Compare manager and subordinate observations. Compare sequence results with manager
-// observations per direction and ID, preserving same-ID order (AMBA AXI H.c A5.1). At test end,
-// compare subordinate memory and require every transaction and record to be complete and paired.
+// from writes. Compare manager and subordinate observations across the link. Compare sequence
+// results with manager observations per direction and ID, preserving same-ID order (AMBA AXI H.c
+// A5.1). At test end, compare subordinate memory and require every transaction and record to be
+// complete and paired.
 
 class axi_agent_scoreboard extends dv_base_scoreboard #(
     .CFG_T(axi_agent_env_cfg),
@@ -17,41 +18,43 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   typedef bit [AxiMaxIdWidth-1:0]   id_t;
   typedef bit [AxiMaxAddrWidth-1:0] addr_t;
 
-  // Monitored AW/AR requests and completed transactions at both ends, plus subordinate acceptance
-  // records with policies
-  uvm_tlm_analysis_fifo #(axi_mon_item) m_mgr_request_fifo;
-  uvm_tlm_analysis_fifo #(axi_mon_item) m_mgr_txn_fifo;
-  uvm_tlm_analysis_fifo #(axi_mon_item) m_sub_request_fifo;
-  uvm_tlm_analysis_fifo #(axi_mon_item) m_sub_txn_fifo;
-  uvm_tlm_analysis_fifo #(axi_sub_txn)  m_sub_accept_fifo;
+  // Monitored AW/AR requests and completed transactions at every endpoint, plus subordinate
+  // acceptance records with policies
+  uvm_tlm_analysis_fifo #(axi_mon_item) m_mgr_request_fifos[];
+  uvm_tlm_analysis_fifo #(axi_mon_item) m_mgr_txn_fifos[];
+  uvm_tlm_analysis_fifo #(axi_mon_item) m_sub_request_fifos[];
+  uvm_tlm_analysis_fifo #(axi_mon_item) m_sub_txn_fifos[];
+  uvm_tlm_analysis_fifo #(axi_sub_txn)  m_sub_accept_fifos[];
 
   // Completed manager sequence records
   uvm_tlm_analysis_fifo #(axi_agent_mgr_txn) m_mgr_driver_txn_fifo;
 
   // Requests at each end that have not completed, per direction (1 for writes) and ID, oldest first
-  local axi_mon_item m_mgr_open[2][id_t][$];
-  local axi_mon_item m_sub_open[2][id_t][$];
+  local axi_mon_item m_mgr_open[int unsigned][2][id_t][$];
+  local axi_mon_item m_sub_open[int unsigned][2][id_t][$];
 
-  // Whether read data prediction was on when the subordinate saw each open read request, per ID,
-  // oldest first. A read requested before then may overlap earlier writes (H.c A6.1).
-  local bit m_sub_read_predict[id_t][$];
+  // Whether read data prediction was on when the subordinate end saw each open read request, per
+  // ID, oldest first. A read requested before then may overlap earlier writes (H.c A6.1).
+  local bit m_sub_read_predict[int unsigned][id_t][$];
 
-  // Monitored transactions and sequence records waiting to be paired, per direction and ID
-  local axi_mon_item      m_mon_txns[2][id_t][$];
-  local axi_agent_mgr_txn m_drv_txns[2][id_t][$];
+  // Monitored transactions and sequence records waiting to be paired, per manager end, direction
+  // and ID
+  local axi_mon_item      m_mon_txns[int unsigned][2][id_t][$];
+  local axi_agent_mgr_txn m_drv_txns[int unsigned][2][id_t][$];
 
   // Unanswered subordinate acceptances per direction and ID, and sequence policies in assignment
   // order
-  local axi_sub_txn      m_accepts[2][id_t][$];
-  local axi_sub_rsp_item m_applied[$];
+  local axi_sub_txn      m_accepts[int unsigned][2][id_t][$];
+  local axi_sub_rsp_item m_applied[int unsigned][$];
 
-  // When the subordinate agent last accepted a write, if it has
-  local bit  m_write_accepted;
-  local time m_last_write_accept;
+  // When each subordinate agent last accepted a write
+  local time m_last_write_accept[int unsigned];
 
-  // Unpaired completions from both ends, per direction and ID
-  local axi_mon_item m_link_mgr[2][id_t][$];
-  local axi_mon_item m_link_sub[2][id_t][$];
+  // Unpaired completions from both sides, keyed by subordinate endpoint, direction and subordinate
+  // ID. Manager completions retain their endpoint.
+  local axi_mon_item m_link_mgr[int unsigned][2][id_t][$];
+  local int unsigned m_link_mgr_idx[int unsigned][2][id_t][$];
+  local axi_mon_item m_link_sub[int unsigned][2][id_t][$];
 
   // Reference memory, one entry per written byte
   local bit [7:0] m_ref[addr_t];
@@ -59,14 +62,14 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   // Unknown bytes from reset-aborted writes or error writes that may have updated memory
   local bit m_unknown[addr_t];
 
-  // Exclusive monitor per ID (H.c A7.2.3): the exclusive read, set when the subordinate accepts it,
-  // until a write to its bytes. Writes to those bytes in flight at that point are unordered against
-  // the read (A6.1), so a matching exclusive write may then fail.
+  // Exclusive monitor per subordinate and ID (H.c A7.2.3): the exclusive read, set when the
+  // subordinate accepts it, until a write to its bytes. Writes to those bytes in flight at that
+  // point are unordered against the read (A6.1), so a matching exclusive write may then fail.
   typedef struct {
     axi_txn_request_item req;
     axi_sub_txn          unordered[$];
   } excl_mon_t;
-  local excl_mon_t m_excl[id_t];
+  local excl_mon_t m_excl[int unsigned][id_t];
 
   // The scoreboard's own activity counts (see get_count)
   local int unsigned m_counts[string];
@@ -86,11 +89,11 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   // Return a probe or scoreboard activity count by name (see axi_agent_probe_if)
   extern function int unsigned get_count(string name);
 
-  extern local task process_mgr_requests();
-  extern local task process_mgr_txns();
-  extern local task process_sub_requests();
-  extern local task process_sub_txns();
-  extern local task process_sub_accepts();
+  extern local task process_mgr_requests(int unsigned mgr);
+  extern local task process_mgr_txns(int unsigned mgr);
+  extern local task process_sub_requests(int unsigned sub);
+  extern local task process_sub_txns(int unsigned sub);
+  extern local task process_sub_accepts(int unsigned sub);
   extern local task process_mgr_driver_txns();
 
   extern local function void count(string name, int unsigned n = 1);
@@ -100,18 +103,18 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local function bit is_write(axi_mon_item item);
   extern local function id_t get_id(axi_mon_item item);
 
-  // Close the oldest request at one end matching direction and ID. Report unmatched completions and
-  // check beat count against AxLEN. is_sub selects the subordinate end.
-  extern local function void close_request(bit is_sub, axi_mon_item item);
+  // Close the endpoint's oldest request matching direction and ID. Report unmatched completions and
+  // check beat count against AxLEN. is_sub selects a subordinate endpoint.
+  extern local function void close_request(bit is_sub, int unsigned idx, axi_mon_item item);
 
-  // Handle a request or a completed transaction at the manager end
-  extern local function void on_mgr_request(axi_mon_item item);
-  extern local function void on_mgr_txn(axi_mon_item item);
+  // Handle a request or a completed transaction at a manager end
+  extern local function void on_mgr_request(int unsigned mgr, axi_mon_item item);
+  extern local function void on_mgr_txn(int unsigned mgr, axi_mon_item item);
 
-  // Handle a request, an acceptance or a completed transaction at the subordinate end
-  extern local function void on_sub_request(axi_mon_item item);
-  extern local function void on_sub_accept(axi_sub_txn rec);
-  extern local function void on_sub_txn(axi_mon_item item);
+  // Handle a request, an acceptance or a completed transaction at a subordinate end
+  extern local function void on_sub_request(int unsigned sub, axi_mon_item item);
+  extern local function void on_sub_accept(int unsigned sub, axi_sub_txn rec);
+  extern local function void on_sub_txn(int unsigned sub, axi_mon_item item);
 
   // Return the effective burst: unchanged for AXI4, one full-width transfer for AXI4-Lite (H.c
   // B1.1.1)
@@ -122,7 +125,7 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
                                        output bit [AxiSizeWidth-1:0] size,
                                        output bit [AxiBurstWidth-1:0] burst);
 
-  // Return whether beat n of a burst touches a byte in the error region of the subordinate agent
+  // Return whether beat n of a burst touches a byte in the error region of a subordinate agent
   extern local function bit beat_in_err_region(axi_sub_agent_cfg sub_cfg, addr_t addr,
                                                bit [AxiSizeWidth-1:0] size,
                                                bit [AxiLenWidth-1:0] len,
@@ -130,11 +133,13 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
 
   // Predict and check a subordinate-agent completion from its accepted policy, then update
   // reference memory. predict selects read data checking.
-  extern local function void check_agent_write(axi_mon_write_item item, axi_sub_txn rec);
-  extern local function void check_agent_read(axi_mon_read_item item, axi_sub_txn rec, bit predict);
+  extern local function void check_agent_write(int unsigned sub, axi_mon_write_item item,
+                                               axi_sub_txn rec);
+  extern local function void check_agent_read(int unsigned sub, axi_mon_read_item item,
+                                              axi_sub_txn rec, bit predict);
 
-  // Return the byte that the subordinate agent should read at addr, and whether it is known
-  extern local function bit [7:0] expected_byte(addr_t addr, output bit known);
+  // Return the byte that a subordinate agent should read at addr, and whether it is known
+  extern local function bit [7:0] expected_byte(int unsigned sub, addr_t addr, output bit known);
 
   // Return the burst's byte range [lo, hi] from its transaction container, starting at the address
   // for unaligned INCR (H.c A3.4.1)
@@ -144,30 +149,32 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
 
   // Set or clear the ID's monitor when the subordinate accepts an exclusive read. An exclusive read
   // with an error leaves the monitor empty (A7.2.1).
-  extern local function void set_excl(axi_sub_txn rec);
+  extern local function void set_excl(int unsigned sub, axi_sub_txn rec);
 
   // Match exclusive writes to their ID's monitored read using all AXI4 attributes in H.c A7.2.4,
   // and report whether a write unordered against that read was in flight
-  extern local function bit excl_matches(axi_mon_write_item item, output bit unordered);
+  extern local function bit excl_matches(int unsigned sub, axi_mon_write_item item,
+                                         output bit unordered);
 
   // Invalidate monitors whose bytes a write changed, unless the write was unordered against them
-  extern local function void clear_excl(addr_t addr, axi_sub_txn rec);
+  extern local function void clear_excl(int unsigned sub, addr_t addr, axi_sub_txn rec);
 
-  // Pair and compare the completions at both ends
-  extern local function void pair_link(bit dir, id_t id);
-  extern local function void compare_link(axi_mon_item mgr_item, axi_mon_item sub_item);
+  // Pair and compare completions across the link
+  extern local function void pair_link(int unsigned sub, bit dir, id_t id);
+  extern local function void compare_link(axi_mon_item mgr_item, int unsigned mgr,
+                                          axi_mon_item sub_item, int unsigned sub);
 
   // Pair records with monitored transactions and compare them
-  extern local function void compare_mgr_driver_txns(bit dir, id_t id);
+  extern local function void compare_mgr_driver_txns(int unsigned mgr, bit dir, id_t id);
   extern local function void compare_txn(axi_agent_mgr_txn txn, axi_mon_item item);
 
   // Check that subordinate transactions received sequence policies in supply order
   extern local function void check_applied_policies();
 
-  // Compare what the bus wrote with what the subordinate agent holds
+  // Compare what the bus wrote with what each subordinate agent holds
   extern local function void check_memory();
 
-  // Check that every W burst had its AW request and ended with WLAST
+  // Check that every W burst on each bus of the link had its AW request and ended with WLAST
   extern local function void check_w_matched();
 endclass : axi_agent_scoreboard
 
@@ -179,12 +186,20 @@ endfunction : new
 function void axi_agent_scoreboard::build_phase(uvm_phase phase);
   super.build_phase(phase);
 
-  m_mgr_request_fifo = new("m_mgr_request_fifo", this);
-  m_mgr_txn_fifo     = new("m_mgr_txn_fifo", this);
-  m_sub_request_fifo = new("m_sub_request_fifo", this);
-  m_sub_txn_fifo     = new("m_sub_txn_fifo", this);
-  m_sub_accept_fifo  = new("m_sub_accept_fifo", this);
-
+  m_mgr_request_fifos = new[cfg.m_link.m_num_mgrs];
+  m_mgr_txn_fifos     = new[cfg.m_link.m_num_mgrs];
+  foreach (m_mgr_txn_fifos[i]) begin
+    m_mgr_request_fifos[i] = new($sformatf("m_mgr_request_fifos[%0d]", i), this);
+    m_mgr_txn_fifos[i]     = new($sformatf("m_mgr_txn_fifos[%0d]", i), this);
+  end
+  m_sub_request_fifos = new[cfg.m_link.m_num_subs];
+  m_sub_txn_fifos     = new[cfg.m_link.m_num_subs];
+  m_sub_accept_fifos  = new[cfg.m_link.m_num_subs];
+  foreach (m_sub_txn_fifos[i]) begin
+    m_sub_request_fifos[i] = new($sformatf("m_sub_request_fifos[%0d]", i), this);
+    m_sub_txn_fifos[i]     = new($sformatf("m_sub_txn_fifos[%0d]", i), this);
+    m_sub_accept_fifos[i]  = new($sformatf("m_sub_accept_fifos[%0d]", i), this);
+  end
   m_mgr_driver_txn_fifo = new("m_mgr_driver_txn_fifo", this);
 endfunction : build_phase
 
@@ -192,12 +207,24 @@ task axi_agent_scoreboard::run_phase(uvm_phase phase);
   fork
     super.run_phase(phase);
     process_mgr_driver_txns();
-    process_mgr_requests();
-    process_mgr_txns();
-    process_sub_requests();
-    process_sub_txns();
-    process_sub_accepts();
   join_none
+  foreach (m_mgr_txn_fifos[i]) begin
+    automatic int unsigned mgr = i;
+
+    fork
+      process_mgr_requests(mgr);
+      process_mgr_txns(mgr);
+    join_none
+  end
+  foreach (m_sub_txn_fifos[i]) begin
+    automatic int unsigned sub = i;
+
+    fork
+      process_sub_requests(sub);
+      process_sub_txns(sub);
+      process_sub_accepts(sub);
+    join_none
+  end
 endtask : run_phase
 
 function void axi_agent_scoreboard::count(string name, int unsigned n = 1);
@@ -219,48 +246,48 @@ function axi_agent_scoreboard::id_t axi_agent_scoreboard::get_id(axi_mon_item it
   return id_t'(item.get_id());
 endfunction : get_id
 
-task axi_agent_scoreboard::process_mgr_requests();
+task axi_agent_scoreboard::process_mgr_requests(int unsigned mgr);
   forever begin
     axi_mon_item item;
 
-    m_mgr_request_fifo.get(item);
-    on_mgr_request(item);
+    m_mgr_request_fifos[mgr].get(item);
+    on_mgr_request(mgr, item);
   end
 endtask : process_mgr_requests
 
-task axi_agent_scoreboard::process_mgr_txns();
+task axi_agent_scoreboard::process_mgr_txns(int unsigned mgr);
   forever begin
     axi_mon_item item;
 
-    m_mgr_txn_fifo.get(item);
-    on_mgr_txn(item);
+    m_mgr_txn_fifos[mgr].get(item);
+    on_mgr_txn(mgr, item);
   end
 endtask : process_mgr_txns
 
-task axi_agent_scoreboard::process_sub_requests();
+task axi_agent_scoreboard::process_sub_requests(int unsigned sub);
   forever begin
     axi_mon_item item;
 
-    m_sub_request_fifo.get(item);
-    on_sub_request(item);
+    m_sub_request_fifos[sub].get(item);
+    on_sub_request(sub, item);
   end
 endtask : process_sub_requests
 
-task axi_agent_scoreboard::process_sub_txns();
+task axi_agent_scoreboard::process_sub_txns(int unsigned sub);
   forever begin
     axi_mon_item item;
 
-    m_sub_txn_fifo.get(item);
-    on_sub_txn(item);
+    m_sub_txn_fifos[sub].get(item);
+    on_sub_txn(sub, item);
   end
 endtask : process_sub_txns
 
-task axi_agent_scoreboard::process_sub_accepts();
+task axi_agent_scoreboard::process_sub_accepts(int unsigned sub);
   forever begin
     axi_sub_txn rec;
 
-    m_sub_accept_fifo.get(rec);
-    on_sub_accept(rec);
+    m_sub_accept_fifos[sub].get(rec);
+    on_sub_accept(sub, rec);
   end
 endtask : process_sub_accepts
 
@@ -274,27 +301,29 @@ task axi_agent_scoreboard::process_mgr_driver_txns();
       continue;
     end
     id = txn.m_req.m_id;
-    m_drv_txns[txn.m_is_write][id].push_back(txn);
-    compare_mgr_driver_txns(txn.m_is_write, id);
+    m_drv_txns[txn.m_mgr_idx][txn.m_is_write][id].push_back(txn);
+    compare_mgr_driver_txns(txn.m_mgr_idx, txn.m_is_write, id);
   end
 endtask : process_mgr_driver_txns
 
-function void axi_agent_scoreboard::close_request(bit is_sub, axi_mon_item item);
+function void axi_agent_scoreboard::close_request(bit is_sub, int unsigned idx, axi_mon_item item);
   bit                dir = is_write(item);
   id_t               id = get_id(item);
-  string             where = is_sub ? "the subordinate" : "the manager";
+  string             where = $sformatf("%0s end %0d", is_sub ? "subordinate" : "manager", idx);
   bit                found = 1'b0;
   axi_mon_write_item witem;
   axi_mon_read_item  ritem;
 
   if (is_sub) begin
-    if (m_sub_open[dir].exists(id) && m_sub_open[dir][id].size() > 0) begin
-      void'(m_sub_open[dir][id].pop_front());
+    if (m_sub_open.exists(idx) && m_sub_open[idx][dir].exists(id) &&
+        m_sub_open[idx][dir][id].size() > 0) begin
+      void'(m_sub_open[idx][dir][id].pop_front());
       found = 1'b1;
     end
   end else begin
-    if (m_mgr_open[dir].exists(id) && m_mgr_open[dir][id].size() > 0) begin
-      void'(m_mgr_open[dir][id].pop_front());
+    if (m_mgr_open.exists(idx) && m_mgr_open[idx][dir].exists(id) &&
+        m_mgr_open[idx][dir][id].size() > 0) begin
+      void'(m_mgr_open[idx][dir][id].pop_front());
       found = 1'b1;
     end
   end
@@ -326,12 +355,12 @@ function void axi_agent_scoreboard::close_request(bit is_sub, axi_mon_item item)
   end
 endfunction : close_request
 
-function void axi_agent_scoreboard::on_mgr_request(axi_mon_item item);
+function void axi_agent_scoreboard::on_mgr_request(int unsigned mgr, axi_mon_item item);
   bit                dir = is_write(item);
   axi_mon_write_item witem;
   axi_mon_read_item  ritem;
 
-  m_mgr_open[dir][get_id(item)].push_back(item);
+  m_mgr_open[mgr][dir][get_id(item)].push_back(item);
 
   if (cfg.m_has_fixed_prot) begin
     logic [AxiProtWidth-1:0] prot;
@@ -343,56 +372,56 @@ function void axi_agent_scoreboard::on_mgr_request(axi_mon_item item);
     end
     count("fixed_prot_checked");
     if (prot !== cfg.m_fixed_prot) begin
-      `uvm_error(get_full_name(), $sformatf("%0s at the manager has AxPROT %0d, not %0d.",
-                                            item.convert2string(), prot, cfg.m_fixed_prot))
+      `uvm_error(get_full_name(), $sformatf("%0s at manager end %0d has AxPROT %0d, not %0d.",
+                                            item.convert2string(), mgr, prot, cfg.m_fixed_prot))
     end
   end
 endfunction : on_mgr_request
 
-function void axi_agent_scoreboard::on_mgr_txn(axi_mon_item item);
+function void axi_agent_scoreboard::on_mgr_txn(int unsigned mgr, axi_mon_item item);
   bit  dir = is_write(item);
   id_t id = get_id(item);
 
-  close_request(1'b0, item);
+  close_request(1'b0, mgr, item);
   if (!cfg.en_scb) begin
     return;
   end
 
   if (cfg.m_mgr_records) begin
-    m_mon_txns[dir][id].push_back(item);
-    compare_mgr_driver_txns(dir, id);
+    m_mon_txns[mgr][dir][id].push_back(item);
+    compare_mgr_driver_txns(mgr, dir, id);
   end
 
-  m_link_mgr[dir][id].push_back(item);
-  pair_link(dir, id);
+  m_link_mgr[0][dir][id].push_back(item);
+  m_link_mgr_idx[0][dir][id].push_back(mgr);
+  pair_link(0, dir, id);
 endfunction : on_mgr_txn
 
-function void axi_agent_scoreboard::on_sub_request(axi_mon_item item);
-  m_sub_open[is_write(item)][get_id(item)].push_back(item);
+function void axi_agent_scoreboard::on_sub_request(int unsigned sub, axi_mon_item item);
+  m_sub_open[sub][is_write(item)][get_id(item)].push_back(item);
   if (!is_write(item)) begin
-    m_sub_read_predict[get_id(item)].push_back(cfg.m_predict_reads);
+    m_sub_read_predict[sub][get_id(item)].push_back(cfg.m_link.m_predict_reads);
   end
 endfunction : on_sub_request
 
-function void axi_agent_scoreboard::on_sub_accept(axi_sub_txn rec);
-  m_accepts[rec.m_is_write][id_t'(rec.m_req.m_id)].push_back(rec);
+function void axi_agent_scoreboard::on_sub_accept(int unsigned sub, axi_sub_txn rec);
+  m_accepts[sub][rec.m_is_write][id_t'(rec.m_req.m_id)].push_back(rec);
   if (rec.m_policy_from_seq) begin
-    m_applied.push_back(rec.m_policy);
+    m_applied[sub].push_back(rec.m_policy);
   end
   if (!rec.m_is_write) begin
-    set_excl(rec);
+    set_excl(sub, rec);
   end
 
   // AW and AR accepted at the same edge
   if (rec.m_is_write) begin
-    m_write_accepted    = 1'b1;
-    m_last_write_accept = $time;
-  end else if (m_write_accepted && m_last_write_accept == $time) begin
+    m_last_write_accept[sub] = $time;
+  end else if (m_last_write_accept.exists(sub) && m_last_write_accept[sub] == $time) begin
     count("same_edge_accepts");
   end
 endfunction : on_sub_accept
 
-function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
+function void axi_agent_scoreboard::on_sub_txn(int unsigned sub, axi_mon_item item);
   bit                dir = is_write(item);
   id_t               id = get_id(item);
   axi_sub_txn        rec;
@@ -400,17 +429,19 @@ function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
   axi_mon_read_item  ritem;
   bit                predict = 1'b0;
 
-  close_request(1'b1, item);
-  if (!dir && m_sub_read_predict.exists(id) && m_sub_read_predict[id].size() > 0) begin
-    predict = m_sub_read_predict[id].pop_front();
+  close_request(1'b1, sub, item);
+  if (!dir && m_sub_read_predict.exists(sub) && m_sub_read_predict[sub].exists(id) &&
+      m_sub_read_predict[sub][id].size() > 0) begin
+    predict = m_sub_read_predict[sub][id].pop_front();
   end
 
-  if (m_accepts[dir].exists(id) && m_accepts[dir][id].size() > 0) begin
-    rec = m_accepts[dir][id].pop_front();
+  if (m_accepts.exists(sub) && m_accepts[sub][dir].exists(id) &&
+      m_accepts[sub][dir][id].size() > 0) begin
+    rec = m_accepts[sub][dir][id].pop_front();
   end else begin
     `uvm_error(get_full_name(),
-               $sformatf("%0s completed at the subordinate, whose agent never accepted it.",
-                         item.convert2string()))
+               $sformatf("%0s completed at subordinate end %0d, whose agent never accepted it.",
+                         item.convert2string(), sub))
   end
   if (!cfg.en_scb) begin
     return;
@@ -433,55 +464,56 @@ function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
     end
     if (!same) begin
       `uvm_error(get_full_name(),
-                 $sformatf("The subordinate published the acceptance of %0s for %0s.",
+                 $sformatf("Subordinate end %0d published the acceptance of %0s for %0s.", sub,
                            rec.convert2string(), item.convert2string()))
     end
   end
 
   if ($cast(witem, item)) begin
     if (rec != null) begin
-      check_agent_write(witem, rec);
+      check_agent_write(sub, witem, rec);
     end
   end else if ($cast(ritem, item)) begin
     if (rec != null) begin
-      check_agent_read(ritem, rec, predict);
+      check_agent_read(sub, ritem, rec, predict);
     end
   end
 
-  m_link_sub[dir][id].push_back(item);
-  pair_link(dir, id);
+  m_link_sub[sub][dir][id].push_back(item);
+  pair_link(sub, dir, id);
 endfunction : on_sub_txn
 
 function void axi_agent_scoreboard::reset(string kind = "HARD");
   super.reset(kind);
 
   // A reset-aborted write may have changed memory
-  foreach (m_sub_open[1][id]) begin
-    foreach (m_sub_open[1][id][i]) begin
-      axi_mon_write_item item;
-      addr_t             lo, hi;
+  foreach (m_sub_open[sub]) begin
+    foreach (m_sub_open[sub][1][id]) begin
+      foreach (m_sub_open[sub][1][id][i]) begin
+        axi_mon_write_item item;
+        addr_t             lo, hi;
 
-      if (!$cast(item, m_sub_open[1][id][i])) begin
-        `uvm_fatal(get_full_name(), "An open write is not an axi_mon_write_item.")
+        if (!$cast(item, m_sub_open[sub][1][id][i])) begin
+          `uvm_fatal(get_full_name(), "An open write is not an axi_mon_write_item.")
+        end
+        // Use offsets from lo to avoid wrapping past the highest address
+        get_range(item.m_awaddr, item.m_awsize, item.m_awlen, item.m_awburst, lo, hi);
+        for (addr_t offset = 0; offset <= hi - lo; offset++) begin
+          m_unknown[lo + offset] = 1'b1;
+        end
+        count("writes_cut_by_reset");
       end
-      // Use offsets from lo to avoid wrapping past the highest address
-      get_range(item.m_awaddr, item.m_awsize, item.m_awlen, item.m_awburst, lo, hi);
-      for (addr_t offset = 0; offset <= hi - lo; offset++) begin
-        m_unknown[lo + offset] = 1'b1;
-      end
-      count("writes_cut_by_reset");
     end
   end
 
   // Reset discards outstanding transactions and exclusive monitors
-  for (int dir = 0; dir < 2; dir++) begin
-    m_mgr_open[dir].delete();
-    m_sub_open[dir].delete();
-    m_accepts[dir].delete();
-    m_link_mgr[dir].delete();
-    m_link_sub[dir].delete();
-  end
+  m_mgr_open.delete();
+  m_sub_open.delete();
   m_sub_read_predict.delete();
+  m_accepts.delete();
+  m_link_mgr.delete();
+  m_link_mgr_idx.delete();
+  m_link_sub.delete();
   m_excl.delete();
 endfunction : reset
 
@@ -548,13 +580,14 @@ function bit axi_agent_scoreboard::beat_in_err_region(axi_sub_agent_cfg sub_cfg,
   return 1'b0;
 endfunction : beat_in_err_region
 
-function bit [7:0] axi_agent_scoreboard::expected_byte(addr_t addr, output bit known);
+function bit [7:0] axi_agent_scoreboard::expected_byte(int unsigned sub, addr_t addr,
+                                                       output bit known);
   known = !m_unknown.exists(addr);
 
   // Mapped memories drop unmapped writes, and unmapped reads return the subordinate's default byte
   if (cfg.m_mapped_mem && !(addr >= cfg.m_mapped_lo && addr <= cfg.m_mapped_hi)) begin
     count("unmapped_bytes_checked");
-    return cfg.m_sub_agent_cfg.m_default_byte;
+    return cfg.m_sub_agent_cfgs[sub].m_default_byte;
   end
   if (m_ref.exists(addr)) begin
     return m_ref[addr];
@@ -563,11 +596,11 @@ function bit [7:0] axi_agent_scoreboard::expected_byte(addr_t addr, output bit k
     count("mapped_default_bytes_checked");
     return mapped_mem_default(addr);
   end
-  return cfg.m_sub_agent_cfg.m_default_byte;
+  return cfg.m_sub_agent_cfgs[sub].m_default_byte;
 endfunction : expected_byte
 
-function void axi_agent_scoreboard::set_excl(axi_sub_txn rec);
-  axi_sub_agent_cfg    sub_cfg = cfg.m_sub_agent_cfg;
+function void axi_agent_scoreboard::set_excl(int unsigned sub, axi_sub_txn rec);
+  axi_sub_agent_cfg    sub_cfg = cfg.m_sub_agent_cfgs[sub];
   axi_txn_request_item req = rec.m_req;
   id_t                 id = id_t'(req.m_id);
   bit                  any_error = rec.m_policy.m_force_error;
@@ -581,65 +614,74 @@ function void axi_agent_scoreboard::set_excl(axi_sub_txn rec);
     any_error |= beat_in_err_region(sub_cfg, req.m_addr, req.m_size, req.m_len, req.m_burst, n);
   end
   if (any_error) begin
-    m_excl.delete(id);
+    if (m_excl.exists(sub)) begin
+      m_excl[sub].delete(id);
+    end
     return;
   end
 
   // Exclusive reads are size-aligned (H.c A7.2.4), so their bytes end without wrapping
   mon.req = req;
   bytes   = (addr_t'(req.m_len) + 1) << req.m_size;
-  foreach (m_accepts[1][wid]) begin
-    foreach (m_accepts[1][wid][i]) begin
-      axi_txn_request_item wr = m_accepts[1][wid][i].m_req;
-      addr_t               lo, hi;
+  if (m_accepts.exists(sub)) begin
+    foreach (m_accepts[sub][1][wid]) begin
+      foreach (m_accepts[sub][1][wid][i]) begin
+        axi_txn_request_item wr = m_accepts[sub][1][wid][i].m_req;
+        addr_t               lo, hi;
 
-      get_range(wr.m_addr, wr.m_size, wr.m_len, wr.m_burst, lo, hi);
-      if (lo <= req.m_addr + bytes - 1 && req.m_addr <= hi) begin
-        mon.unordered.push_back(m_accepts[1][wid][i]);
+        get_range(wr.m_addr, wr.m_size, wr.m_len, wr.m_burst, lo, hi);
+        if (lo <= req.m_addr + bytes - 1 && req.m_addr <= hi) begin
+          mon.unordered.push_back(m_accepts[sub][1][wid][i]);
+        end
       end
     end
   end
-  m_excl[id] = mon;
+  m_excl[sub][id] = mon;
 endfunction : set_excl
 
-function bit axi_agent_scoreboard::excl_matches(axi_mon_write_item item, output bit unordered);
+function bit axi_agent_scoreboard::excl_matches(int unsigned sub, axi_mon_write_item item,
+                                                output bit unordered);
   axi_txn_request_item rd;
   id_t                 id = item.m_awid;
 
   unordered = 1'b0;
-  if (!m_excl.exists(id)) begin
+  if (!(m_excl.exists(sub) && m_excl[sub].exists(id))) begin
     return 1'b0;
   end
-  rd        = m_excl[id].req;
-  unordered = (m_excl[id].unordered.size() > 0);
+  rd        = m_excl[sub][id].req;
+  unordered = (m_excl[sub][id].unordered.size() > 0);
   return (rd.m_addr === item.m_awaddr && rd.m_region === item.m_awregion &&
           rd.m_len === item.m_awlen && rd.m_size === item.m_awsize &&
           rd.m_burst === item.m_awburst && rd.m_lock === item.m_awlock &&
           rd.m_cache === item.m_awcache && rd.m_prot === item.m_awprot);
 endfunction : excl_matches
 
-function void axi_agent_scoreboard::clear_excl(addr_t addr, axi_sub_txn rec);
+function void axi_agent_scoreboard::clear_excl(int unsigned sub, addr_t addr, axi_sub_txn rec);
   id_t ids[$];
 
+  if (!m_excl.exists(sub)) begin
+    return;
+  end
   // Exclusive reads are size-aligned (H.c A7.2.4). Compare offsets from the read address to avoid
   // wrapping at the top of the address space.
-  foreach (m_excl[id]) begin
-    axi_txn_request_item rd = m_excl[id].req;
+  foreach (m_excl[sub][id]) begin
+    axi_txn_request_item rd = m_excl[sub][id].req;
     addr_t               base = rd.m_addr;
     int unsigned         bytes = (int'(rd.m_len) + 1) << rd.m_size;
-    axi_sub_txn          found[$] = m_excl[id].unordered.find(t) with (t == rec);
+    axi_sub_txn          found[$] = m_excl[sub][id].unordered.find(t) with (t == rec);
 
     if (addr >= base && addr - base < bytes && found.size() == 0) begin
       ids.push_back(id);
     end
   end
   foreach (ids[i]) begin
-    m_excl.delete(ids[i]);
+    m_excl[sub].delete(ids[i]);
   end
 endfunction : clear_excl
 
-function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, axi_sub_txn rec);
-  axi_sub_agent_cfg      sub_cfg = cfg.m_sub_agent_cfg;
+function void axi_agent_scoreboard::check_agent_write(int unsigned sub, axi_mon_write_item item,
+                                                      axi_sub_txn rec);
+  axi_sub_agent_cfg      sub_cfg = cfg.m_sub_agent_cfgs[sub];
   axi_sub_rsp_item       policy = rec.m_policy;
   int unsigned           bus_bytes = cfg.m_data_width / 8;
   bit                    lite = cfg.m_sub_is_lite;
@@ -670,13 +712,13 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
   end else if (exclusive) begin
     bit unordered;
 
-    exp_resp = excl_matches(item, unordered) ? RespExOkay : RespOkay;
+    exp_resp = excl_matches(sub, item, unordered) ? RespExOkay : RespOkay;
     // A write that was unordered against the read may have gone first and failed this one. That
     // write then invalidated the monitor, which stays invalid until the next exclusive read (H.c
     // A7.2.3).
     if (exp_resp == RespExOkay && unordered && item.m_bresp[1:0] === RespOkay) begin
       exp_resp = RespOkay;
-      m_excl.delete(id_t'(item.m_awid));
+      m_excl[sub].delete(id_t'(item.m_awid));
       count("exclusive_unordered");
     end
   end else begin
@@ -685,15 +727,16 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
 
   if (item.m_bresp[1:0] !== exp_resp) begin
     `uvm_error(get_full_name(),
-               $sformatf({"%0s at the subordinate was answered %0d, but its policy (%0s) asks for ",
-                          "%0d."},
-                         item.convert2string(), item.m_bresp, policy.convert2string(), exp_resp))
+               $sformatf({"%0s at subordinate end %0d was answered %0d, but its policy (%0s) asks ",
+                          "for %0d."},
+                         item.convert2string(), sub, item.m_bresp, policy.convert2string(),
+                         exp_resp))
   end
   if ((item.m_buser & low_bits(cfg.m_sub_buser_width)) !==
       (policy.m_buser & low_bits(cfg.m_sub_buser_width))) begin
     `uvm_error(get_full_name(),
-               $sformatf("%0s at the subordinate has BUSER 0x%0h, but its policy has 0x%0h.",
-                         item.convert2string(), item.m_buser, policy.m_buser))
+               $sformatf("%0s at subordinate end %0d has BUSER 0x%0h, but its policy has 0x%0h.",
+                         item.convert2string(), sub, item.m_buser, policy.m_buser))
   end
   if (exclusive && exp_resp == RespOkay) begin
     count("exclusive_failures");
@@ -726,14 +769,14 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
           m_unknown.delete(byte_addr);
         end
       end
-      clear_excl(byte_addr, rec);
+      clear_excl(sub, byte_addr, rec);
     end
   end
 endfunction : check_agent_write
 
-function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi_sub_txn rec,
-                                                     bit predict);
-  axi_sub_agent_cfg       sub_cfg = cfg.m_sub_agent_cfg;
+function void axi_agent_scoreboard::check_agent_read(int unsigned sub, axi_mon_read_item item,
+                                                     axi_sub_txn rec, bit predict);
+  axi_sub_agent_cfg       sub_cfg = cfg.m_sub_agent_cfgs[sub];
   axi_sub_rsp_item        policy = rec.m_policy;
   int unsigned            bus_bytes = cfg.m_data_width / 8;
   bit                     lite = cfg.m_sub_is_lite;
@@ -772,17 +815,17 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
 
     if (item.m_rresp[n][1:0] !== exp_resp[n]) begin
       `uvm_error(get_full_name(),
-                 $sformatf({"R beat %0d of %0s at the subordinate has RRESP %0d, but %0d was ",
-                            "expected (policy %0s)."},
-                           n, item.convert2string(), item.m_rresp[n], exp_resp[n],
+                 $sformatf({"R beat %0d of %0s at subordinate end %0d has RRESP %0d, but %0d ",
+                            "was expected (policy %0s)."},
+                           n, item.convert2string(), sub, item.m_rresp[n], exp_resp[n],
                            policy.convert2string()))
     end
     if ((item.m_ruser[n] & low_bits(cfg.m_sub_ruser_width)) !==
         (policy.m_ruser & low_bits(cfg.m_sub_ruser_width))) begin
       `uvm_error(get_full_name(),
-                 $sformatf({"R beat %0d of %0s at the subordinate has RUSER 0x%0h, but its ",
+                 $sformatf({"R beat %0d of %0s at subordinate end %0d has RUSER 0x%0h, but its ",
                             "policy has 0x%0h."},
-                           n, item.convert2string(), item.m_ruser[n], policy.m_ruser))
+                           n, item.convert2string(), sub, item.m_ruser[n], policy.m_ruser))
     end
 
     // Error responses leave data unspecified
@@ -807,7 +850,7 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
       if (!predict) begin
         continue;
       end
-      exp_value = expected_byte(byte_addr, known);
+      exp_value = expected_byte(sub, byte_addr, known);
       if (!known) begin
         continue;
       end
@@ -821,22 +864,27 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
   end
 endfunction : check_agent_read
 
-function void axi_agent_scoreboard::pair_link(bit dir, id_t id);
-  while (m_link_mgr[dir].exists(id) && m_link_mgr[dir][id].size() > 0 &&
-         m_link_sub[dir].exists(id) && m_link_sub[dir][id].size() > 0) begin
-    compare_link(m_link_mgr[dir][id].pop_front(), m_link_sub[dir][id].pop_front());
+function void axi_agent_scoreboard::pair_link(int unsigned sub, bit dir, id_t id);
+  while (m_link_mgr.exists(sub) && m_link_mgr[sub][dir].exists(id) &&
+         m_link_mgr[sub][dir][id].size() > 0 &&
+         m_link_sub.exists(sub) && m_link_sub[sub][dir].exists(id) &&
+         m_link_sub[sub][dir][id].size() > 0) begin
+    compare_link(m_link_mgr[sub][dir][id].pop_front(), m_link_mgr_idx[sub][dir][id].pop_front(),
+                 m_link_sub[sub][dir][id].pop_front(), sub);
   end
 endfunction : pair_link
 
-function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, axi_mon_item sub_item);
+function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, int unsigned mgr,
+                                                 axi_mon_item sub_item, int unsigned sub);
   int unsigned       bus_bytes = cfg.m_data_width / 8;
-  string             what = mgr_item.convert2string();
+  string             what = $sformatf("%0s from manager end %0d at subordinate end %0d",
+                                      mgr_item.convert2string(), mgr, sub);
   axi_mon_write_item mw, sw;
   axi_mon_read_item  mr, sr;
 
   if ($cast(mw, mgr_item)) begin
     if (!$cast(sw, sub_item)) begin
-      `uvm_fatal(get_full_name(), "A write was paired with a read.")
+      `uvm_fatal(get_full_name(), "A write was paired with a read across the link.")
     end
     // The monitors mask USER to its configured width, so it is compared whole
     if (sw.m_awaddr !== mw.m_awaddr || sw.m_awlen !== mw.m_awlen ||
@@ -862,7 +910,7 @@ function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, axi_mon_
           end
         end
         if (differs) begin
-          `uvm_error(get_full_name(), $sformatf("W beat %0d of %0s differs between the ends.", n,
+          `uvm_error(get_full_name(), $sformatf("W beat %0d of %0s differs across the link.", n,
                                                 what))
         end
       end
@@ -875,7 +923,7 @@ function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, axi_mon_
     count("link_writes_matched");
   end else begin
     if (!$cast(mr, mgr_item) || !$cast(sr, sub_item)) begin
-      `uvm_fatal(get_full_name(), "A read was paired with a write.")
+      `uvm_fatal(get_full_name(), "A read was paired with a write across the link.")
     end
     if (sr.m_araddr !== mr.m_araddr || sr.m_arlen !== mr.m_arlen ||
         sr.m_arsize !== mr.m_arsize || sr.m_arburst !== mr.m_arburst ||
@@ -901,7 +949,7 @@ function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, axi_mon_
           differs |= (mr.m_rdata[n][8 * lane +: 8] !== sr.m_rdata[n][8 * lane +: 8]);
         end
         if (differs) begin
-          `uvm_error(get_full_name(), $sformatf("R beat %0d of %0s differs between the ends.", n,
+          `uvm_error(get_full_name(), $sformatf("R beat %0d of %0s differs across the link.", n,
                                                 what))
         end
       end
@@ -910,10 +958,12 @@ function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, axi_mon_
   end
 endfunction : compare_link
 
-function void axi_agent_scoreboard::compare_mgr_driver_txns(bit dir, id_t id);
-  while (m_mon_txns[dir].exists(id) && m_mon_txns[dir][id].size() > 0 &&
-         m_drv_txns[dir].exists(id) && m_drv_txns[dir][id].size() > 0) begin
-    compare_txn(m_drv_txns[dir][id].pop_front(), m_mon_txns[dir][id].pop_front());
+function void axi_agent_scoreboard::compare_mgr_driver_txns(int unsigned mgr, bit dir, id_t id);
+  while (m_mon_txns.exists(mgr) && m_mon_txns[mgr][dir].exists(id) &&
+         m_mon_txns[mgr][dir][id].size() > 0 &&
+         m_drv_txns.exists(mgr) && m_drv_txns[mgr][dir].exists(id) &&
+         m_drv_txns[mgr][dir][id].size() > 0) begin
+    compare_txn(m_drv_txns[mgr][dir][id].pop_front(), m_mon_txns[mgr][dir][id].pop_front());
   end
 endfunction : compare_mgr_driver_txns
 
@@ -1030,74 +1080,80 @@ function void axi_agent_scoreboard::compare_txn(axi_agent_mgr_txn txn, axi_mon_i
 endfunction : compare_txn
 
 function void axi_agent_scoreboard::check_applied_policies();
-  axi_sub_rsp_item sent[$];
-  int unsigned     num_applied = m_applied.size();
+  for (int unsigned sub = 0; sub < cfg.m_link.m_num_subs; sub++) begin
+    axi_sub_rsp_item sent[$];
+    int unsigned     num_applied = m_applied.exists(sub) ? m_applied[sub].size() : 0;
 
-  foreach (cfg.m_rsp_seqs[s]) begin
-    foreach (cfg.m_rsp_seqs[s].m_sent_items[k]) begin
-      sent.push_back(cfg.m_rsp_seqs[s].m_sent_items[k]);
+    if (cfg.m_rsp_seqs.exists(sub)) begin
+      foreach (cfg.m_rsp_seqs[sub][s]) begin
+        foreach (cfg.m_rsp_seqs[sub][s].m_sent_items[k]) begin
+          sent.push_back(cfg.m_rsp_seqs[sub][s].m_sent_items[k]);
+        end
+      end
     end
-  end
-  count("policies_applied", num_applied);
+    count("policies_applied", num_applied);
 
-  // At most two policies are prefetched: one in the mailbox and one waiting for space
-  if (num_applied > sent.size() || sent.size() - num_applied > 2) begin
-    `uvm_error(get_full_name(),
-               $sformatf({"The subordinate gave %0d policy items from its sequences to ",
-                          "transactions, but the sequences supplied %0d."},
-                         num_applied, sent.size()))
-  end
-  for (int unsigned k = 0; k < num_applied && k < sent.size(); k++) begin
-    axi_sub_rsp_item applied = m_applied[k];
-
-    if (applied.m_latency != sent[k].m_latency ||
-        applied.m_force_error != sent[k].m_force_error ||
-        (applied.m_force_error && applied.m_error_resp != sent[k].m_error_resp) ||
-        applied.m_buser != sent[k].m_buser || applied.m_ruser != sent[k].m_ruser) begin
+    // At most two policies are prefetched: one in the mailbox and one waiting for space
+    if (num_applied > sent.size() || sent.size() - num_applied > 2) begin
       `uvm_error(get_full_name(),
-                 $sformatf({"The subordinate gave policy item %0d as %0s, but its sequences ",
-                            "supplied %0s."},
-                           k, applied.convert2string(), sent[k].convert2string()))
+                 $sformatf({"Subordinate end %0d gave %0d policy items from its sequences to ",
+                            "transactions, but the sequences supplied %0d."},
+                           sub, num_applied, sent.size()))
+    end
+    for (int unsigned k = 0; k < num_applied && k < sent.size(); k++) begin
+      axi_sub_rsp_item applied = m_applied[sub][k];
+
+      if (applied.m_latency != sent[k].m_latency ||
+          applied.m_force_error != sent[k].m_force_error ||
+          (applied.m_force_error && applied.m_error_resp != sent[k].m_error_resp) ||
+          applied.m_buser != sent[k].m_buser || applied.m_ruser != sent[k].m_ruser) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"Subordinate end %0d gave policy item %0d as %0s, but its sequences ",
+                              "supplied %0s."},
+                             sub, k, applied.convert2string(), sent[k].convert2string()))
+      end
     end
   end
 endfunction : check_applied_policies
 
 function void axi_agent_scoreboard::check_memory();
-  axi_mem_model_t mem = cfg.m_sub_agent_cfg.m_mem;
+  for (int unsigned sub = 0; sub < cfg.m_link.m_num_subs; sub++) begin
+    axi_mem_model_t mem = cfg.m_sub_agent_cfgs[sub].m_mem;
 
-  // Every bus-written byte must match subordinate memory, except unmapped bytes whose writes are
-  // dropped
-  foreach (m_ref[addr]) begin
-    if (m_unknown.exists(addr)) begin
-      continue;
-    end
-    if (cfg.m_mapped_mem && !(addr >= cfg.m_mapped_lo && addr <= cfg.m_mapped_hi)) begin
-      if (mem.addr_exists(addr)) begin
-        `uvm_error(get_full_name(),
-                   $sformatf("Address 0x%0h is not mapped, but the memory holds 0x%0h there.",
-                             addr, mem.system_memory[addr]))
+    // Every bus-written byte must match subordinate memory, except unmapped bytes whose writes are
+    // dropped
+    foreach (m_ref[addr]) begin
+      if (m_unknown.exists(addr)) begin
+        continue;
       end
-      continue;
+      if (cfg.m_mapped_mem && !(addr >= cfg.m_mapped_lo && addr <= cfg.m_mapped_hi)) begin
+        if (mem.addr_exists(addr)) begin
+          `uvm_error(get_full_name(),
+                     $sformatf("Address 0x%0h is not mapped, but the memory holds 0x%0h there.",
+                               addr, mem.system_memory[addr]))
+        end
+        continue;
+      end
+      count("memory_bytes_compared");
+      if (!mem.addr_exists(addr)) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"The bus wrote 0x%0h to address 0x%0h, but the memory has no such ",
+                              "byte."},
+                             m_ref[addr], addr))
+      end else if (mem.system_memory[addr] !== m_ref[addr]) begin
+        `uvm_error(get_full_name(),
+                   $sformatf("Address 0x%0h holds 0x%0h, but the bus wrote 0x%0h there.", addr,
+                             mem.system_memory[addr], m_ref[addr]))
+      end
     end
-    count("memory_bytes_compared");
-    if (!mem.addr_exists(addr)) begin
-      `uvm_error(get_full_name(),
-                 $sformatf({"The bus wrote 0x%0h to address 0x%0h, but the memory has no such ",
-                            "byte."},
-                           m_ref[addr], addr))
-    end else if (mem.system_memory[addr] !== m_ref[addr]) begin
-      `uvm_error(get_full_name(),
-                 $sformatf("Address 0x%0h holds 0x%0h, but the bus wrote 0x%0h there.", addr,
-                           mem.system_memory[addr], m_ref[addr]))
-    end
-  end
 
-  // Memory must contain only bus-written bytes
-  foreach (mem.system_memory[addr]) begin
-    if (!m_ref.exists(addr) && !m_unknown.exists(addr)) begin
-      `uvm_error(get_full_name(),
-                 $sformatf("Address 0x%0h holds 0x%0h, but no write on the bus touched it.", addr,
-                           mem.system_memory[addr]))
+    // Memory must contain only bus-written bytes
+    foreach (mem.system_memory[addr]) begin
+      if (!m_ref.exists(addr) && !m_unknown.exists(addr)) begin
+        `uvm_error(get_full_name(),
+                   $sformatf("Address 0x%0h holds 0x%0h, but no write on the bus touched it.", addr,
+                             mem.system_memory[addr]))
+      end
     end
   end
 endfunction : check_memory
@@ -1157,80 +1213,109 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
     return;
   end
 
-  `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_mgr_request_fifo)
-  `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_mgr_txn_fifo)
-  `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_sub_request_fifo)
-  `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_sub_txn_fifo)
-  `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_sub_txn, m_sub_accept_fifo)
+  foreach (m_mgr_txn_fifos[i]) begin
+    `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_mgr_request_fifos[i])
+    `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_mgr_txn_fifos[i])
+  end
+  foreach (m_sub_txn_fifos[i]) begin
+    `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_sub_request_fifos[i])
+    `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_sub_txn_fifos[i])
+    `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_sub_txn, m_sub_accept_fifos[i])
+  end
   `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_agent_mgr_txn, m_mgr_driver_txn_fifo)
 
   // Require all requests to complete with B or last R
-  for (int dir = 0; dir < 2; dir++) begin
-    foreach (m_mgr_open[dir][id]) begin
-      if (m_mgr_open[dir][id].size() > 0) begin
-        `uvm_error(get_full_name(),
-                   $sformatf({"%0d requests with ID 0x%0h, starting with %0s, are still open at ",
-                              "the manager."},
-                             m_mgr_open[dir][id].size(), id,
-                             m_mgr_open[dir][id][0].convert2string()))
+  foreach (m_mgr_open[mgr]) begin
+    for (int dir = 0; dir < 2; dir++) begin
+      foreach (m_mgr_open[mgr][dir][id]) begin
+        if (m_mgr_open[mgr][dir][id].size() > 0) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"%0d requests with ID 0x%0h, starting with %0s, are still open at ",
+                                "manager end %0d."},
+                               m_mgr_open[mgr][dir][id].size(), id,
+                               m_mgr_open[mgr][dir][id][0].convert2string(), mgr))
+        end
       end
     end
-    foreach (m_sub_open[dir][id]) begin
-      if (m_sub_open[dir][id].size() > 0) begin
-        `uvm_error(get_full_name(),
-                   $sformatf({"%0d requests with ID 0x%0h, starting with %0s, are still open at ",
-                              "the subordinate."},
-                             m_sub_open[dir][id].size(), id,
-                             m_sub_open[dir][id][0].convert2string()))
+  end
+  foreach (m_sub_open[sub]) begin
+    for (int dir = 0; dir < 2; dir++) begin
+      foreach (m_sub_open[sub][dir][id]) begin
+        if (m_sub_open[sub][dir][id].size() > 0) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"%0d requests with ID 0x%0h, starting with %0s, are still open at ",
+                                "subordinate end %0d."},
+                               m_sub_open[sub][dir][id].size(), id,
+                               m_sub_open[sub][dir][id][0].convert2string(), sub))
+        end
       end
     end
   end
   check_w_matched();
 
-  // Require all records, transactions and acceptances to be paired
-  for (int dir = 0; dir < 2; dir++) begin
-    foreach (m_mon_txns[dir][id]) begin
-      if (m_mon_txns[dir][id].size() > 0) begin
-        `uvm_error(get_full_name(),
-                   $sformatf({"%0d transactions with ID 0x%0h at the manager, starting with %0s, ",
-                              "have no record."},
-                             m_mon_txns[dir][id].size(), id,
-                             m_mon_txns[dir][id][0].convert2string()))
+  // Require all records, link transactions and acceptances to be paired
+  foreach (m_mon_txns[mgr]) begin
+    for (int dir = 0; dir < 2; dir++) begin
+      foreach (m_mon_txns[mgr][dir][id]) begin
+        if (m_mon_txns[mgr][dir][id].size() > 0) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"%0d transactions with ID 0x%0h at manager end %0d, starting with ",
+                                "%0s, have no record."},
+                               m_mon_txns[mgr][dir][id].size(), id, mgr,
+                               m_mon_txns[mgr][dir][id][0].convert2string()))
+        end
       end
     end
-    foreach (m_drv_txns[dir][id]) begin
-      if (m_drv_txns[dir][id].size() > 0) begin
-        `uvm_error(get_full_name(),
-                   $sformatf("%0d records with ID 0x%0h, starting with %0s, never matched the bus.",
-                             m_drv_txns[dir][id].size(), id,
-                             m_drv_txns[dir][id][0].convert2string()))
+  end
+  foreach (m_drv_txns[mgr]) begin
+    for (int dir = 0; dir < 2; dir++) begin
+      foreach (m_drv_txns[mgr][dir][id]) begin
+        if (m_drv_txns[mgr][dir][id].size() > 0) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"%0d records with ID 0x%0h from manager end %0d, starting with ",
+                                "%0s, never matched the bus."},
+                               m_drv_txns[mgr][dir][id].size(), id, mgr,
+                               m_drv_txns[mgr][dir][id][0].convert2string()))
+        end
       end
     end
-    foreach (m_link_mgr[dir][id]) begin
-      if (m_link_mgr[dir][id].size() > 0) begin
-        `uvm_error(get_full_name(),
-                   $sformatf({"%0d transactions with ID 0x%0h at the manager, starting with %0s, ",
-                              "never reached the subordinate."},
-                             m_link_mgr[dir][id].size(), id,
-                             m_link_mgr[dir][id][0].convert2string()))
+  end
+  foreach (m_link_mgr[sub]) begin
+    for (int dir = 0; dir < 2; dir++) begin
+      foreach (m_link_mgr[sub][dir][id]) begin
+        if (m_link_mgr[sub][dir][id].size() > 0) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"%0d manager-end transactions for ID 0x%0h at subordinate end ",
+                                "%0d, starting with %0s, never reached it."},
+                               m_link_mgr[sub][dir][id].size(), id, sub,
+                               m_link_mgr[sub][dir][id][0].convert2string()))
+        end
       end
     end
-    foreach (m_link_sub[dir][id]) begin
-      if (m_link_sub[dir][id].size() > 0) begin
-        `uvm_error(get_full_name(),
-                   $sformatf({"%0d transactions with ID 0x%0h at the subordinate, starting with ",
-                              "%0s, never came from the manager."},
-                             m_link_sub[dir][id].size(), id,
-                             m_link_sub[dir][id][0].convert2string()))
+  end
+  foreach (m_link_sub[sub]) begin
+    for (int dir = 0; dir < 2; dir++) begin
+      foreach (m_link_sub[sub][dir][id]) begin
+        if (m_link_sub[sub][dir][id].size() > 0) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"%0d transactions with ID 0x%0h at subordinate end %0d, starting ",
+                                "with %0s, came from no manager end."},
+                               m_link_sub[sub][dir][id].size(), id, sub,
+                               m_link_sub[sub][dir][id][0].convert2string()))
+        end
       end
     end
-    foreach (m_accepts[dir][id]) begin
-      if (m_accepts[dir][id].size() > 0) begin
-        `uvm_error(get_full_name(),
-                   $sformatf({"The subordinate accepted %0d transactions with ID 0x%0h, starting ",
-                              "with %0s, that never completed."},
-                             m_accepts[dir][id].size(), id,
-                             m_accepts[dir][id][0].convert2string()))
+  end
+  foreach (m_accepts[sub]) begin
+    for (int dir = 0; dir < 2; dir++) begin
+      foreach (m_accepts[sub][dir][id]) begin
+        if (m_accepts[sub][dir][id].size() > 0) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"Subordinate end %0d accepted %0d transactions with ID 0x%0h, ",
+                                "starting with %0s, that never completed."},
+                               sub, m_accepts[sub][dir][id].size(), id,
+                               m_accepts[sub][dir][id][0].convert2string()))
+        end
       end
     end
   end
@@ -1259,19 +1344,21 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
 endfunction : check_phase
 
 function void axi_agent_scoreboard::check_w_matched();
-  virtual axi_agent_probe_if probe = cfg.m_probe_vif;
-
   // W may come before its AW, but each W burst belongs to a write transaction (H.c A3.3). Reset
-  // drops both, so the probe counts from the last reset.
-  if (probe.m_w_bursts_since_reset != probe.m_aws_since_reset) begin
-    `uvm_error(get_full_name(),
-               $sformatf("%0s saw %0d AW requests and %0d W bursts since the last reset.",
-                         probe.m_path, probe.m_aws_since_reset, probe.m_w_bursts_since_reset))
-  end
-  if (probe.m_w_beats_open != 0) begin
-    `uvm_error(get_full_name(),
-               $sformatf("%0s ended with %0d W beats of a burst with no WLAST.", probe.m_path,
-                         probe.m_w_beats_open))
+  // drops both, so the probes count from the last reset.
+  foreach (cfg.m_bus_probe_vifs[i]) begin
+    virtual axi_agent_probe_if probe = cfg.m_bus_probe_vifs[i];
+
+    if (probe.m_w_bursts_since_reset != probe.m_aws_since_reset) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("%0s saw %0d AW requests and %0d W bursts since the last reset.",
+                           probe.m_path, probe.m_aws_since_reset, probe.m_w_bursts_since_reset))
+    end
+    if (probe.m_w_beats_open != 0) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("%0s ended with %0d W beats of a burst with no WLAST.", probe.m_path,
+                           probe.m_w_beats_open))
+    end
   end
 endfunction : check_w_matched
 
@@ -1286,7 +1373,7 @@ function void axi_agent_scoreboard::report_phase(uvm_phase phase);
     `uvm_info(get_full_name(), $sformatf("%0s is %0d", name, m_counts[name]), UVM_LOW)
   end
   `uvm_info(get_full_name(),
-            $sformatf("Data width %0d, ID width %0d, AXI4-Lite %0b, X when idle %0b",
-                      cfg.m_data_width, cfg.m_id_width, cfg.m_is_lite, cfg.m_drive_x_when_idle),
-            UVM_LOW)
+            $sformatf("Link %0s, data width %0d, ID width %0d, AXI4-Lite %0b, X when idle %0b",
+                      cfg.m_link.m_name, cfg.m_data_width, cfg.m_id_width, cfg.m_is_lite,
+                      cfg.m_drive_x_when_idle), UVM_LOW)
 endfunction : report_phase

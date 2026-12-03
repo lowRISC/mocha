@@ -7,17 +7,13 @@
 class axi_agent_env_cfg extends dv_base_env_cfg;
   `uvm_object_utils(axi_agent_env_cfg)
 
-  // Subordinate configuration, shared with the scoreboard
+  // The link under test, chosen with +axi_link
+  axi_agent_link_cfg m_link;
+
+  // Subordinate configurations shared with the scoreboard, one per subordinate end. m_sub_agent_cfg
+  // is the first.
+  axi_sub_agent_cfg m_sub_agent_cfgs[];
   axi_sub_agent_cfg m_sub_agent_cfg;
-
-  // The address window that the traffic uses
-  bit [AxiMaxAddrWidth-1:0] m_addr_lo = AxiWinBase;
-  bit [AxiMaxAddrWidth-1:0] m_addr_hi = AxiWinBase + AxiWinBytes - 1;
-
-  // Predict read data only when reads cannot overlap writes to the same bytes. Self-test sequences
-  // enforce this, and turn prediction off while they make a read overlap a write. The scoreboard
-  // takes the value it has when the subordinate sees each read request.
-  bit m_predict_reads = 1'b1;
 
   // Manager and subordinate bus properties, copied from interfaces by axi_agent_env. m_id_width and
   // m_user_width are the narrower of the AW and AR widths, which random requests fit.
@@ -39,10 +35,10 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   // register-layer tests)
   bit m_mgr_records = 1'b1;
 
-  // Build a predictor from the manager's monitor (enabled by +axi_reg_predictor)
+  // Build a predictor from the first manager's monitor (enabled by +axi_reg_predictor)
   bit m_reg_predictor = 1'b0;
 
-  // Whether every request from the manager must carry the AxPROT value m_fixed_prot
+  // Whether every request at a manager end must carry the AxPROT value m_fixed_prot
   bit                    m_has_fixed_prot = 1'b0;
   bit [AxiProtWidth-1:0] m_fixed_prot;
 
@@ -51,14 +47,17 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   bit [AxiMaxAddrWidth-1:0] m_mapped_lo;
   bit [AxiMaxAddrWidth-1:0] m_mapped_hi;
 
-  // Response policy sequences in start order, for scoreboard policy-order checks
-  axi_sub_rsp_seq m_rsp_seqs[$];
+  // Response policy sequences in start order, per subordinate, for scoreboard policy-order checks
+  axi_sub_rsp_seq m_rsp_seqs[int unsigned][$];
 
   // Minimum activity counts checked in check_phase (see axi_agent_scoreboard::get_count)
   int unsigned m_min_counts[string];
 
-  // The probe on the bus
+  // The probe on the bus at the (first) manager end
   virtual axi_agent_probe_if m_probe_vif;
+
+  // The probes on every bus of the link
+  virtual axi_agent_probe_if m_bus_probe_vifs[$];
 
   // Randomize idle payload policy per run unless +axi_drive_x_when_idle fixes it (see
   // axi_if::drive_x_when_idle)
@@ -90,21 +89,32 @@ function axi_agent_env_cfg::new(string name = "");
 endfunction : new
 
 function void axi_agent_env_cfg::initialize();
+  string link_name = "agent";
+
   // No register model, so set the flag checked by dv_base_env_cfg::pre_randomize
   is_initialized = 1'b1;
   ral_model_names.delete();
 
+  void'($value$plusargs("axi_link=%s", link_name));
   void'($value$plusargs("axi_reg_predictor=%0b", m_reg_predictor));
+  m_link = axi_agent_link_cfg::type_id::create("m_link");
+  m_link.configure(link_name);
 
-  m_sub_agent_cfg       = axi_sub_agent_cfg::type_id::create("m_sub_agent_cfg");
-  m_sub_agent_cfg.m_mem = axi_mem_model_t::type_id::create("m_mem");
+  m_sub_agent_cfgs = new[m_link.m_num_subs];
+  foreach (m_sub_agent_cfgs[i]) begin
+    m_sub_agent_cfgs[i] = axi_sub_agent_cfg::type_id::create($sformatf("m_sub_agent_cfgs[%0d]", i));
+    m_sub_agent_cfgs[i].m_mem = axi_mem_model_t::type_id::create($sformatf("m_mem[%0d]", i));
+  end
+  m_sub_agent_cfg = m_sub_agent_cfgs[0];
 endfunction : initialize
 
 function void axi_agent_env_cfg::post_randomize();
   super.post_randomize();
   void'($value$plusargs("axi_drive_x_when_idle=%0b", m_drive_x_when_idle));
-  m_sub_agent_cfg.m_zero_inactive_lanes = m_zero_inactive_lanes;
-  m_sub_agent_cfg.m_default_byte        = m_default_byte;
+  foreach (m_sub_agent_cfgs[i]) begin
+    m_sub_agent_cfgs[i].m_zero_inactive_lanes = m_zero_inactive_lanes;
+    m_sub_agent_cfgs[i].m_default_byte        = m_default_byte;
+  end
 endfunction : post_randomize
 
 constraint axi_agent_env_cfg::drive_x_when_idle_c {

@@ -181,15 +181,15 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 `dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
 The scoreboard compares what each sequence got back with what both monitors saw, predicts responses from the policy that the subordinate published, checks read data against a reference memory and compares the subordinate's memory with it at the end of the test.
 A test can turn read data prediction off while it makes a read overlap a write.
-Each read keeps the read data setting in force when the subordinate saw its request.
+Each read keeps the read data setting in force when the subordinate end saw its request.
 Read data prediction assumes that no write to the same bytes is in flight while a read is, since H.c does not order them (A6.1).
 The sequences reserve the bytes of each transfer to keep to that.
 An exclusive write's response is predicted exactly, unless a write to the exclusive read's bytes was still in flight when the subordinate accepted the read.
 Then OKAY and EXOKAY are both accepted (A6.1).
 An OKAY there means that write went first, so the monitor holds nothing until the next exclusive read, and later matching writes must get OKAY (A7.2.3).
-It fails the test on a transaction that one end saw and the other did not, on a read that never completed, on a W burst that by the end of the test has no AW request or no WLAST (A3.3), and when a test did less than it needs, for example too few reordered responses or back-to-back transfers.
+It fails the test on a transaction that one end saw and the other did not, on a read that never completed, on a W burst that by the end of the test has no AW request or no WLAST on any bus of the link (A3.3), and when a test did less than it needs, for example too few reordered responses or back-to-back transfers.
 
-`+axi_data_width`, `+axi_id_width`, `+axi_addr_width`, `+axi_user_width` and `+axi_lite` set the bus between the two agents.
+`+axi_link` picks the link under test and `+axi_data_width`, `+axi_id_width`, `+axi_addr_width`, `+axi_user_width` and `+axi_lite` the bus between the two agents.
 Run it with:
 
 ```console

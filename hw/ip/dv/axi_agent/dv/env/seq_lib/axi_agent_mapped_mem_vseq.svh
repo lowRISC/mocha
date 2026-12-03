@@ -22,8 +22,8 @@ endfunction : new
 task axi_agent_mapped_mem_vseq::body();
   axi_agent_mapped_mem mem = axi_agent_mapped_mem::type_id::create("mapped_mem");
 
-  mem.m_lo = cfg.m_addr_lo;
-  mem.m_hi = cfg.m_addr_lo + (cfg.m_addr_hi - cfg.m_addr_lo + 1) / 2 - 1;
+  mem.m_lo = cfg.m_link.m_addr_lo;
+  mem.m_hi = cfg.m_link.m_addr_lo + (cfg.m_link.m_addr_hi - cfg.m_link.m_addr_lo + 1) / 2 - 1;
   cfg.m_sub_agent_cfg.m_mem = mem;
   cfg.m_mapped_mem          = 1'b1;
   cfg.m_mapped_lo           = mem.m_lo;

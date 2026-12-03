@@ -10,14 +10,19 @@ class axi_agent_virtual_sequencer extends dv_base_virtual_sequencer #(
   );
   `uvm_component_utils(axi_agent_virtual_sequencer)
 
-  // The agents, also providing channel and register-layer access
+  // Agents at each endpoint, also providing channel and register-layer access. m_mgr_agent and
+  // m_sub_agent are the first.
+  axi_mgr_agent m_mgr_agents[];
+  axi_sub_agent m_sub_agents[];
   axi_mgr_agent m_mgr_agent;
   axi_sub_agent m_sub_agent;
 
-  // The manager agent's transfer sequencer
+  // Transfer sequencers of the active manager agents
+  axi_txn_sequencer_t m_mgr_sequencers[];
   axi_txn_sequencer_t m_mgr_sequencer;
 
-  // The subordinate agent's response policy sequencer
+  // Response policy sequencers of the active subordinate agents
+  axi_sub_rsp_sequencer_t m_sub_sequencers[];
   axi_sub_rsp_sequencer_t m_sub_sequencer;
 
   // Manager sequence results for comparison with monitor observations

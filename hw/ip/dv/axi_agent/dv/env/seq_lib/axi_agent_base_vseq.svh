@@ -48,7 +48,7 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   // Set to make run_workers stop after the transfers in flight
   bit m_stop_workers = 1'b0;
 
-  // Response sequences, retained for post_start cleanup
+  // Response sequences per subordinate, retained for post_start cleanup
   protected axi_sub_rsp_seq m_rsp_seqs[$];
 
   // The byte ranges of the transfers in flight
@@ -62,40 +62,40 @@ class axi_agent_base_vseq extends dv_base_vseq #(
 
   // Class specific methods
 
-  // Start a response sequence that stops after num_items when nonzero and otherwise runs until
-  // stopped
+  // Start a response sequence per subordinate that stops after num_items when nonzero and otherwise
+  // runs until stopped
   extern protected task run_rsp_seq_nonblocking(int unsigned num_items = 0);
 
   // Wait until reset is released and a clock edge has passed since, with the bus still out of reset
   // at that edge
   extern protected task wait_ready();
 
-  // Return a random request with the knobs of this sequence
+  // Return a random request for the link under test, with the knobs of this sequence
   extern protected function axi_agent_rand_req new_req();
 
   // Wait until no transfer in flight overlaps req, then mark its bytes busy, and the reverse
   extern protected task reserve(axi_agent_rand_req req);
   extern protected function void unreserve(axi_agent_rand_req req);
 
-  // Send through the manager's axi_transfer_seq, record results for the scoreboard, and return the
+  // Send through manager mgr's axi_transfer_seq, record results for the scoreboard, and return the
   // sequence. Report a call made during reset, whose transfer the drivers would drop.
   extern protected task send(input axi_agent_rand_req req, input bit is_write,
-                             output axi_transfer_seq seq);
+                             output axi_transfer_seq seq, input int unsigned mgr = 0);
 
   // Reserve req's bytes, then send req once the bus is ready. A reset can start while the
   // reservation waits, so wait for the bus after it.
   extern protected task reserve_and_send(input axi_agent_rand_req req, input bit is_write,
-                                         output axi_transfer_seq seq);
+                                         output axi_transfer_seq seq, input int unsigned mgr = 0);
 
-  // Give the scoreboard a record of what a transfer sequence got back
-  extern protected function void record(axi_transfer_seq seq);
+  // Give the scoreboard a record of what a transfer sequence on manager agent mgr got back
+  extern protected function void record(axi_transfer_seq seq, int unsigned mgr);
 
   // Send one transfer once the bus is ready, and check that every response to it is exp_resp
   extern protected task send_expect(axi_agent_rand_req req, bit is_write, axi_resp_e exp_resp,
                                     string what);
 
   // Send num randomized axi_transfer_seq, axi_single_write_seq and axi_single_read_seq instances in
-  // turn, serially. Use only set_bus_properties() constraints. Check that all
+  // turn, serially on the first manager. Use only set_bus_properties() constraints. Check that all
   // burst bytes fit the address width and, below 64 bits, an address past the bus maximum is
   // rejected. ARUSER is one bit narrower than AWUSER meanwhile, so USER must fit both.
   extern protected task send_bus_seqs(int unsigned num);
@@ -144,18 +144,22 @@ task axi_agent_base_vseq::post_start();
 endtask : post_start
 
 task axi_agent_base_vseq::run_rsp_seq_nonblocking(int unsigned num_items = 0);
-  axi_sub_rsp_seq seq = axi_sub_rsp_seq::type_id::create("rsp_seq");
+  foreach (p_sequencer.m_sub_sequencers[i]) begin
+    axi_sub_rsp_seq seq = axi_sub_rsp_seq::type_id::create($sformatf("m_rsp_seqs[%0d]", i));
 
-  seq.m_latency_min = m_latency_min;
-  seq.m_latency_max = m_latency_max;
-  seq.m_error_pct   = m_error_pct;
-  seq.m_num_items   = num_items;
-  m_rsp_seqs.push_back(seq);
+    seq.m_latency_min = m_latency_min;
+    seq.m_latency_max = m_latency_max;
+    seq.m_error_pct   = m_error_pct;
+    seq.m_num_items   = num_items;
+    m_rsp_seqs.push_back(seq);
 
-  cfg.m_rsp_seqs.push_back(seq);
-  fork
-    seq.start(p_sequencer.m_sub_sequencer);
-  join_none
+    cfg.m_rsp_seqs[i].push_back(seq);
+    fork
+      automatic int unsigned sub = i;
+
+      seq.start(p_sequencer.m_sub_sequencers[sub]);
+    join_none
+  end
 endtask : run_rsp_seq_nonblocking
 
 task axi_agent_base_vseq::wait_ready();
@@ -217,13 +221,13 @@ function void axi_agent_base_vseq::unreserve(axi_agent_rand_req req);
 endfunction : unreserve
 
 task axi_agent_base_vseq::send(input axi_agent_rand_req req, input bit is_write,
-                               output axi_transfer_seq seq);
+                               output axi_transfer_seq seq, input int unsigned mgr = 0);
   if (cfg.clk_rst_vif.rst_n !== 1'b1) begin
     `uvm_error(get_full_name(), $sformatf("A %0s to 0x%0h was sent during reset.",
                                           is_write ? "write" : "read", req.m_addr))
   end
   seq = axi_transfer_seq::type_id::create("seq");
-  seq.set_bus_properties(p_sequencer.m_mgr_agent.get_vif());
+  seq.set_bus_properties(p_sequencer.m_mgr_agents[mgr].get_vif());
   seq.m_partial_strb_pct = m_partial_strb_pct;
   if (m_ready_for_responses) begin
     int unsigned ready_first_pct = (m_response_ready_delay == 0) ? 100 : 0;
@@ -250,24 +254,24 @@ task axi_agent_base_vseq::send(input axi_agent_rand_req req, input bit is_write,
                                  m_req.m_qos    == local::req.m_qos;
                                  m_req.m_region == local::req.m_region;
                                  m_req.m_user   == local::req.m_user;)
-  seq.start(p_sequencer.m_mgr_sequencer);
-  record(seq);
+  seq.start(p_sequencer.m_mgr_sequencers[mgr]);
+  record(seq, mgr);
 endtask : send
 
-function void axi_agent_base_vseq::record(axi_transfer_seq seq);
+function void axi_agent_base_vseq::record(axi_transfer_seq seq, int unsigned mgr);
   if (cfg.m_mgr_records) begin
     axi_agent_mgr_txn txn = axi_agent_mgr_txn::type_id::create("txn");
 
-    txn.set_from_seq(seq);
+    txn.set_from_seq(seq, mgr);
     p_sequencer.m_mgr_driver_txn_port.write(txn);
   end
 endfunction : record
 
 task axi_agent_base_vseq::reserve_and_send(input axi_agent_rand_req req, input bit is_write,
-                                           output axi_transfer_seq seq);
+                                           output axi_transfer_seq seq, input int unsigned mgr = 0);
   reserve(req);
   wait_ready();
-  send(req, is_write, seq);
+  send(req, is_write, seq, mgr);
   unreserve(req);
 endtask : reserve_and_send
 
@@ -288,7 +292,7 @@ task axi_agent_base_vseq::send_expect(axi_agent_rand_req req, bit is_write, axi_
 endtask : send_expect
 
 task axi_agent_base_vseq::send_bus_seqs(int unsigned num);
-  axi_vif_t    vif = p_sequencer.m_mgr_agent.get_vif();
+  axi_vif_t    vif = p_sequencer.m_mgr_agents[0].get_vif();
   int unsigned bus_bytes = cfg.m_data_width / 8;
   int unsigned user_width = vif.ar_if.user_req_width;
 
@@ -336,12 +340,12 @@ task axi_agent_base_vseq::send_bus_seqs(int unsigned num);
     end
 
     wait_ready();
-    seq.start(p_sequencer.m_mgr_sequencer);
+    seq.start(p_sequencer.m_mgr_sequencers[0]);
     if (!seq.has_full_transaction()) begin
       `uvm_error(get_full_name(), $sformatf("%0s at 0x%0h did not complete.", seq.get_type_name(),
                                             seq.m_req.m_addr))
     end
-    record(seq);
+    record(seq, 0);
   end
   if (user_width > 0) begin
     @(posedge cfg.clk_rst_vif.clk);
@@ -369,8 +373,9 @@ endtask : send_bus_seqs
 task axi_agent_base_vseq::random_txn();
   axi_transfer_seq seq;
   bit              is_write = ($urandom_range(0, 99) < m_write_pct);
+  int unsigned     mgr = $urandom_range(0, cfg.m_link.m_num_mgrs - 1);
 
-  reserve_and_send(new_req(), is_write, seq);
+  reserve_and_send(new_req(), is_write, seq, mgr);
 endtask : random_txn
 
 task axi_agent_base_vseq::run_workers();
@@ -392,22 +397,24 @@ task axi_agent_base_vseq::run_workers();
 endtask : run_workers
 
 function void axi_agent_base_vseq::set_sub_ready(bit random_ready);
-  ready_policy_t policies[3];
+  foreach (cfg.m_sub_agent_cfgs[s]) begin
+    ready_policy_t policies[3];
 
-  foreach (policies[i]) begin
-    if (random_ready) begin
-      policies[i].ready_before_valid_pct = $urandom_range(20, 80);
-      policies[i].min_valid_to_ready     = $urandom_range(0, 2);
-      policies[i].max_valid_to_ready     = policies[i].min_valid_to_ready + $urandom_range(1, 6);
-    end else begin
-      policies[i].ready_before_valid_pct = 100;
-      policies[i].min_valid_to_ready     = 0;
-      policies[i].max_valid_to_ready     = 0;
+    foreach (policies[i]) begin
+      if (random_ready) begin
+        policies[i].ready_before_valid_pct = $urandom_range(20, 80);
+        policies[i].min_valid_to_ready     = $urandom_range(0, 2);
+        policies[i].max_valid_to_ready     = policies[i].min_valid_to_ready + $urandom_range(1, 6);
+      end else begin
+        policies[i].ready_before_valid_pct = 100;
+        policies[i].min_valid_to_ready     = 0;
+        policies[i].max_valid_to_ready     = 0;
+      end
     end
+    cfg.m_sub_agent_cfgs[s].m_aw_ready = policies[0];
+    cfg.m_sub_agent_cfgs[s].m_w_ready  = policies[1];
+    cfg.m_sub_agent_cfgs[s].m_ar_ready = policies[2];
   end
-  cfg.m_sub_agent_cfg.m_aw_ready = policies[0];
-  cfg.m_sub_agent_cfg.m_w_ready  = policies[1];
-  cfg.m_sub_agent_cfg.m_ar_ready = policies[2];
   apply_sub_cfgs();
 endfunction : set_sub_ready
 
@@ -421,7 +428,9 @@ function axi_agent_base_vseq::ready_policy_t axi_agent_base_vseq::ready_after(in
 endfunction : ready_after
 
 function void axi_agent_base_vseq::apply_sub_cfgs();
-  p_sequencer.m_sub_agent.apply_cfg();
+  foreach (p_sequencer.m_sub_agents[s]) begin
+    p_sequencer.m_sub_agents[s].apply_cfg();
+  end
 endfunction : apply_sub_cfgs
 
 function void axi_agent_base_vseq::need(string name, int unsigned n);

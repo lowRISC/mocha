@@ -220,7 +220,7 @@ task axi_agent_reg_layer_vseq::send_reg_op(uvm_access_e kind, addr_t addr, int u
 endtask : send_reg_op
 
 task axi_agent_reg_layer_vseq::check_unaligned_access();
-  addr_t         addr = cfg.m_addr_lo + 4 * (m_num_regs + m_num_byte_regs) + 1;
+  addr_t         addr = cfg.m_link.m_addr_lo + 4 * (m_num_regs + m_num_byte_regs) + 1;
   uvm_status_e   status;
   uvm_reg_data_t rdata;
 
@@ -307,8 +307,8 @@ task axi_agent_reg_layer_vseq::body();
   agent.get_reg_adapter().set_exclusive_support(check_excl);
   apply_sub_cfgs();
 
-  reg_block.build(cfg.m_addr_lo, m_num_regs, m_num_byte_regs, num_err_regs,
-                  AgentErrPage - cfg.m_addr_lo);
+  reg_block.build(cfg.m_link.m_addr_lo, m_num_regs, m_num_byte_regs, num_err_regs,
+                  AgentErrPage - cfg.m_link.m_addr_lo);
   reg_block.default_map.set_auto_predict(!use_predictor);
   if (use_predictor) begin
     p_sequencer.m_reg_predictor.map = reg_block.default_map;

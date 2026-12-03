@@ -2,8 +2,11 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// AXI agent self-test bench: a manager agent and a subordinate agent on one bus, with widths from
-// +axi_data_width, +axi_id_width, +axi_addr_width, +axi_user_width and +axi_lite.
+// AXI agent self-test links, each with at least one agent endpoint. +axi_link selects the link
+// under test and enables only its clock (see axi_agent_link_cfg).
+//
+//   agent            manager agent to subordinate agent, widths from +axi_data_width,
+//                    +axi_id_width, +axi_addr_width, +axi_user_width and +axi_lite
 
 module tb;
   import uvm_pkg::*;
@@ -168,18 +171,26 @@ module tb;
   assign u_agent_sub_if.r_if.rready    = u_agent_mgr_if.r_if.rready;
 
   initial begin
-    int unsigned data_width;
-    int unsigned id_width;
-    int unsigned addr_width;
-    int unsigned user_width;
-    bit          is_lite;
+    string                     link;
+    int unsigned               data_width;
+    int unsigned               id_width;
+    int unsigned               addr_width;
+    int unsigned               user_width;
+    bit                        is_lite;
+    virtual clk_rst_if         clk_rst_vif;
+    axi_vif_t                  mgr_vif;
+    axi_vif_t                  sub_vif;
+    virtual axi_agent_probe_if probe_vif;
+    virtual axi_agent_probe_if bus_probes[$];
 
-    // Configure widths at run time to share one build
+    // Configure agent-link widths at run time to share one build
+    link       = "agent";
     data_width = 64;
     id_width   = 5;
     addr_width = 32;
     user_width = 2;
     is_lite    = 1'b0;
+    void'($value$plusargs("axi_link=%s", link));
     void'($value$plusargs("axi_data_width=%0d", data_width));
     void'($value$plusargs("axi_id_width=%0d", id_width));
     void'($value$plusargs("axi_addr_width=%0d", addr_width));
@@ -211,12 +222,31 @@ module tb;
     end
     x_unstrobed_wdata = $test$plusargs("axi_x_unstrobed_wdata");
 
-    agent_clk_rst_if.set_active();
-    uvm_config_db#(virtual clk_rst_if)::set(null, "*.env*", "clk_rst_vif", agent_clk_rst_if);
-    uvm_config_db#(axi_vif_t)::set(null, "*.env", "mgr_vif", u_agent_mgr_if);
-    uvm_config_db#(axi_vif_t)::set(null, "*.env", "sub_vif", u_agent_sub_if);
-    uvm_config_db#(virtual axi_agent_probe_if)::set(null, "*.env", "probe_vif",
-                                                    u_agent_mgr_if.u_probe);
+    case (link)
+      "agent": begin
+        clk_rst_vif = agent_clk_rst_if;
+        mgr_vif     = u_agent_mgr_if;
+        sub_vif     = u_agent_sub_if;
+        probe_vif   = u_agent_mgr_if.u_probe;
+        bus_probes  = '{u_agent_mgr_if.u_probe, u_agent_sub_if.u_probe};
+      end
+      default: begin
+        `uvm_fatal("tb", $sformatf("There is no link called %0s.", link))
+      end
+    endcase
+
+    clk_rst_vif.set_active();
+    uvm_config_db#(virtual clk_rst_if)::set(null, "*.env*", "clk_rst_vif", clk_rst_vif);
+    uvm_config_db#(axi_vif_t)::set(null, "*.env", "mgr_vif_0", mgr_vif);
+    uvm_config_db#(axi_vif_t)::set(null, "*.env", "sub_vif_0", sub_vif);
+    uvm_config_db#(virtual axi_agent_probe_if)::set(null, "*.env", "probe_vif", probe_vif);
+
+    // Publish a probe for every bus of the link, for the checks at the end of the test
+    foreach (bus_probes[i]) begin
+      uvm_config_db#(virtual axi_agent_probe_if)::set(null, "*.env",
+                                                      $sformatf("bus_probe_vif_%0d", i),
+                                                      bus_probes[i]);
+    end
 
     $timeformat(-12, 0, " ps", 12);
     run_test();

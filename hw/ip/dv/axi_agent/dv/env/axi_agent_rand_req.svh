@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Random legal request within the traffic window. Call set_bus, configure burst knobs, then
+// Random legal request within the link's address window. Call set_bus, configure burst knobs, then
 // randomize.
 
 class axi_agent_rand_req extends axi_txn_request_item;
@@ -57,8 +57,8 @@ function void axi_agent_rand_req::set_bus(axi_agent_env_cfg cfg);
   m_user_width = cfg.m_user_width;
   m_bus_size   = $clog2(cfg.m_data_width / 8);
   m_is_lite    = cfg.m_is_lite;
-  m_addr_lo    = cfg.m_addr_lo;
-  m_addr_hi    = cfg.m_addr_hi;
+  m_addr_lo    = cfg.m_link.m_addr_lo;
+  m_addr_hi    = cfg.m_link.m_addr_hi;
 endfunction : set_bus
 
 function void axi_agent_rand_req::get_range(output bit [AxiMaxAddrWidth-1:0] lo,

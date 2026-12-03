@@ -111,7 +111,9 @@ task axi_agent_reset_vseq::write_queued_across_reset();
   req.m_lock  = 1'b0;
 
   // Hold AWREADY low until reset to keep the first write pending
-  cfg.m_sub_agent_cfg.m_aw_ready = ready_after(1000);
+  foreach (cfg.m_sub_agent_cfgs[s]) begin
+    cfg.m_sub_agent_cfgs[s].m_aw_ready = ready_after(1000);
+  end
   apply_sub_cfgs();
   wait_ready();
   fork
@@ -154,11 +156,13 @@ task axi_agent_reset_vseq::reused_seq_cut_by_reset();
   end
 
   // Hold AWREADY low until reset to keep the request pending
-  cfg.m_sub_agent_cfg.m_aw_ready = ready_after(1000);
+  foreach (cfg.m_sub_agent_cfgs[s]) begin
+    cfg.m_sub_agent_cfgs[s].m_aw_ready = ready_after(1000);
+  end
   apply_sub_cfgs();
   wait_ready();
   fork
-    seq.start(p_sequencer.m_mgr_sequencer);
+    seq.start(p_sequencer.m_mgr_sequencers[0]);
     begin
       cfg.clk_rst_vif.wait_clks(20);
       `uvm_info(get_full_name(), "Resetting the bus under the second start of a reused write",
@@ -166,7 +170,7 @@ task axi_agent_reset_vseq::reused_seq_cut_by_reset();
       cfg.clk_rst_vif.apply_reset(.reset_width_clks(10));
     end
   join
-  record(seq);
+  record(seq, 0);
   if (seq.has_full_transaction() || seq.m_requests.size() != 1 || seq.m_responses.size() != 0) begin
     `uvm_error(get_full_name(),
                $sformatf({"The second start of a reused write, cut by reset, ended with %0d ",
@@ -342,9 +346,11 @@ task axi_agent_reset_vseq::short_reset_under_stall();
   `DV_CHECK_RANDOMIZE_FATAL(w_seq)
 
   // Hold every READY low until reset, so that the three VALIDs stay high
-  cfg.m_sub_agent_cfg.m_aw_ready = ready_after(1000);
-  cfg.m_sub_agent_cfg.m_w_ready  = ready_after(1000);
-  cfg.m_sub_agent_cfg.m_ar_ready = ready_after(1000);
+  foreach (cfg.m_sub_agent_cfgs[s]) begin
+    cfg.m_sub_agent_cfgs[s].m_aw_ready = ready_after(1000);
+    cfg.m_sub_agent_cfgs[s].m_w_ready  = ready_after(1000);
+    cfg.m_sub_agent_cfgs[s].m_ar_ready = ready_after(1000);
+  end
   apply_sub_cfgs();
   wait_ready();
   fork

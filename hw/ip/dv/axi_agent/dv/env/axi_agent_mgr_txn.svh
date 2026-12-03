@@ -7,7 +7,8 @@
 class axi_agent_mgr_txn extends uvm_object;
   `uvm_object_utils(axi_agent_mgr_txn)
 
-  // The transfer
+  // The manager end that sent it, and the transfer
+  int unsigned         m_mgr_idx;
   bit                  m_is_write;
   axi_txn_request_item m_req;
 
@@ -28,8 +29,8 @@ class axi_agent_mgr_txn extends uvm_object;
 
   // Class specific methods
 
-  // Fill this record from a transfer sequence that has finished
-  extern function void set_from_seq(axi_transfer_seq seq);
+  // Fill this record from a transfer sequence that has finished on manager end mgr_idx
+  extern function void set_from_seq(axi_transfer_seq seq, int unsigned mgr_idx = 0);
 endclass : axi_agent_mgr_txn
 
 
@@ -43,7 +44,8 @@ function string axi_agent_mgr_txn::convert2string();
                    m_req.m_size, m_req.m_burst.name(), m_req.m_lock);
 endfunction : convert2string
 
-function void axi_agent_mgr_txn::set_from_seq(axi_transfer_seq seq);
+function void axi_agent_mgr_txn::set_from_seq(axi_transfer_seq seq, int unsigned mgr_idx = 0);
+  m_mgr_idx  = mgr_idx;
   m_is_write = seq.m_write;
   m_req      = seq.m_requests[0];
   m_wdata    = seq.m_beat_wdata;

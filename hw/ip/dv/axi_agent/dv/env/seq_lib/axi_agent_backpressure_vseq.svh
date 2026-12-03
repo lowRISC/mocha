@@ -75,11 +75,18 @@ task axi_agent_backpressure_vseq::run_bound_phase();
   m_max_len              = 0;
   m_long_pct             = 0;
   m_response_ready_delay = m_bound_stalls;
-  cfg.m_sub_agent_cfg.m_aw_ready = ready_after(m_bound_stalls - 1);
-  cfg.m_sub_agent_cfg.m_w_ready  = ready_after(m_bound_stalls - 1);
-  cfg.m_sub_agent_cfg.m_ar_ready = ready_after(m_bound_stalls - 1);
+  foreach (cfg.m_sub_agent_cfgs[s]) begin
+    cfg.m_sub_agent_cfgs[s].m_aw_ready = ready_after(m_bound_stalls - 1);
+    cfg.m_sub_agent_cfgs[s].m_w_ready  = ready_after(m_bound_stalls - 1);
+    cfg.m_sub_agent_cfgs[s].m_ar_ready = ready_after(m_bound_stalls - 1);
+  end
   apply_sub_cfgs();
-  vifs = '{p_sequencer.m_mgr_agent.get_vif(), p_sequencer.m_sub_agent.get_vif()};
+  foreach (p_sequencer.m_mgr_agents[m]) begin
+    vifs.push_back(p_sequencer.m_mgr_agents[m].get_vif());
+  end
+  foreach (p_sequencer.m_sub_agents[s]) begin
+    vifs.push_back(p_sequencer.m_sub_agents[s].get_vif());
+  end
   foreach (vifs[i]) begin
     vifs[i].set_mgr_max_ready_wait(m_bound_stalls);
     vifs[i].set_sub_max_ready_wait(m_bound_stalls);
@@ -104,7 +111,6 @@ endtask : run_bound_phase
 
 task axi_agent_backpressure_vseq::run_limit_phase();
   virtual axi_agent_probe_if probe = cfg.m_probe_vif;
-  axi_sub_agent_cfg          sub_cfg = cfg.m_sub_agent_cfg;
   int unsigned               aw_open_before = probe.m_aw_stalls_while_open;
   int unsigned               ar_open_before = probe.m_ar_stalls_while_open;
   int unsigned               aw_open, ar_open;
@@ -117,12 +123,16 @@ task axi_agent_backpressure_vseq::run_limit_phase();
     m_rsp_seqs[i].m_latency_min = 0;
     m_rsp_seqs[i].m_latency_max = 0;
   end
-  sub_cfg.m_max_outstanding_writes = 1;
-  sub_cfg.m_max_outstanding_reads  = 1;
-  sub_cfg.m_aw_ready = ready_after(m_limit_ready_delay);
-  sub_cfg.m_ar_ready = ready_after(m_limit_ready_delay);
-  sub_cfg.m_w_ready  = ready_after(0);
-  sub_cfg.m_w_ready.ready_before_valid_pct = 100;
+  foreach (cfg.m_sub_agent_cfgs[s]) begin
+    axi_sub_agent_cfg sub_cfg = cfg.m_sub_agent_cfgs[s];
+
+    sub_cfg.m_max_outstanding_writes = 1;
+    sub_cfg.m_max_outstanding_reads  = 1;
+    sub_cfg.m_aw_ready = ready_after(m_limit_ready_delay);
+    sub_cfg.m_ar_ready = ready_after(m_limit_ready_delay);
+    sub_cfg.m_w_ready  = ready_after(0);
+    sub_cfg.m_w_ready.ready_before_valid_pct = 100;
+  end
   apply_sub_cfgs();
 
   wait_ready();
@@ -146,7 +156,9 @@ task axi_agent_backpressure_vseq::run_limit_phase();
                          m_limit_ready_delay + 1))
   end
 
-  sub_cfg.m_max_outstanding_writes = 0;
-  sub_cfg.m_max_outstanding_reads  = 0;
+  foreach (cfg.m_sub_agent_cfgs[s]) begin
+    cfg.m_sub_agent_cfgs[s].m_max_outstanding_writes = 0;
+    cfg.m_sub_agent_cfgs[s].m_max_outstanding_reads  = 0;
+  end
   apply_sub_cfgs();
 endtask : run_limit_phase

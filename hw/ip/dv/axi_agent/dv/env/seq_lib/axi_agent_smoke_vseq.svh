@@ -46,7 +46,7 @@ endfunction : new
 
 task axi_agent_smoke_vseq::long_bursts();
   int unsigned lens[2] = '{16, 255};
-  addr_t       num_pages = (cfg.m_addr_hi - cfg.m_addr_lo + 1) / 4096;
+  addr_t       num_pages = (cfg.m_link.m_addr_hi - cfg.m_link.m_addr_lo + 1) / 4096;
 
   foreach (lens[i]) begin
     axi_agent_rand_req req = new_req();
@@ -59,7 +59,7 @@ task axi_agent_smoke_vseq::long_bursts();
     end
     bytes = (lens[i] + 1) << size;
 
-    req.m_addr  = cfg.m_addr_lo + 4096 * $urandom_range(0, num_pages - 1) +
+    req.m_addr  = cfg.m_link.m_addr_lo + 4096 * $urandom_range(0, num_pages - 1) +
                   ($urandom_range(0, (4096 - bytes) >> size) << size);
     req.m_len   = lens[i];
     req.m_size  = size;
@@ -73,7 +73,7 @@ task axi_agent_smoke_vseq::long_bursts();
 endtask : long_bursts
 
 task axi_agent_smoke_vseq::reused_seqs();
-  axi_vif_t                 vif = p_sequencer.m_mgr_agent.get_vif();
+  axi_vif_t                 vif = p_sequencer.m_mgr_agents[0].get_vif();
   axi_single_write_seq      wr_seq = axi_single_write_seq::type_id::create("reused_wr_seq");
   axi_single_read_seq       rd_seq = axi_single_read_seq::type_id::create("reused_rd_seq");
   axi_transfer_seq          burst_seq = axi_transfer_seq::type_id::create("reused_burst_seq");
@@ -109,8 +109,8 @@ task axi_agent_smoke_vseq::reused_seqs();
     size        = wr_seq.m_req.m_size;
     first_wdata = wr_seq.m_wdata;
     wait_ready();
-    wr_seq.start(p_sequencer.m_mgr_sequencer);
-    record(wr_seq);
+    wr_seq.start(p_sequencer.m_mgr_sequencers[0]);
+    record(wr_seq, 0);
     check_reused(wr_seq, i);
 
     `DV_CHECK_RANDOMIZE_WITH_FATAL(rd_seq,
@@ -118,8 +118,8 @@ task axi_agent_smoke_vseq::reused_seqs();
                                    m_req.m_addr == local::addr;
                                    m_req.m_size == local::size;)
     wait_ready();
-    rd_seq.start(p_sequencer.m_mgr_sequencer);
-    record(rd_seq);
+    rd_seq.start(p_sequencer.m_mgr_sequencers[0]);
+    record(rd_seq, 0);
     check_reused(rd_seq, i);
     check_read_back(rd_seq, '{wr_seq.m_wdata}, '{wr_seq.m_wstrb},
                     $sformatf("Start %0d of a reused single write", i + 1));
@@ -130,8 +130,8 @@ task axi_agent_smoke_vseq::reused_seqs();
       burst_seq.m_beat_wdata.delete();
     end
     wait_ready();
-    burst_seq.start(p_sequencer.m_mgr_sequencer);
-    record(burst_seq);
+    burst_seq.start(p_sequencer.m_mgr_sequencers[0]);
+    record(burst_seq, 0);
     check_reused(burst_seq, i);
     if (burst_seq.m_beat_wdata.size() != int'(burst_seq.m_req.m_len) + 1 ||
         burst_seq.m_beat_wstrb.size() != int'(burst_seq.m_req.m_len) + 1 ||
@@ -165,8 +165,8 @@ task axi_agent_smoke_vseq::reused_seqs();
                                    m_req.m_size  == local::burst_seq.m_req.m_size;
                                    m_req.m_burst == BurstIncr;)
     wait_ready();
-    check_seq.start(p_sequencer.m_mgr_sequencer);
-    record(check_seq);
+    check_seq.start(p_sequencer.m_mgr_sequencers[0]);
+    record(check_seq, 0);
     check_reused(check_seq, i);
     check_read_back(check_seq, burst_seq.m_beat_wdata, burst_seq.m_beat_wstrb,
                     $sformatf("Start %0d of a reused write burst", i + 1));
@@ -213,7 +213,7 @@ endfunction : check_read_back
 
 task axi_agent_smoke_vseq::reused_listed_data();
   axi_mgr_agent                 agent = p_sequencer.m_mgr_agent;
-  axi_mem_model_t               mem = cfg.m_sub_agent_cfg.m_mem;
+  axi_mem_model_t               mem = cfg.m_sub_agent_cfgs[0].m_mem;
   int unsigned                  bus_bytes = cfg.m_data_width / 8;
   axi_agent_rand_req            req = new_req();
   axi_mgr_txn_request_seq       aw_seq = axi_mgr_txn_request_seq::type_id::create("aw_seq");

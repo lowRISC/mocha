@@ -182,14 +182,14 @@ task axi_agent_exclusive_vseq::write_during_read();
   axi_sub_agent_cfg          sub_cfg = cfg.m_sub_agent_cfg;
   virtual axi_agent_probe_if probe = cfg.m_probe_vif;
   int unsigned               latency = sub_cfg.m_default_latency;
-  bit                        predict_reads = cfg.m_predict_reads;
+  bit                        predict_reads = cfg.m_link.m_predict_reads;
   int unsigned               ar_before, r_before;
 
   plain.m_lock = 1'b0;
   plain.m_id   = excl.m_id ^ 1;
 
   // The read returns its bytes from before the write, which the reference memory no longer holds
-  cfg.m_predict_reads = 1'b0;
+  cfg.m_link.m_predict_reads = 1'b0;
   sub_cfg.m_default_latency  = 200;
   apply_sub_cfgs();
   wait_ready();
@@ -210,7 +210,7 @@ task axi_agent_exclusive_vseq::write_during_read();
     end
   join
   @(posedge cfg.clk_rst_vif.clk);
-  cfg.m_predict_reads = predict_reads;
+  cfg.m_link.m_predict_reads = predict_reads;
   send_expect(excl, 1'b1, RespOkay, "exclusive write after a write made during its read");
 endtask : write_during_read
 
@@ -219,14 +219,14 @@ task axi_agent_exclusive_vseq::unordered_write();
   axi_agent_rand_req         plain = copy_req(excl);
   ready_policy_t             w_ready = cfg.m_sub_agent_cfg.m_w_ready;
   virtual axi_agent_probe_if probe = cfg.m_probe_vif;
-  bit                        predict_reads = cfg.m_predict_reads;
+  bit                        predict_reads = cfg.m_link.m_predict_reads;
   int unsigned               aw_before, w_before, ar_before;
 
   plain.m_lock = 1'b0;
   plain.m_id   = excl.m_id ^ 1;
 
   // The read may return the bytes from before or after the write (A6.1)
-  cfg.m_predict_reads           = 1'b0;
+  cfg.m_link.m_predict_reads    = 1'b0;
   cfg.m_sub_agent_cfg.m_w_ready = ready_after(50);
   apply_sub_cfgs();
   wait_ready();
@@ -250,7 +250,7 @@ task axi_agent_exclusive_vseq::unordered_write();
   join
   @(posedge cfg.clk_rst_vif.clk);
   cfg.m_sub_agent_cfg.m_w_ready = w_ready;
-  cfg.m_predict_reads           = predict_reads;
+  cfg.m_link.m_predict_reads    = predict_reads;
   apply_sub_cfgs();
 
   // The subordinate took the write's data after the read, so the write ended the monitor

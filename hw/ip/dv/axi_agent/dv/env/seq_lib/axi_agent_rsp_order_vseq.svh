@@ -42,7 +42,7 @@ function axi_agent_rsp_order_vseq::new(string name = "");
 endfunction : new
 
 task axi_agent_rsp_order_vseq::supply(axi_agent_preset_rsp_seq seq);
-  cfg.m_rsp_seqs.push_back(seq);
+  cfg.m_rsp_seqs[0].push_back(seq);
   fork
     seq.start(p_sequencer.m_sub_sequencer);
   join_none
@@ -98,7 +98,7 @@ task axi_agent_rsp_order_vseq::check_latencies();
   string                     kinds[3] = '{"write whose W came first", "write whose AW came first",
                                           "read"};
   virtual axi_agent_probe_if probe = cfg.m_probe_vif;
-  axi_sub_agent_cfg          sub_cfg = cfg.m_sub_agent_cfg;
+  axi_sub_agent_cfg          sub_cfg = cfg.m_sub_agent_cfgs[0];
 
   foreach (latencies[i]) begin
     // 0: a write whose AW waits for AWREADY, 1: a write whose W beat waits for WREADY, 2: a read

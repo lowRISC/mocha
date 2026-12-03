@@ -2,7 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// AXI agent self-test package. Check the manager agent against the subordinate agent (see tb.sv).
+// AXI agent self-test package. Check agents against each other on the link that +axi_link selects
+// (see axi_agent_link_cfg and tb.sv).
 package axi_agent_env_pkg;
 
   import uvm_pkg::*;
@@ -49,6 +50,7 @@ package axi_agent_env_pkg;
   typedef dv_base_env_cov #(.CFG_T(axi_agent_env_cfg)) axi_agent_env_cov;
 
   `include "axi_agent_mapped_mem.svh"
+  `include "axi_agent_link_cfg.svh"
   `include "axi_agent_env_cfg.svh"
   `include "axi_agent_mgr_txn.svh"
   `include "axi_agent_rand_req.svh"
