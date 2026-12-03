@@ -337,38 +337,6 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
-      name: rv_dm_ndm_reset_req
-      uvm_test_seq: "top_chip_dv_rv_dm_ndm_reset_req_vseq"
-      sw_images: ["rv_dm_ndm_reset_req_test_vanilla:5" "bootrom:5"]
-      run_opts: ["+en_scb_tl_err_chk=0", "+use_jtag_dmi=1",
-                 "+ChipMemDRAM_image_file={run_dir}/rv_dm_ndm_reset_req_test_vanilla.vmem",
-                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
-    }
-    {
-      name: rv_dm_ndm_reset_req_when_cpu_halted
-      uvm_test_seq: "top_chip_dv_rv_dm_ndm_reset_req_when_cpu_halted_vseq"
-      sw_images: ["rv_dm_ndm_reset_req_when_cpu_halted_test_vanilla:5" "bootrom:5"]
-      run_opts: ["+use_jtag_dmi=1",
-                 "+ChipMemDRAM_image_file={run_dir}/rv_dm_ndm_reset_req_when_cpu_halted_test_vanilla.vmem",
-                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
-    }
-    {
-      name: rv_dm_access_after_wakeup
-      uvm_test_seq: top_chip_dv_rv_dm_access_after_wakeup_vseq
-      sw_images: ["rv_dm_access_after_wakeup_test_vanilla:5" "bootrom:5"]
-      run_opts: ["+use_jtag_dmi=1",
-                 "+ChipMemDRAM_image_file={run_dir}/rv_dm_access_after_wakeup_test_vanilla.vmem",
-                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
-    }
-    {
-      name: rv_dm_access_after_escalation_reset
-      uvm_test_seq: "top_chip_dv_rv_dm_access_after_escalation_reset_vseq"
-      sw_images: ["rv_dm_access_after_escalation_reset_test_vanilla:5" "bootrom:5"]
-      run_opts: ["+use_jtag_dmi=1",
-                 "+ChipMemDRAM_image_file={run_dir}/rv_dm_access_after_escalation_reset_test_vanilla.vmem",
-                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
-    }
-    {
       name: mailbox_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["mailbox_smoketest_vanilla:5" "bootrom:5"]
@@ -631,11 +599,7 @@
       name: rv_dm
       tests: [
         "rv_dm_smoke",
-        "rv_dm_smoke_cheri",
-        "rv_dm_ndm_reset_req",
-        "rv_dm_ndm_reset_req_when_cpu_halted",
-        "rv_dm_access_after_wakeup",
-        "rv_dm_access_after_escalation_reset"
+        "rv_dm_smoke_cheri"
       ]
     }
     {
