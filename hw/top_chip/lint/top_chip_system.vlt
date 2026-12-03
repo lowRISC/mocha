@@ -309,5 +309,4 @@ lint_off -rule UNUSEDSIGNAL -file "*/tagctrl/src/*.sv"
 lint_off -rule UNUSEDPARAM -file "*/tagctrl/src/tag_lookup_engine/tag_lookup_engine_table_lookups_read.sv" -match "*GROUPING_FACTOR*"
 lint_off -rule UNUSEDPARAM -file "*/tagctrl/src/tag_lookup_engine/tag_lookup_engine_table_lookups_write.sv" -match "*BITS_PER_ROOT_FLIT*"
 // Some bits are not driven
-lint_off -rule UNDRIVEN -file "*/tagctrl/src/tag_lookup_engine/tag_lookup_engine_table_lookups_write.sv" -match "*sb_alloc*"
 lint_off -rule UNDRIVEN -file "*/tagctrl/src/tag_lookup_engine/tag_lookup_engine_hpdcache_read_req_rsp_wrapper.sv" -match "*req*"
