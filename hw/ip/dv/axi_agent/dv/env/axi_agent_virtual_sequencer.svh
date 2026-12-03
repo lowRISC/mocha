@@ -10,8 +10,9 @@ class axi_agent_virtual_sequencer extends dv_base_virtual_sequencer #(
   );
   `uvm_component_utils(axi_agent_virtual_sequencer)
 
-  // The manager agent, also providing channel access
+  // The agents, also providing channel access
   axi_mgr_agent m_mgr_agent;
+  axi_sub_agent m_sub_agent;
 
   // The manager agent's transfer sequencer
   axi_txn_sequencer_t m_mgr_sequencer;

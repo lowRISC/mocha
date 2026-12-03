@@ -60,8 +60,10 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   cfg.m_wuser_width  = mgr_vif.w_if.user_data_width;
   cfg.m_buser_width  = mgr_vif.b_if.user_resp_width;
   cfg.m_ruser_width  = mgr_vif.r_if.user_data_width + mgr_vif.r_if.user_resp_width;
+  cfg.m_is_lite      = mgr_vif.is_lite;
   cfg.m_sub_buser_width = sub_vif.b_if.user_resp_width;
   cfg.m_sub_ruser_width = sub_vif.r_if.user_data_width + sub_vif.r_if.user_resp_width;
+  cfg.m_sub_is_lite     = sub_vif.is_lite;
 
   // Fit the traffic window to the address width
   if (mgr_vif.aw_if.addr_width < 32) begin
@@ -74,7 +76,8 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   if (sub_vif.w_if.data_width !== mgr_vif.w_if.data_width ||
       sub_vif.aw_if.id_w_width !== mgr_vif.aw_if.id_w_width ||
       sub_vif.ar_if.id_r_width !== mgr_vif.ar_if.id_r_width ||
-      sub_vif.aw_if.addr_width !== mgr_vif.aw_if.addr_width) begin
+      sub_vif.aw_if.addr_width !== mgr_vif.aw_if.addr_width ||
+      sub_vif.is_lite !== mgr_vif.is_lite) begin
     `uvm_fatal(get_full_name(), "The two interfaces describe different buses.")
   end
 
@@ -99,6 +102,7 @@ function void axi_agent_env::connect_phase(uvm_phase phase);
 
   if (cfg.is_active) begin
     virtual_sequencer.m_mgr_agent     = m_mgr_agent;
+    virtual_sequencer.m_sub_agent     = m_sub_agent;
     virtual_sequencer.m_mgr_sequencer = m_mgr_agent.get_sequencer();
     virtual_sequencer.m_mgr_driver_txn_port.connect(
         scoreboard.m_mgr_driver_txn_fifo.analysis_export);

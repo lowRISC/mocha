@@ -4,3 +4,4 @@
 
 `include "axi_agent_base_vseq.svh"
 `include "axi_agent_smoke_vseq.svh"
+`include "axi_agent_lite_vseq.svh"

@@ -52,6 +52,28 @@
       uvm_test_seq: axi_agent_smoke_vseq
       run_opts: ["+axi_addr_width=12"]
     }
+    {
+      name: axi_agent_narrow_pins
+      uvm_test_seq: axi_agent_smoke_vseq
+      run_opts: ["+axi_data_width=32", "+axi_id_width=2", "+axi_addr_width=16",
+                 "+axi_undriven_footprint"]
+    }
+    {
+      name: axi_agent_narrow_pins_ones
+      uvm_test_seq: axi_agent_smoke_vseq
+      run_opts: ["+axi_data_width=32", "+axi_id_width=2", "+axi_addr_width=16",
+                 "+axi_undriven_footprint", "+axi_footprint_ones"]
+    }
+    {
+      name: axi_agent_lite
+      uvm_test_seq: axi_agent_lite_vseq
+      run_opts: ["+axi_lite=1"]
+    }
+    {
+      name: axi_agent_lite_32
+      uvm_test_seq: axi_agent_lite_vseq
+      run_opts: ["+axi_lite=1", "+axi_data_width=32", "+axi_x_unstrobed_wdata"]
+    }
   ]
 
   regressions: [
@@ -67,6 +89,10 @@
         "axi_agent_widest_bus",
         "axi_agent_narrow_id",
         "axi_agent_narrow_addr",
+        "axi_agent_narrow_pins",
+        "axi_agent_narrow_pins_ones",
+        "axi_agent_lite",
+        "axi_agent_lite_32",
       ]
     }
   ]

@@ -24,6 +24,7 @@ filesets:
       - seq_lib/axi_agent_vseq_list.svh: {is_include_file: true}
       - seq_lib/axi_agent_base_vseq.svh: {is_include_file: true}
       - seq_lib/axi_agent_smoke_vseq.svh: {is_include_file: true}
+      - seq_lib/axi_agent_lite_vseq.svh: {is_include_file: true}
     file_type: systemVerilogSource
 
 targets:

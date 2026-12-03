@@ -12,6 +12,7 @@ class axi_agent_rand_req extends axi_txn_request_item;
   int unsigned              m_id_width;
   int unsigned              m_user_width;
   int unsigned              m_bus_size;
+  bit                       m_is_lite;
   bit [AxiMaxAddrWidth-1:0] m_addr_lo;
   bit [AxiMaxAddrWidth-1:0] m_addr_hi;
 
@@ -55,6 +56,7 @@ function void axi_agent_rand_req::set_bus(axi_agent_env_cfg cfg);
   m_id_width   = cfg.m_id_width;
   m_user_width = cfg.m_user_width;
   m_bus_size   = $clog2(cfg.m_data_width / 8);
+  m_is_lite    = cfg.m_is_lite;
   m_addr_lo    = cfg.m_addr_lo;
   m_addr_hi    = cfg.m_addr_hi;
 endfunction : set_bus
@@ -87,6 +89,9 @@ constraint axi_agent_rand_req::bus_c {
   m_addr >= m_addr_lo;
   m_addr <= m_addr_hi;
   m_burst == BurstIncr -> ((m_addr >> m_size) + m_len + 1) << m_size <= m_addr_hi + 1;
+  // AXI4-Lite uses one full-width transfer with defaults for omitted signals (H.c B1.1.1, A9.3)
+  m_is_lite -> (m_len == 0 && m_size == m_bus_size && m_burst == BurstIncr && m_lock == 0 &&
+                m_cache == 0);
 }
 
 constraint axi_agent_rand_req::shape_c {

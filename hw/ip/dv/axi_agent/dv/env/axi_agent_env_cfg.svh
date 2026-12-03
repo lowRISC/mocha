@@ -25,8 +25,10 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
   int unsigned m_wuser_width;
   int unsigned m_buser_width;
   int unsigned m_ruser_width;
+  bit          m_is_lite;
   int unsigned m_sub_buser_width;
   int unsigned m_sub_ruser_width;
+  bit          m_sub_is_lite;
 
   // Expect a sequence record for every manager transfer (disabled for direct channel sequences)
   bit m_mgr_records = 1'b1;

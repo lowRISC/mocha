@@ -14,7 +14,8 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   );
   `uvm_object_utils(axi_agent_base_vseq)
 
-  typedef bit [AxiMaxAddrWidth-1:0] addr_t;
+  typedef bit [AxiMaxAddrWidth-1:0]         addr_t;
+  typedef axi_sub_agent_cfg::ready_policy_t ready_policy_t;
 
   // Parallel workers, each sending num_trans transfers
   int unsigned m_num_workers = 4;
@@ -75,6 +76,14 @@ class axi_agent_base_vseq extends dv_base_vseq #(
 
   // Send num_trans random transfers from each of m_num_workers workers, in parallel
   extern protected task run_workers();
+
+  // Choose always-ready or random AWREADY, WREADY and ARREADY, including READY before VALID and
+  // delayed READY, and apply the subordinate configurations
+  extern protected function void set_sub_ready(bit random_ready);
+
+  // Copy the subordinate configurations into the agents after changing them (see
+  // axi_sub_agent::apply_cfg)
+  extern protected function void apply_sub_cfgs();
 
   // Require the activity count name (see axi_agent_scoreboard::get_count) to reach at least n
   extern protected function void need(string name, int unsigned n);
@@ -296,6 +305,30 @@ task axi_agent_base_vseq::run_workers();
     end
   join
 endtask : run_workers
+
+function void axi_agent_base_vseq::set_sub_ready(bit random_ready);
+  ready_policy_t policies[3];
+
+  foreach (policies[i]) begin
+    if (random_ready) begin
+      policies[i].ready_before_valid_pct = $urandom_range(20, 80);
+      policies[i].min_valid_to_ready     = $urandom_range(0, 2);
+      policies[i].max_valid_to_ready     = policies[i].min_valid_to_ready + $urandom_range(1, 6);
+    end else begin
+      policies[i].ready_before_valid_pct = 100;
+      policies[i].min_valid_to_ready     = 0;
+      policies[i].max_valid_to_ready     = 0;
+    end
+  end
+  cfg.m_sub_agent_cfg.m_aw_ready = policies[0];
+  cfg.m_sub_agent_cfg.m_w_ready  = policies[1];
+  cfg.m_sub_agent_cfg.m_ar_ready = policies[2];
+  apply_sub_cfgs();
+endfunction : set_sub_ready
+
+function void axi_agent_base_vseq::apply_sub_cfgs();
+  p_sequencer.m_sub_agent.apply_cfg();
+endfunction : apply_sub_cfgs
 
 function void axi_agent_base_vseq::need(string name, int unsigned n);
   cfg.m_min_counts[name] = n;

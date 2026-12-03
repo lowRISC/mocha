@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // AXI agent self-test bench: a manager agent and a subordinate agent on one bus, with widths from
-// +axi_data_width, +axi_id_width, +axi_addr_width and +axi_user_width.
+// +axi_data_width, +axi_id_width, +axi_addr_width, +axi_user_width and +axi_lite.
 
 module tb;
   import uvm_pkg::*;
@@ -56,9 +56,51 @@ module tb;
   axi_if u_agent_mgr_if (.clk_i(agent_clk), .rst_ni(agent_rst_n));
   axi_if u_agent_sub_if (.clk_i(agent_clk), .rst_ni(agent_rst_n));
 
+  // With +axi_undriven_footprint, connect only the ID, address, WSTRB and USER bits that the
+  // configured bus has. The other bits of each maximum-width signal are undriven at the far end, or
+  // driven high with +axi_footprint_ones.
+  int unsigned conn_id_bits    = AxiMaxIdWidth;
+  int unsigned conn_addr_bits  = AxiMaxAddrWidth;
+  int unsigned conn_strb_bits  = AxiMaxStrbWidth;
+  int unsigned conn_user_bits  = AxiMaxDataWidth;
+  int unsigned conn_ruser_bits = AxiMaxDataWidth;
+  logic        conn_fill       = 1'bz;
+
+  // With +axi_x_unstrobed_wdata, the subordinate agent sees X on every WDATA lane whose strobe is
+  // low, which a manager may drive with any value (H.c A3.4.4)
+  bit x_unstrobed_wdata;
+
+  // Return the low bits of a signal width bits wide, and fill above them
+  function automatic logic [AxiMaxDataWidth-1:0] low_bits_only(logic [AxiMaxDataWidth-1:0] value,
+                                                              int unsigned             bits,
+                                                              int unsigned             width,
+                                                              logic                    fill);
+    logic [AxiMaxDataWidth-1:0] result = {AxiMaxDataWidth{fill}};
+
+    for (int unsigned i = 0; i < bits && i < width; i++) begin
+      result[i] = value[i];
+    end
+    return result;
+  endfunction : low_bits_only
+
+  // Return data with X on every lane whose strobe is not 1
+  function automatic logic [AxiMaxDataWidth-1:0] x_unstrobed(logic [AxiMaxDataWidth-1:0] data,
+                                                            logic [AxiMaxStrbWidth-1:0] strb);
+    logic [AxiMaxDataWidth-1:0] result = data;
+
+    for (int unsigned lane = 0; lane < AxiMaxStrbWidth; lane++) begin
+      if (strb[lane] !== 1'b1) begin
+        result[8 * lane +: 8] = 'x;
+      end
+    end
+    return result;
+  endfunction : x_unstrobed
+
   assign u_agent_sub_if.aw_if.awvalid  = u_agent_mgr_if.aw_if.awvalid;
-  assign u_agent_sub_if.aw_if.awid     = u_agent_mgr_if.aw_if.awid;
-  assign u_agent_sub_if.aw_if.awaddr   = u_agent_mgr_if.aw_if.awaddr;
+  assign u_agent_sub_if.aw_if.awid     = low_bits_only(u_agent_mgr_if.aw_if.awid, conn_id_bits,
+                                                       AxiMaxIdWidth, conn_fill);
+  assign u_agent_sub_if.aw_if.awaddr   = low_bits_only(u_agent_mgr_if.aw_if.awaddr, conn_addr_bits,
+                                                       AxiMaxAddrWidth, conn_fill);
   assign u_agent_sub_if.aw_if.awregion = u_agent_mgr_if.aw_if.awregion;
   assign u_agent_sub_if.aw_if.awlen    = u_agent_mgr_if.aw_if.awlen;
   assign u_agent_sub_if.aw_if.awsize   = u_agent_mgr_if.aw_if.awsize;
@@ -67,25 +109,35 @@ module tb;
   assign u_agent_sub_if.aw_if.awcache  = u_agent_mgr_if.aw_if.awcache;
   assign u_agent_sub_if.aw_if.awprot   = u_agent_mgr_if.aw_if.awprot;
   assign u_agent_sub_if.aw_if.awqos    = u_agent_mgr_if.aw_if.awqos;
-  assign u_agent_sub_if.aw_if.awuser   = u_agent_mgr_if.aw_if.awuser;
+  assign u_agent_sub_if.aw_if.awuser   = low_bits_only(u_agent_mgr_if.aw_if.awuser, conn_user_bits,
+                                                       AxiMaxReqUserWidth, conn_fill);
   assign u_agent_mgr_if.aw_if.awready  = u_agent_sub_if.aw_if.awready;
 
   assign u_agent_sub_if.w_if.wvalid    = u_agent_mgr_if.w_if.wvalid;
-  assign u_agent_sub_if.w_if.wdata     = u_agent_mgr_if.w_if.wdata;
-  assign u_agent_sub_if.w_if.wstrb     = u_agent_mgr_if.w_if.wstrb;
+  assign u_agent_sub_if.w_if.wdata     = x_unstrobed_wdata ?
+                                         x_unstrobed(u_agent_mgr_if.w_if.wdata,
+                                                     u_agent_mgr_if.w_if.wstrb) :
+                                         u_agent_mgr_if.w_if.wdata;
+  assign u_agent_sub_if.w_if.wstrb     = low_bits_only(u_agent_mgr_if.w_if.wstrb, conn_strb_bits,
+                                                       AxiMaxStrbWidth, conn_fill);
   assign u_agent_sub_if.w_if.wlast     = u_agent_mgr_if.w_if.wlast;
-  assign u_agent_sub_if.w_if.wuser     = u_agent_mgr_if.w_if.wuser;
+  assign u_agent_sub_if.w_if.wuser     = low_bits_only(u_agent_mgr_if.w_if.wuser, conn_user_bits,
+                                                       AxiMaxDataUserWidth, conn_fill);
   assign u_agent_mgr_if.w_if.wready    = u_agent_sub_if.w_if.wready;
 
   assign u_agent_mgr_if.b_if.bvalid    = u_agent_sub_if.b_if.bvalid;
-  assign u_agent_mgr_if.b_if.bid       = u_agent_sub_if.b_if.bid;
+  assign u_agent_mgr_if.b_if.bid       = low_bits_only(u_agent_sub_if.b_if.bid, conn_id_bits,
+                                                       AxiMaxIdWidth, conn_fill);
   assign u_agent_mgr_if.b_if.bresp     = u_agent_sub_if.b_if.bresp;
-  assign u_agent_mgr_if.b_if.buser     = u_agent_sub_if.b_if.buser;
+  assign u_agent_mgr_if.b_if.buser     = low_bits_only(u_agent_sub_if.b_if.buser, conn_user_bits,
+                                                       AxiMaxRespUserWidth, conn_fill);
   assign u_agent_sub_if.b_if.bready    = u_agent_mgr_if.b_if.bready;
 
   assign u_agent_sub_if.ar_if.arvalid  = u_agent_mgr_if.ar_if.arvalid;
-  assign u_agent_sub_if.ar_if.arid     = u_agent_mgr_if.ar_if.arid;
-  assign u_agent_sub_if.ar_if.araddr   = u_agent_mgr_if.ar_if.araddr;
+  assign u_agent_sub_if.ar_if.arid     = low_bits_only(u_agent_mgr_if.ar_if.arid, conn_id_bits,
+                                                       AxiMaxIdWidth, conn_fill);
+  assign u_agent_sub_if.ar_if.araddr   = low_bits_only(u_agent_mgr_if.ar_if.araddr, conn_addr_bits,
+                                                       AxiMaxAddrWidth, conn_fill);
   assign u_agent_sub_if.ar_if.arregion = u_agent_mgr_if.ar_if.arregion;
   assign u_agent_sub_if.ar_if.arlen    = u_agent_mgr_if.ar_if.arlen;
   assign u_agent_sub_if.ar_if.arsize   = u_agent_mgr_if.ar_if.arsize;
@@ -94,15 +146,18 @@ module tb;
   assign u_agent_sub_if.ar_if.arcache  = u_agent_mgr_if.ar_if.arcache;
   assign u_agent_sub_if.ar_if.arprot   = u_agent_mgr_if.ar_if.arprot;
   assign u_agent_sub_if.ar_if.arqos    = u_agent_mgr_if.ar_if.arqos;
-  assign u_agent_sub_if.ar_if.aruser   = u_agent_mgr_if.ar_if.aruser;
+  assign u_agent_sub_if.ar_if.aruser   = low_bits_only(u_agent_mgr_if.ar_if.aruser, conn_user_bits,
+                                                       AxiMaxReqUserWidth, conn_fill);
   assign u_agent_mgr_if.ar_if.arready  = u_agent_sub_if.ar_if.arready;
 
   assign u_agent_mgr_if.r_if.rvalid    = u_agent_sub_if.r_if.rvalid;
-  assign u_agent_mgr_if.r_if.rid       = u_agent_sub_if.r_if.rid;
+  assign u_agent_mgr_if.r_if.rid       = low_bits_only(u_agent_sub_if.r_if.rid, conn_id_bits,
+                                                       AxiMaxIdWidth, conn_fill);
   assign u_agent_mgr_if.r_if.rdata     = u_agent_sub_if.r_if.rdata;
   assign u_agent_mgr_if.r_if.rresp     = u_agent_sub_if.r_if.rresp;
   assign u_agent_mgr_if.r_if.rlast     = u_agent_sub_if.r_if.rlast;
-  assign u_agent_mgr_if.r_if.ruser     = u_agent_sub_if.r_if.ruser;
+  assign u_agent_mgr_if.r_if.ruser     = low_bits_only(u_agent_sub_if.r_if.ruser, conn_ruser_bits,
+                                                       AxiMaxRUserWidth, conn_fill);
   assign u_agent_sub_if.r_if.rready    = u_agent_mgr_if.r_if.rready;
 
   initial begin
@@ -110,16 +165,19 @@ module tb;
     int unsigned id_width;
     int unsigned addr_width;
     int unsigned user_width;
+    bit          is_lite;
 
     // Configure widths at run time to share one build
     data_width = 64;
     id_width   = 5;
     addr_width = 32;
     user_width = 2;
+    is_lite    = 1'b0;
     void'($value$plusargs("axi_data_width=%0d", data_width));
     void'($value$plusargs("axi_id_width=%0d", id_width));
     void'($value$plusargs("axi_addr_width=%0d", addr_width));
     void'($value$plusargs("axi_user_width=%0d", user_width));
+    void'($value$plusargs("axi_lite=%0b", is_lite));
 
     // Match both instances' bus properties so width masks agree
     u_agent_mgr_if.set_if_mode(Manager);
@@ -128,10 +186,23 @@ module tb;
     u_agent_mgr_if.set_id_width(id_width);
     u_agent_mgr_if.set_addr_width(addr_width);
     u_agent_mgr_if.set_data_width(data_width);
+    u_agent_mgr_if.set_lite(is_lite);
     u_agent_sub_if.set_user_width(user_width);
     u_agent_sub_if.set_id_width(id_width);
     u_agent_sub_if.set_addr_width(addr_width);
     u_agent_sub_if.set_data_width(data_width);
+    u_agent_sub_if.set_lite(is_lite);
+    if ($test$plusargs("axi_undriven_footprint")) begin
+      conn_id_bits    = is_lite ? 0 : id_width;
+      conn_addr_bits  = addr_width;
+      conn_strb_bits  = data_width / 8;
+      conn_user_bits  = user_width;
+      conn_ruser_bits = 2 * user_width;
+      if ($test$plusargs("axi_footprint_ones")) begin
+        conn_fill = 1'b1;
+      end
+    end
+    x_unstrobed_wdata = $test$plusargs("axi_x_unstrobed_wdata");
 
     agent_clk_rst_if.set_active();
     uvm_config_db#(virtual clk_rst_if)::set(null, "*.env*", "clk_rst_vif", agent_clk_rst_if);

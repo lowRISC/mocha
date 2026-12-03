@@ -46,6 +46,10 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   // Reference memory, one entry per written byte
   local bit [7:0] m_ref[addr_t];
 
+  // Bytes written with an unknown value, which a manager may drive on a lane that it does not
+  // strobe (H.c A3.4.4)
+  local bit m_unknown[addr_t];
+
   // The scoreboard's own activity counts (see get_count)
   local int unsigned m_counts[string];
 
@@ -88,13 +92,22 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local function void on_sub_accept(axi_sub_txn rec);
   extern local function void on_sub_txn(axi_mon_item item);
 
+  // Return the effective burst: unchanged for AXI4, one full-width transfer for AXI4-Lite (H.c
+  // B1.1.1)
+  extern local function void sub_burst(bit is_lite, logic [AxiLenWidth-1:0] len_in,
+                                       logic [AxiSizeWidth-1:0] size_in,
+                                       logic [AxiBurstWidth-1:0] burst_in,
+                                       output bit [AxiLenWidth-1:0] len,
+                                       output bit [AxiSizeWidth-1:0] size,
+                                       output bit [AxiBurstWidth-1:0] burst);
+
   // Predict and check a subordinate-agent completion from its accepted policy, then update
   // reference memory
   extern local function void check_agent_write(axi_mon_write_item item, axi_sub_txn rec);
   extern local function void check_agent_read(axi_mon_read_item item, axi_sub_txn rec);
 
-  // Return the byte that the subordinate agent should read at addr
-  extern local function bit [7:0] expected_byte(addr_t addr);
+  // Return the byte that the subordinate agent should read at addr, and whether it is known
+  extern local function bit [7:0] expected_byte(addr_t addr, output bit known);
 
   // Pair and compare the completions at both ends
   extern local function void pair_link(bit dir, id_t id);
@@ -352,7 +365,26 @@ function void axi_agent_scoreboard::on_sub_txn(axi_mon_item item);
   pair_link(dir, id);
 endfunction : on_sub_txn
 
-function bit [7:0] axi_agent_scoreboard::expected_byte(addr_t addr);
+function void axi_agent_scoreboard::sub_burst(bit is_lite, logic [AxiLenWidth-1:0] len_in,
+                                              logic [AxiSizeWidth-1:0] size_in,
+                                              logic [AxiBurstWidth-1:0] burst_in,
+                                              output bit [AxiLenWidth-1:0] len,
+                                              output bit [AxiSizeWidth-1:0] size,
+                                              output bit [AxiBurstWidth-1:0] burst);
+  if (is_lite) begin
+    len   = 0;
+    size  = $clog2(cfg.m_data_width / 8);
+    burst = axi_pkg::BURST_INCR;
+  end else begin
+    len   = len_in;
+    size  = size_in;
+    burst = burst_in;
+  end
+endfunction : sub_burst
+
+function bit [7:0] axi_agent_scoreboard::expected_byte(addr_t addr, output bit known);
+  known = !m_unknown.exists(addr);
+
   if (m_ref.exists(addr)) begin
     return m_ref[addr];
   end
@@ -360,16 +392,31 @@ function bit [7:0] axi_agent_scoreboard::expected_byte(addr_t addr);
 endfunction : expected_byte
 
 function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, axi_sub_txn rec);
-  axi_sub_rsp_item policy = rec.m_policy;
-  int unsigned     bus_bytes = cfg.m_data_width / 8;
+  axi_sub_agent_cfg      sub_cfg = cfg.m_sub_agent_cfg;
+  axi_sub_rsp_item       policy = rec.m_policy;
+  int unsigned           bus_bytes = cfg.m_data_width / 8;
+  bit                    lite = cfg.m_sub_is_lite;
+  bit [AxiLenWidth-1:0]  len;
+  bit [AxiSizeWidth-1:0] size;
+  bit [AxiBurstWidth-1:0] burst;
+  axi_resp_e             exp_resp;
 
   count("writes_checked");
+  sub_burst(lite, item.m_awlen, item.m_awsize, item.m_awburst, len, size, burst);
 
-  if (item.m_bresp[1:0] !== RespOkay) begin
+  // An AXI4-Lite subordinate may reject partial strobes (H.c B1.1.3)
+  if (lite && sub_cfg.m_lite_strb_policy == AxiLiteStrbErrorPartial &&
+      item.m_wstrb[0] !== low_bits(bus_bytes)) begin
+    exp_resp = RespSlverr;
+  end else begin
+    exp_resp = RespOkay;
+  end
+
+  if (item.m_bresp[1:0] !== exp_resp) begin
     `uvm_error(get_full_name(),
                $sformatf({"%0s at the subordinate was answered %0d, but its policy (%0s) asks for ",
-                          "OKAY."},
-                         item.convert2string(), item.m_bresp, policy.convert2string()))
+                          "%0d."},
+                         item.convert2string(), item.m_bresp, policy.convert2string(), exp_resp))
   end
   if ((item.m_buser & low_bits(cfg.m_sub_buser_width)) !==
       (policy.m_buser & low_bits(cfg.m_sub_buser_width))) begin
@@ -378,27 +425,44 @@ function void axi_agent_scoreboard::check_agent_write(axi_mon_write_item item, a
                          item.convert2string(), item.m_buser, policy.m_buser))
   end
 
-  // Write the strobed bytes of each beat to the reference memory
-  for (int unsigned n = 0; n < item.m_wdata.size(); n++) begin
+  // Only OKAY updates memory
+  for (int unsigned n = 0; n < item.m_wdata.size() && exp_resp == RespOkay; n++) begin
     addr_t       beat_addr;
     int unsigned lower, upper;
 
-    beat_lanes(item.m_awaddr, item.m_awsize, item.m_awlen, item.m_awburst, bus_bytes, n, beat_addr,
-               lower, upper);
+    beat_lanes(item.m_awaddr, size, len, burst, bus_bytes, n, beat_addr, lower, upper);
     for (int unsigned lane = lower; lane <= upper; lane++) begin
-      if (item.m_wstrb[n][lane] === 1'b1) begin
-        m_ref[beat_addr - (beat_addr % bus_bytes) + lane] = item.m_wdata[n][8 * lane +: 8];
+      addr_t byte_addr = beat_addr - (beat_addr % bus_bytes) + lane;
+
+      if (item.m_wstrb[n][lane] !== 1'b1 &&
+          !(lite && sub_cfg.m_lite_strb_policy == AxiLiteStrbIgnore)) begin
+        continue;
+      end
+      // A manager may drive any value on a lane that it does not strobe (H.c A3.4.4)
+      if ($isunknown(item.m_wdata[n][8 * lane +: 8])) begin
+        m_unknown[byte_addr] = 1'b1;
+        count("unknown_bytes_written");
+      end else begin
+        m_ref[byte_addr] = item.m_wdata[n][8 * lane +: 8];
+        if (m_unknown.exists(byte_addr)) begin
+          m_unknown.delete(byte_addr);
+        end
       end
     end
   end
 endfunction : check_agent_write
 
 function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi_sub_txn rec);
-  axi_sub_agent_cfg sub_cfg = cfg.m_sub_agent_cfg;
-  axi_sub_rsp_item  policy = rec.m_policy;
-  int unsigned      bus_bytes = cfg.m_data_width / 8;
+  axi_sub_agent_cfg       sub_cfg = cfg.m_sub_agent_cfg;
+  axi_sub_rsp_item        policy = rec.m_policy;
+  int unsigned            bus_bytes = cfg.m_data_width / 8;
+  bit                     lite = cfg.m_sub_is_lite;
+  bit [AxiLenWidth-1:0]   len;
+  bit [AxiSizeWidth-1:0]  size;
+  bit [AxiBurstWidth-1:0] burst;
 
   count("reads_checked");
+  sub_burst(lite, item.m_arlen, item.m_arsize, item.m_arburst, len, size, burst);
 
   for (int unsigned n = 0; n < item.m_rdata.size(); n++) begin
     addr_t       beat_addr;
@@ -418,12 +482,12 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
                            n, item.convert2string(), item.m_ruser[n], policy.m_ruser))
     end
 
-    beat_lanes(item.m_araddr, item.m_arsize, item.m_arlen, item.m_arburst, bus_bytes, n, beat_addr,
-               lower, upper);
+    beat_lanes(item.m_araddr, size, len, burst, bus_bytes, n, beat_addr, lower, upper);
     for (int unsigned lane = 0; lane < bus_bytes; lane++) begin
       addr_t      byte_addr = beat_addr - (beat_addr % bus_bytes) + lane;
       logic [7:0] value = item.m_rdata[n][8 * lane +: 8];
       bit [7:0]   exp_value;
+      bit         known;
 
       if (lane < lower || lane > upper) begin
         if (sub_cfg.m_zero_inactive_lanes && value !== 8'h00) begin
@@ -433,7 +497,10 @@ function void axi_agent_scoreboard::check_agent_read(axi_mon_read_item item, axi
         end
         continue;
       end
-      exp_value = expected_byte(byte_addr);
+      exp_value = expected_byte(byte_addr, known);
+      if (!known) begin
+        continue;
+      end
       count("read_bytes_checked");
       if (value !== exp_value) begin
         `uvm_error(get_full_name(),
@@ -657,6 +724,9 @@ function void axi_agent_scoreboard::check_memory();
 
   // Every bus-written byte must match subordinate memory
   foreach (m_ref[addr]) begin
+    if (m_unknown.exists(addr)) begin
+      continue;
+    end
     count("memory_bytes_compared");
     if (!mem.addr_exists(addr)) begin
       `uvm_error(get_full_name(),
@@ -672,7 +742,7 @@ function void axi_agent_scoreboard::check_memory();
 
   // Memory must contain only bus-written bytes
   foreach (mem.system_memory[addr]) begin
-    if (!m_ref.exists(addr)) begin
+    if (!m_ref.exists(addr) && !m_unknown.exists(addr)) begin
       `uvm_error(get_full_name(),
                  $sformatf("Address 0x%0h holds 0x%0h, but no write on the bus touched it.", addr,
                            mem.system_memory[addr]))
@@ -837,6 +907,7 @@ function void axi_agent_scoreboard::report_phase(uvm_phase phase);
     `uvm_info(get_full_name(), $sformatf("%0s is %0d", name, m_counts[name]), UVM_LOW)
   end
   `uvm_info(get_full_name(),
-            $sformatf("Data width %0d, ID width %0d, X when idle %0b", cfg.m_data_width,
-                      cfg.m_id_width, cfg.m_drive_x_when_idle), UVM_LOW)
+            $sformatf("Data width %0d, ID width %0d, AXI4-Lite %0b, X when idle %0b",
+                      cfg.m_data_width, cfg.m_id_width, cfg.m_is_lite, cfg.m_drive_x_when_idle),
+            UVM_LOW)
 endfunction : report_phase
