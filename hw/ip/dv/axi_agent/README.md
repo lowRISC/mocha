@@ -174,3 +174,26 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 - Whether AxPROT, AxQOS, AxREGION and the USER signals are known.
 - Which of several same-ID requests a response belongs to: the assertions pair responses with requests in order within an ID (A5.1), and only a check of the data, such as a scoreboard, sees a subordinate that answers them out of order.
 - Whether AxCACHE takes an exclusive access to the subordinate monitoring it (A7.2.4).
+
+## Self-test
+
+`dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
+The scoreboard compares what both monitors saw, predicts responses from the policy that the subordinate published, checks read data against a reference memory and compares the subordinate's memory with it at the end of the test.
+Read data prediction assumes that no write to the same bytes is in flight while a read is, since H.c does not order them (A6.1).
+The sequences reserve the bytes of each transfer to keep to that.
+It fails the test on a transaction that one end saw and the other did not, on a read that never completed, and when a test did no write or no read.
+
+`+axi_data_width`, `+axi_id_width`, `+axi_addr_width` and `+axi_user_width` set the bus between the two agents.
+Run it with:
+
+```console
+dvsim hw/ip/dv/axi_agent/dv/axi_agent_sim_cfg.hjson -i all -t xcelium
+```
+
+The tests are listed in `data/axi_agent_testplan.hjson`.
+Each feature, the tests that exercise it and the checks that cover it:
+
+| Feature | Tests | Checks |
+| --- | --- | --- |
+| Bursts, sizes, strobes and widths | `axi_agent_smoke`, `axi_agent_wide_bus`, `axi_agent_widest_bus`, `axi_agent_narrow_id`, `axi_agent_narrow_addr` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
+| INCR bursts of more than 16 beats, up to 256 | the bus width tests above | beat counts against AxLEN |

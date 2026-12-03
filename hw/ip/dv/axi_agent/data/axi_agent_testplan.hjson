@@ -1,0 +1,28 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "axi_agent"
+  testpoints: [
+    {
+      name: smoke
+      desc: '''Random single transfers and bursts from the manager agent to the subordinate agent,
+            which answers from the defaults of its configuration: INCR, WRAP and FIXED bursts,
+            narrow and unaligned transfers, INCR bursts that end on a 4KB boundary, and INCR bursts
+            of more than 16 beats, with a write and a read of 256 (H.c A3.4.1). The scoreboard
+            compares what the manager's monitor saw with what the subordinate's monitor saw, checks
+            beat counts, response codes and read data against a reference memory, and compares the
+            subordinate's memory with it at the end.'''
+      stage: V1
+      tests: ["axi_agent_smoke"]
+    }
+    {
+      name: widths
+      desc: '''The smoke traffic on other buses: 128 and 1024 bit data, 32 bit data with 2 bit IDs,
+            and a 12 bit address.'''
+      stage: V1
+      tests: ["axi_agent_wide_bus", "axi_agent_widest_bus", "axi_agent_narrow_id",
+              "axi_agent_narrow_addr"]
+    }
+  ]
+}
