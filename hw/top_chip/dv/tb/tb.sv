@@ -318,16 +318,16 @@ module tb;
 
   // Bind the SW test status interface directly to the sim SRAM interface.
   bind `SIM_SRAM_IF sw_test_status_if u_sw_test_status_if (
-    .addr     (req.aw.addr[31:0]),  // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
-    .data     (req.w.data[15:0]),   // Test status is 16-bits wide
+    .addr     (wr_addr[31:0]),  // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
+    .data     (wr_data[15:0]),  // Test status is 16-bits wide
     .fetch_en (1'b0), // use constant, as there is no pwrmgr-provided CPU fetch enable signal
     .*
   );
 
   // Bind the SW logger interface directly to the sim SRAM interface.
   bind `SIM_SRAM_IF sw_logger_if u_sw_logger_if (
-    .addr (req.aw.addr[31:0]), // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
-    .data (req.w.data[31:0]),  // Log data is 32-bits wide (see DataUpperBitsZero_A)
+    .addr (wr_addr[31:0]), // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
+    .data (wr_data[31:0]), // Log data is 32-bits wide (see DataUpperBitsZero_A)
     .*
   );
 
