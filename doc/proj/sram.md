@@ -60,4 +60,4 @@ This sign-off is based on commit [`e9a63ad`][d1-commit].
 [instantiation]: ../../hw/top_chip/rtl/top_chip_system.sv
 [output asserts]: https://github.com/lowRISC/mocha/blob/e9a63add98f273bf0148c27f5f16c219fbc5aaa1/hw/top_chip/rtl/axi_sram.sv#L174-L183
 [lint waivers]: ../../hw/top_chip/lint/top_chip_system.vlt
-[fusesoc file]: ../../hw/top_chip/axi_sram.core
+[fusesoc file]: ../../hw/ip/axi_sram/axi_sram.core
