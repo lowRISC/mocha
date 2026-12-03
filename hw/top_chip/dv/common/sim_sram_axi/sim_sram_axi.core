@@ -4,12 +4,11 @@ CAPI=2:
 # SPDX-License-Identifier: Apache-2.0
 
 name: "lowrisc:mocha_dv:sim_sram_axi:0.1"
-description: "SRAM instantiated on a AXI interface at chip level for simulation purpose."
+description: "SW-DV window AXI sink for chip-level simulation."
 filesets:
   files_dv:
     depend:
       - lowrisc:prim:assert
-      - lowrisc:prim:ram_1p
       - lowrisc:mocha:top_chip_system
     files:
       - sim_sram_axi_if.sv

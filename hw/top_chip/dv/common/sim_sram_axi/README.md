@@ -6,13 +6,10 @@ SPDX-License-Identifier: Apache-2.0
 
 # Simulation SRAM AXI
 
-The `sim_sram_axi_sink` module is a plain AXI subordinate that provides a chunk of "fake" memory used for simulation purposes only.
+The `sim_sram_axi_sink` module is a plain AXI subordinate used for simulation purposes only.
 It is attached to the `SwDvWindow` device port of the main AXI crossbar inside `top_chip_system` - a dedicated, first-class entry in the crossbar's address map - so it only ever sees traffic the crossbar has already routed to that range.
 
 It has 3 interfaces - clock, reset, and a single AXI slave port (`axi_req_i` and `axi_resp_o`) fed exclusively by the crossbar's `SwDvWindow` device.
-
-If the user chooses to instantiate an actual SRAM instance (`InstantiateSram=1`), the AXI interface is connected to the AXI to SRAM adapter `axi_to_mem` which converts the AXI access into a SRAM access.
-The [technology-independent](../../../ip/prim/README.md) `prim_ram_1p` module is used for instantiating the memory.
 
 ![Block Diagram](./doc/sim_sram_axi.svg)
 
@@ -32,25 +29,12 @@ This module is attached as a subordinate device on the main AXI crossbar via the
 
 ## Customizations
 
-`sim_sram_axi_sink` exposes the following parameters:
-
-- `InstantiateSram` (default: 0):
-
-  Controls whether to instantiate the SRAM or not.
-  The most typical (and recommended) operating mode is for the SW test to only write data to this SRAM, to make it portable across various simulation platforms (DV, Verilator, FPGA etc.).
-  The testbench can simply probe the sinked output of the socket to monitor writes to specific addresses within this range.
-  So, in reality, the actual SRAM instance is not needed for most cases.
-
-  However, it does enable the possibility of having a testbench driven SW test control (the SW test can read the contents of the SRAM to know how to proceed) for tests that are custom written for a particular simulation platform.
-  Enabling this parameter (`1`) allows the SW test to *read* back data, enabling handshaking between the SW and the testbench without using any on-chip resources. This is particularly useful for Verilator or FPGA-based emulation where UVM monitoring is not available.
-
-- `SramDepth` (default: 8):
-
-  Depth of the SRAM in bus words.
+`sim_sram_axi_sink` exposes one parameter:
 
 - `ErrOnRead` (default: 1):
 
-  If the SW test reads from the SRAM, trigger an assertion error. This ensures the SW treats this region as "Write-Only" logging memory, improving portability to platforms where the Sim SRAM does not exist.
+  If the SW test reads from the window, other than the bus word that holds the read-only HW_ID register, trigger an assertion error (UVM only, the assertion macros are empty under Verilator).
+  The sink keeps no data, so the SW must treat this region as write-only.
 
 ## Integration and Verification Interfaces
 

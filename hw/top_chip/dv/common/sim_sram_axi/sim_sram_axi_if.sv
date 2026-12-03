@@ -2,9 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Intercepts an outbound AXI interface to instantiate an SRAM used for simulation only. It serves
-// to capture CPU special communication with the DV environment. This interface purpose is for
-// 'sw_test_status_if' and 'sw_logger_if', which are bound here in the TB top to capture SW test
+// Monitors the AXI port of sim_sram_axi_sink, the SW-DV window, and pairs each SW write into it for
+// 'sw_test_status_if' and 'sw_logger_if', which the testbench tops connect here to capture SW test
 // results and SW log messages.
 interface sim_sram_axi_if (
   input logic clk_i,
