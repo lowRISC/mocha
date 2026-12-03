@@ -39,8 +39,13 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   if (!uvm_config_db#(axi_vif_t)::get(this, "", "sub_vif", sub_vif)) begin
     `uvm_fatal(get_full_name(), "Failed to get sub_vif from uvm_config_db")
   end
+  if (!uvm_config_db#(virtual axi_agent_probe_if)::get(this, "", "probe_vif",
+                                                       cfg.m_probe_vif)) begin
+    `uvm_fatal(get_full_name(), "Failed to get probe_vif from uvm_config_db")
+  end
 
   // tb.sv configures interfaces before UVM build
+  cfg.m_addr_width  = mgr_vif.aw_if.addr_width;
   cfg.m_data_width  = mgr_vif.w_if.data_width;
   cfg.m_id_width    = mgr_vif.aw_if.id_w_width;
   if (mgr_vif.ar_if.id_r_width < cfg.m_id_width) begin
@@ -50,6 +55,11 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   if (mgr_vif.ar_if.user_req_width < cfg.m_user_width) begin
     cfg.m_user_width = mgr_vif.ar_if.user_req_width;
   end
+  cfg.m_awuser_width = mgr_vif.aw_if.user_req_width;
+  cfg.m_aruser_width = mgr_vif.ar_if.user_req_width;
+  cfg.m_wuser_width  = mgr_vif.w_if.user_data_width;
+  cfg.m_buser_width  = mgr_vif.b_if.user_resp_width;
+  cfg.m_ruser_width  = mgr_vif.r_if.user_data_width + mgr_vif.r_if.user_resp_width;
   cfg.m_sub_buser_width = sub_vif.b_if.user_resp_width;
   cfg.m_sub_ruser_width = sub_vif.r_if.user_data_width + sub_vif.r_if.user_resp_width;
 
@@ -90,5 +100,7 @@ function void axi_agent_env::connect_phase(uvm_phase phase);
   if (cfg.is_active) begin
     virtual_sequencer.m_mgr_agent     = m_mgr_agent;
     virtual_sequencer.m_mgr_sequencer = m_mgr_agent.get_sequencer();
+    virtual_sequencer.m_mgr_driver_txn_port.connect(
+        scoreboard.m_mgr_driver_txn_fifo.analysis_export);
   end
 endfunction : connect_phase

@@ -16,6 +16,9 @@ class axi_agent_virtual_sequencer extends dv_base_virtual_sequencer #(
   // The manager agent's transfer sequencer
   axi_txn_sequencer_t m_mgr_sequencer;
 
+  // Manager sequence results for comparison with monitor observations
+  uvm_analysis_port #(axi_agent_mgr_txn) m_mgr_driver_txn_port;
+
   // Standard SV/UVM methods
   extern function new(string name, uvm_component parent);
 endclass : axi_agent_virtual_sequencer
@@ -23,4 +26,5 @@ endclass : axi_agent_virtual_sequencer
 
 function axi_agent_virtual_sequencer::new(string name, uvm_component parent);
   super.new(name, parent);
+  m_mgr_driver_txn_port = new("m_mgr_driver_txn_port", this);
 endfunction : new

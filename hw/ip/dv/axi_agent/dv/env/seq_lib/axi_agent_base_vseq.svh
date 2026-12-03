@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Base self-test sequence with parallel random transfers. Delay a transfer while another in flight
-// touches the same bytes, so read data remains predictable. Derived sequences add their own
-// transfers. Manager drivers immediately reject items during reset, so wait for reset release and
-// one clock edge before each transfer to prevent zero-time loops.
+// touches the same bytes, so read data remains predictable. Derived sequences configure subordinate
+// behavior and required activity. Manager drivers immediately reject items during reset, so wait
+// for reset release and one clock edge before each transfer to prevent zero-time loops.
 
 class axi_agent_base_vseq extends dv_base_vseq #(
     .CFG_T               (axi_agent_env_cfg),
@@ -51,8 +51,8 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   extern protected task reserve(axi_agent_rand_req req);
   extern protected function void unreserve(axi_agent_rand_req req);
 
-  // Send through the manager's axi_transfer_seq and return the sequence. Report a call made during
-  // reset, whose transfer the drivers would drop.
+  // Send through the manager's axi_transfer_seq, record results for the scoreboard, and return the
+  // sequence. Report a call made during reset, whose transfer the drivers would drop.
   extern protected task send(input axi_agent_rand_req req, input bit is_write,
                              output axi_transfer_seq seq);
 
@@ -61,11 +61,23 @@ class axi_agent_base_vseq extends dv_base_vseq #(
   extern protected task reserve_and_send(input axi_agent_rand_req req, input bit is_write,
                                          output axi_transfer_seq seq);
 
+  // Give the scoreboard a record of what a transfer sequence got back
+  extern protected function void record(axi_transfer_seq seq);
+
+  // Send num randomized axi_transfer_seq, axi_single_write_seq and axi_single_read_seq instances in
+  // turn, serially. Use only set_bus_properties() constraints. Check that all
+  // burst bytes fit the address width and, below 64 bits, an address past the bus maximum is
+  // rejected. ARUSER is one bit narrower than AWUSER meanwhile, so USER must fit both.
+  extern protected task send_bus_seqs(int unsigned num);
+
   // Send one random write or read, once the bus is out of reset
   extern protected task random_txn();
 
   // Send num_trans random transfers from each of m_num_workers workers, in parallel
   extern protected task run_workers();
+
+  // Require the activity count name (see axi_agent_scoreboard::get_count) to reach at least n
+  extern protected function void need(string name, int unsigned n);
 
   // Enough traffic to read previously written bytes regularly
   extern constraint num_trans_c;
@@ -161,7 +173,17 @@ task axi_agent_base_vseq::send(input axi_agent_rand_req req, input bit is_write,
                                  m_req.m_region == local::req.m_region;
                                  m_req.m_user   == local::req.m_user;)
   seq.start(p_sequencer.m_mgr_sequencer);
+  record(seq);
 endtask : send
+
+function void axi_agent_base_vseq::record(axi_transfer_seq seq);
+  if (cfg.m_mgr_records) begin
+    axi_agent_mgr_txn txn = axi_agent_mgr_txn::type_id::create("txn");
+
+    txn.set_from_seq(seq);
+    p_sequencer.m_mgr_driver_txn_port.write(txn);
+  end
+endfunction : record
 
 task axi_agent_base_vseq::reserve_and_send(input axi_agent_rand_req req, input bit is_write,
                                            output axi_transfer_seq seq);
@@ -170,6 +192,85 @@ task axi_agent_base_vseq::reserve_and_send(input axi_agent_rand_req req, input b
   send(req, is_write, seq);
   unreserve(req);
 endtask : reserve_and_send
+
+task axi_agent_base_vseq::send_bus_seqs(int unsigned num);
+  axi_vif_t    vif = p_sequencer.m_mgr_agent.get_vif();
+  int unsigned bus_bytes = cfg.m_data_width / 8;
+  int unsigned user_width = vif.ar_if.user_req_width;
+
+  // Change the width at an edge, while no transfer is in flight
+  if (user_width > 0) begin
+    wait_ready();
+    vif.ar_if.set_user_req_width(user_width - 1);
+  end
+  for (int unsigned i = 0; i < num; i++) begin
+    axi_transfer_seq     seq;
+    axi_single_write_seq wr_seq;
+    axi_single_read_seq  rd_seq;
+
+    case (i % 3)
+      0: begin
+        seq = axi_transfer_seq::type_id::create("seq");
+      end
+      1: begin
+        wr_seq = axi_single_write_seq::type_id::create("wr_seq");
+        seq    = wr_seq;
+      end
+      default: begin
+        rd_seq = axi_single_read_seq::type_id::create("rd_seq");
+        seq    = rd_seq;
+      end
+    endcase
+    seq.set_bus_properties(vif);
+    `DV_CHECK_RANDOMIZE_FATAL(seq)
+
+    // Compute each beat's last byte with pulp_axi equations, independently of the sequence
+    // constraints
+    for (int unsigned n = 0; n <= seq.m_req.m_len && cfg.m_addr_width < AxiMaxAddrWidth; n++) begin
+      addr_t       beat_addr;
+      int unsigned lower, upper;
+
+      beat_lanes(seq.m_req.m_addr, seq.m_req.m_size, seq.m_req.m_len, seq.m_req.m_burst,
+                 bus_bytes, n, beat_addr, lower, upper);
+      if (((beat_addr - beat_addr % bus_bytes + upper) >> cfg.m_addr_width) != 0) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"%0s at 0x%0h, AxLEN %0d, AxSIZE %0d: beat %0d has bytes past the ",
+                              "%0d bit address bus."},
+                             seq.get_type_name(), seq.m_req.m_addr, seq.m_req.m_len,
+                             seq.m_req.m_size, n, cfg.m_addr_width))
+      end
+    end
+
+    wait_ready();
+    seq.start(p_sequencer.m_mgr_sequencer);
+    if (!seq.has_full_transaction()) begin
+      `uvm_error(get_full_name(), $sformatf("%0s at 0x%0h did not complete.", seq.get_type_name(),
+                                            seq.m_req.m_addr))
+    end
+    record(seq);
+  end
+  if (user_width > 0) begin
+    @(posedge cfg.clk_rst_vif.clk);
+    vif.ar_if.set_user_req_width(user_width);
+  end
+
+  // Check rejection of an address past the bus maximum
+  if (cfg.m_addr_width < AxiMaxAddrWidth) begin
+    axi_single_read_seq seq = axi_single_read_seq::type_id::create("past_top_seq");
+
+    seq.set_bus_properties(vif);
+    `DV_CHECK_RANDOMIZE_FATAL(seq)
+    seq.m_req.m_addr = addr_t'(1) << cfg.m_addr_width;
+    `uvm_info(get_full_name(),
+              $sformatf({"Checking that the constraints reject a read at 0x%0h. The simulator may ",
+                         "report the randomize call that fails."}, seq.m_req.m_addr), UVM_LOW)
+    if (seq.randomize(null)) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("A read at 0x%0h met the constraints of a bus with %0d address bits.",
+                           seq.m_req.m_addr, cfg.m_addr_width))
+    end
+  end
+endtask : send_bus_seqs
 
 task axi_agent_base_vseq::random_txn();
   axi_transfer_seq seq;
@@ -195,6 +296,10 @@ task axi_agent_base_vseq::run_workers();
     end
   join
 endtask : run_workers
+
+function void axi_agent_base_vseq::need(string name, int unsigned n);
+  cfg.m_min_counts[name] = n;
+endfunction : need
 
 constraint axi_agent_base_vseq::num_trans_c {
   num_trans inside {[30:50]};

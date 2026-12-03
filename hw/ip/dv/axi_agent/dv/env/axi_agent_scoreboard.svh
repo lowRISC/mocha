@@ -4,8 +4,9 @@
 
 // AXI agent self-test scoreboard. Predict subordinate responses from accepted policies. Predict
 // read data from an independent byte memory built from writes. Compare manager and subordinate
-// observations per direction and ID, preserving same-ID order (AMBA AXI H.c A5.1). At test end,
-// compare subordinate memory and require every transaction to be complete and paired.
+// observations. Compare sequence results with manager observations per direction and ID,
+// preserving same-ID order (AMBA AXI H.c A5.1). At test end, compare subordinate memory and require
+// every transaction and record to be complete and paired.
 
 class axi_agent_scoreboard extends dv_base_scoreboard #(
     .CFG_T(axi_agent_env_cfg),
@@ -24,9 +25,16 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   uvm_tlm_analysis_fifo #(axi_mon_item) m_sub_txn_fifo;
   uvm_tlm_analysis_fifo #(axi_sub_txn)  m_sub_accept_fifo;
 
+  // Completed manager sequence records
+  uvm_tlm_analysis_fifo #(axi_agent_mgr_txn) m_mgr_driver_txn_fifo;
+
   // Requests at each end that have not completed, per direction (1 for writes) and ID, oldest first
   local axi_mon_item m_mgr_open[2][id_t][$];
   local axi_mon_item m_sub_open[2][id_t][$];
+
+  // Monitored transactions and sequence records waiting to be paired, per direction and ID
+  local axi_mon_item      m_mon_txns[2][id_t][$];
+  local axi_agent_mgr_txn m_drv_txns[2][id_t][$];
 
   // Unanswered subordinate acceptances per direction and ID
   local axi_sub_txn m_accepts[2][id_t][$];
@@ -50,7 +58,7 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
 
   // Class specific methods
 
-  // Return a scoreboard activity count by name
+  // Return a probe or scoreboard activity count by name (see axi_agent_probe_if)
   extern function int unsigned get_count(string name);
 
   extern local task process_mgr_requests();
@@ -58,6 +66,7 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local task process_sub_requests();
   extern local task process_sub_txns();
   extern local task process_sub_accepts();
+  extern local task process_mgr_driver_txns();
 
   extern local function void count(string name, int unsigned n = 1);
 
@@ -91,8 +100,15 @@ class axi_agent_scoreboard extends dv_base_scoreboard #(
   extern local function void pair_link(bit dir, id_t id);
   extern local function void compare_link(axi_mon_item mgr_item, axi_mon_item sub_item);
 
+  // Pair records with monitored transactions and compare them
+  extern local function void compare_mgr_driver_txns(bit dir, id_t id);
+  extern local function void compare_txn(axi_agent_mgr_txn txn, axi_mon_item item);
+
   // Compare what the bus wrote with what the subordinate agent holds
   extern local function void check_memory();
+
+  // Check that every W burst had its AW request and ended with WLAST
+  extern local function void check_w_matched();
 endclass : axi_agent_scoreboard
 
 
@@ -108,11 +124,14 @@ function void axi_agent_scoreboard::build_phase(uvm_phase phase);
   m_sub_request_fifo = new("m_sub_request_fifo", this);
   m_sub_txn_fifo     = new("m_sub_txn_fifo", this);
   m_sub_accept_fifo  = new("m_sub_accept_fifo", this);
+
+  m_mgr_driver_txn_fifo = new("m_mgr_driver_txn_fifo", this);
 endfunction : build_phase
 
 task axi_agent_scoreboard::run_phase(uvm_phase phase);
   fork
     super.run_phase(phase);
+    process_mgr_driver_txns();
     process_mgr_requests();
     process_mgr_txns();
     process_sub_requests();
@@ -185,6 +204,21 @@ task axi_agent_scoreboard::process_sub_accepts();
   end
 endtask : process_sub_accepts
 
+task axi_agent_scoreboard::process_mgr_driver_txns();
+  forever begin
+    axi_agent_mgr_txn txn;
+    id_t              id;
+
+    m_mgr_driver_txn_fifo.get(txn);
+    if (!cfg.en_scb || !txn.m_complete) begin
+      continue;
+    end
+    id = txn.m_req.m_id;
+    m_drv_txns[txn.m_is_write][id].push_back(txn);
+    compare_mgr_driver_txns(txn.m_is_write, id);
+  end
+endtask : process_mgr_driver_txns
+
 function void axi_agent_scoreboard::close_request(bit is_sub, axi_mon_item item);
   bit                dir = is_write(item);
   id_t               id = get_id(item);
@@ -243,6 +277,11 @@ function void axi_agent_scoreboard::on_mgr_txn(axi_mon_item item);
   close_request(1'b0, item);
   if (!cfg.en_scb) begin
     return;
+  end
+
+  if (cfg.m_mgr_records) begin
+    m_mon_txns[dir][id].push_back(item);
+    compare_mgr_driver_txns(dir, id);
   end
 
   m_link_mgr[dir][id].push_back(item);
@@ -494,6 +533,125 @@ function void axi_agent_scoreboard::compare_link(axi_mon_item mgr_item, axi_mon_
   end
 endfunction : compare_link
 
+function void axi_agent_scoreboard::compare_mgr_driver_txns(bit dir, id_t id);
+  while (m_mon_txns[dir].exists(id) && m_mon_txns[dir][id].size() > 0 &&
+         m_drv_txns[dir].exists(id) && m_drv_txns[dir][id].size() > 0) begin
+    compare_txn(m_drv_txns[dir][id].pop_front(), m_mon_txns[dir][id].pop_front());
+  end
+endfunction : compare_mgr_driver_txns
+
+function void axi_agent_scoreboard::compare_txn(axi_agent_mgr_txn txn, axi_mon_item item);
+  int unsigned                  bus_bytes = cfg.m_data_width / 8;
+  axi_txn_request_item          req = txn.m_req;
+  string                        what = txn.convert2string();
+  axi_mon_write_item            witem;
+  axi_mon_read_item             ritem;
+  int unsigned                  num_beats;
+
+  if (txn.m_is_write) begin
+    if (!$cast(witem, item)) begin
+      `uvm_fatal(get_full_name(), "A write record was paired with a monitored read.")
+    end
+    if (witem.m_awaddr !== req.m_addr || witem.m_awlen !== req.m_len ||
+        witem.m_awsize !== req.m_size || witem.m_awburst !== req.m_burst ||
+        witem.m_awlock !== req.m_lock || witem.m_awcache !== req.m_cache ||
+        witem.m_awprot !== req.m_prot || witem.m_awqos !== req.m_qos ||
+        witem.m_awregion !== req.m_region ||
+        (witem.m_awuser & low_bits(cfg.m_awuser_width)) !== req.m_user) begin
+      `uvm_error(get_full_name(), $sformatf("The manager sent %0s, but the bus carried %0s.", what,
+                                            witem.convert2string()))
+    end
+    num_beats = witem.m_wdata.size();
+    if (num_beats != txn.m_wdata.size()) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("The manager sent %0d W beats for %0s, but the bus carried %0d.",
+                           txn.m_wdata.size(), what, num_beats))
+      num_beats = 0;
+    end
+    // Sequence data has the beat's addressed byte least significant
+    for (int unsigned n = 0; n < num_beats; n++) begin
+      addr_t       beat_addr;
+      int unsigned lower, upper;
+
+      beat_lanes(req.m_addr, req.m_size, req.m_len, req.m_burst, bus_bytes, n, beat_addr, lower,
+                 upper);
+      for (int unsigned lane = 0; lane < bus_bytes; lane++) begin
+        bit       is_active = (lane >= lower && lane <= upper);
+        bit       exp_strb = is_active && txn.m_wstrb[n][lane - lower];
+        bit [7:0] exp_data = is_active ? txn.m_wdata[n][8 * (lane - lower) +: 8] : '0;
+
+        if (witem.m_wstrb[n][lane] !== exp_strb ||
+            (exp_strb && witem.m_wdata[n][8 * lane +: 8] !== exp_data)) begin
+          `uvm_error(get_full_name(),
+                     $sformatf("W beat %0d of %0s differs on lane %0d: strobe %0b data 0x%0h.", n,
+                               what, lane, witem.m_wstrb[n][lane],
+                               witem.m_wdata[n][8 * lane +: 8]))
+        end
+      end
+      if ((witem.m_wuser[n] & low_bits(cfg.m_wuser_width)) !== txn.m_wuser[n]) begin
+        `uvm_error(get_full_name(),
+                   $sformatf("W beat %0d of %0s carried WUSER 0x%0h, but the manager sent 0x%0h.",
+                             n, what, witem.m_wuser[n], txn.m_wuser[n]))
+      end
+    end
+    if (txn.m_rsps.size() != 1 || witem.m_bresp !== txn.m_rsps[0].m_resp ||
+        witem.m_bid !== txn.m_rsps[0].m_id || witem.m_buser !== txn.m_rsps[0].m_user) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("The manager got a different B response for %0s than the bus, %0s.",
+                           what, witem.convert2string()))
+    end
+    count("mgr_writes_matched");
+  end else begin
+    if (!$cast(ritem, item)) begin
+      `uvm_fatal(get_full_name(), "A read record was paired with a monitored write.")
+    end
+    if (ritem.m_araddr !== req.m_addr || ritem.m_arlen !== req.m_len ||
+        ritem.m_arsize !== req.m_size || ritem.m_arburst !== req.m_burst ||
+        ritem.m_arlock !== req.m_lock || ritem.m_arcache !== req.m_cache ||
+        ritem.m_arprot !== req.m_prot || ritem.m_arqos !== req.m_qos ||
+        ritem.m_arregion !== req.m_region ||
+        (ritem.m_aruser & low_bits(cfg.m_aruser_width)) !== req.m_user) begin
+      `uvm_error(get_full_name(), $sformatf("The manager sent %0s, but the bus carried %0s.", what,
+                                            ritem.convert2string()))
+    end
+    num_beats = ritem.m_rdata.size();
+    if (num_beats != txn.m_rsps.size()) begin
+      `uvm_error(get_full_name(),
+                 $sformatf("The manager got %0d R beats for %0s, but the bus carried %0d.",
+                           txn.m_rsps.size(), what, num_beats))
+      num_beats = 0;
+    end
+    for (int unsigned n = 0; n < num_beats; n++) begin
+      axi_txn_response_item rsp = txn.m_rsps[n];
+      addr_t                beat_addr;
+      int unsigned          lower, upper;
+
+      beat_lanes(req.m_addr, req.m_size, req.m_len, req.m_burst, bus_bytes, n, beat_addr, lower,
+                 upper);
+      if (ritem.m_rresp[n] !== rsp.m_resp || rsp.m_id !== req.m_id ||
+          rsp.m_last !== (n == num_beats - 1) ||
+          ritem.m_ruser[n] !== rsp.m_user) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"R beat %0d of %0s: the manager got ID 0x%0h RRESP %0d RLAST %0b ",
+                              "RUSER 0x%0h, but the bus carried RRESP %0d RUSER 0x%0h."},
+                             n, what, rsp.m_id, rsp.m_resp, rsp.m_last, rsp.m_user,
+                             ritem.m_rresp[n], ritem.m_ruser[n]))
+      end
+      // Error responses leave data unspecified (H.c A3.4.5)
+      for (int unsigned lane = lower; lane <= upper && ritem.m_rresp[n][1] === 1'b0; lane++) begin
+        if (ritem.m_rdata[n][8 * lane +: 8] !== rsp.m_rdata[8 * (lane - lower) +: 8]) begin
+          `uvm_error(get_full_name(),
+                     $sformatf({"R beat %0d of %0s: the manager got 0x%0h on lane %0d, but the ",
+                                "bus carried 0x%0h."},
+                               n, what, rsp.m_rdata[8 * (lane - lower) +: 8], lane,
+                               ritem.m_rdata[n][8 * lane +: 8]))
+        end
+      end
+    end
+    count("mgr_reads_matched");
+  end
+endfunction : compare_txn
+
 function void axi_agent_scoreboard::check_memory();
   axi_mem_model_t mem = cfg.m_sub_agent_cfg.m_mem;
 
@@ -523,7 +681,26 @@ function void axi_agent_scoreboard::check_memory();
 endfunction : check_memory
 
 function int unsigned axi_agent_scoreboard::get_count(string name);
-  return m_counts.exists(name) ? m_counts[name] : 0;
+  virtual axi_agent_probe_if probe = cfg.m_probe_vif;
+
+  if (m_counts.exists(name)) begin
+    return m_counts[name];
+  end
+  case (name)
+    "fixed_bursts":           return probe.m_fixed_bursts;
+    "incr_bursts":            return probe.m_incr_bursts;
+    "wrap_bursts":            return probe.m_wrap_bursts;
+    "narrow_bursts":          return probe.m_narrow_bursts;
+    "unaligned_bursts":       return probe.m_unaligned_bursts;
+    "bursts_to_4kb_boundary": return probe.m_bursts_to_4kb_boundary;
+    "exclusive_requests":     return probe.m_exclusive_requests;
+    "slverr_responses":       return probe.m_slverr_responses;
+    "decerr_responses":       return probe.m_decerr_responses;
+    "exokay_responses":       return probe.m_exokay_responses;
+    default: begin
+      return 0;
+    end
+  endcase
 endfunction : get_count
 
 function void axi_agent_scoreboard::check_phase(uvm_phase phase);
@@ -538,6 +715,7 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
   `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_sub_request_fifo)
   `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_mon_item, m_sub_txn_fifo)
   `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_sub_txn, m_sub_accept_fifo)
+  `DV_EOT_PRINT_TLM_FIFO_CONTENTS(axi_agent_mgr_txn, m_mgr_driver_txn_fifo)
 
   // Require all requests to complete with B or last R
   for (int dir = 0; dir < 2; dir++) begin
@@ -560,9 +738,27 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
       end
     end
   end
+  check_w_matched();
 
-  // Require all transactions and acceptances to be paired
+  // Require all records, transactions and acceptances to be paired
   for (int dir = 0; dir < 2; dir++) begin
+    foreach (m_mon_txns[dir][id]) begin
+      if (m_mon_txns[dir][id].size() > 0) begin
+        `uvm_error(get_full_name(),
+                   $sformatf({"%0d transactions with ID 0x%0h at the manager, starting with %0s, ",
+                              "have no record."},
+                             m_mon_txns[dir][id].size(), id,
+                             m_mon_txns[dir][id][0].convert2string()))
+      end
+    end
+    foreach (m_drv_txns[dir][id]) begin
+      if (m_drv_txns[dir][id].size() > 0) begin
+        `uvm_error(get_full_name(),
+                   $sformatf("%0d records with ID 0x%0h, starting with %0s, never matched the bus.",
+                             m_drv_txns[dir][id].size(), id,
+                             m_drv_txns[dir][id][0].convert2string()))
+      end
+    end
     foreach (m_link_mgr[dir][id]) begin
       if (m_link_mgr[dir][id].size() > 0) begin
         `uvm_error(get_full_name(),
@@ -603,11 +799,40 @@ function void axi_agent_scoreboard::check_phase(uvm_phase phase);
   if (cfg.en_scb_mem_chk) begin
     check_memory();
   end
+
+  // Check required activity
+  foreach (cfg.m_min_counts[name]) begin
+    if (get_count(name) < cfg.m_min_counts[name]) begin
+      `uvm_error(get_full_name(), $sformatf("%0s is %0d, but the test needs at least %0d.", name,
+                                            get_count(name), cfg.m_min_counts[name]))
+    end
+  end
 endfunction : check_phase
+
+function void axi_agent_scoreboard::check_w_matched();
+  virtual axi_agent_probe_if probe = cfg.m_probe_vif;
+
+  // W may come before its AW, but each W burst belongs to a write transaction (H.c A3.3). Reset
+  // drops both, so the probe counts from the last reset.
+  if (probe.m_w_bursts_since_reset != probe.m_aws_since_reset) begin
+    `uvm_error(get_full_name(),
+               $sformatf("%0s saw %0d AW requests and %0d W bursts since the last reset.",
+                         probe.m_path, probe.m_aws_since_reset, probe.m_w_bursts_since_reset))
+  end
+  if (probe.m_w_beats_open != 0) begin
+    `uvm_error(get_full_name(),
+               $sformatf("%0s ended with %0d W beats of a burst with no WLAST.", probe.m_path,
+                         probe.m_w_beats_open))
+  end
+endfunction : check_w_matched
 
 function void axi_agent_scoreboard::report_phase(uvm_phase phase);
   super.report_phase(phase);
 
+  foreach (cfg.m_min_counts[name]) begin
+    `uvm_info(get_full_name(), $sformatf("%0s is %0d (at least %0d)", name, get_count(name),
+                                         cfg.m_min_counts[name]), UVM_LOW)
+  end
   foreach (m_counts[name]) begin
     `uvm_info(get_full_name(), $sformatf("%0s is %0d", name, m_counts[name]), UVM_LOW)
   end

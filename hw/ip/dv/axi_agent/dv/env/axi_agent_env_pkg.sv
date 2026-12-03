@@ -41,6 +41,7 @@ package axi_agent_env_pkg;
   typedef dv_base_env_cov #(.CFG_T(axi_agent_env_cfg)) axi_agent_env_cov;
 
   `include "axi_agent_env_cfg.svh"
+  `include "axi_agent_mgr_txn.svh"
   `include "axi_agent_rand_req.svh"
   `include "axi_agent_virtual_sequencer.svh"
   `include "axi_agent_scoreboard.svh"

@@ -13,8 +13,10 @@ filesets:
       - lowrisc:mocha_dv:axi_agent:0.1
       - pulp-platform.org::axi
     files:
+      - axi_agent_probe_if.sv
       - axi_agent_env_pkg.sv
       - axi_agent_env_cfg.svh: {is_include_file: true}
+      - axi_agent_mgr_txn.svh: {is_include_file: true}
       - axi_agent_rand_req.svh: {is_include_file: true}
       - axi_agent_virtual_sequencer.svh: {is_include_file: true}
       - axi_agent_scoreboard.svh: {is_include_file: true}

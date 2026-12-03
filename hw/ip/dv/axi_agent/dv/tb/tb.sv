@@ -16,6 +16,38 @@ module tb;
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
 
+  // Probe every axi_if to check required bus activity
+  bind axi_if axi_agent_probe_if u_probe (
+    .clk_i     (clk_i             ),
+    .rst_ni    (rst_ni            ),
+    .awvalid   (aw_if.awvalid     ),
+    .awready   (aw_if.awready     ),
+    .awaddr    (aw_if.awaddr      ),
+    .awlen     (aw_if.awlen       ),
+    .awsize    (aw_if.awsize      ),
+    .awburst   (aw_if.awburst     ),
+    .awlock    (aw_if.awlock      ),
+    .wvalid    (w_if.wvalid       ),
+    .wready    (w_if.wready       ),
+    .wlast     (w_if.wlast        ),
+    .bvalid    (b_if.bvalid       ),
+    .bready    (b_if.bready       ),
+    .bresp     (b_if.bresp        ),
+    .arvalid   (ar_if.arvalid     ),
+    .arready   (ar_if.arready     ),
+    .araddr    (ar_if.araddr      ),
+    .arlen     (ar_if.arlen       ),
+    .arsize    (ar_if.arsize      ),
+    .arburst   (ar_if.arburst     ),
+    .arlock    (ar_if.arlock      ),
+    .rvalid    (r_if.rvalid       ),
+    .rready    (r_if.rready       ),
+    .rresp     (r_if.rresp        ),
+    .addr_width(aw_if.addr_width  ),
+    .data_width(w_if.data_width   ),
+    .is_lite   (is_lite           )
+  );
+
   wire agent_clk, agent_rst_n;
   clk_rst_if agent_clk_rst_if (.clk(agent_clk), .rst_n(agent_rst_n));
 
@@ -105,6 +137,8 @@ module tb;
     uvm_config_db#(virtual clk_rst_if)::set(null, "*.env*", "clk_rst_vif", agent_clk_rst_if);
     uvm_config_db#(axi_vif_t)::set(null, "*.env", "mgr_vif", u_agent_mgr_if);
     uvm_config_db#(axi_vif_t)::set(null, "*.env", "sub_vif", u_agent_sub_if);
+    uvm_config_db#(virtual axi_agent_probe_if)::set(null, "*.env", "probe_vif",
+                                                    u_agent_mgr_if.u_probe);
 
     $timeformat(-12, 0, " ps", 12);
     run_test();

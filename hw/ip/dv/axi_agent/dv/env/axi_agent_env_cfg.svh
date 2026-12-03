@@ -16,11 +16,26 @@ class axi_agent_env_cfg extends dv_base_env_cfg;
 
   // Manager and subordinate bus properties, copied from interfaces by axi_agent_env. m_id_width and
   // m_user_width are the narrower of the AW and AR widths, which random requests fit.
+  int unsigned m_addr_width;
   int unsigned m_data_width;
   int unsigned m_id_width;
   int unsigned m_user_width;
+  int unsigned m_awuser_width;
+  int unsigned m_aruser_width;
+  int unsigned m_wuser_width;
+  int unsigned m_buser_width;
+  int unsigned m_ruser_width;
   int unsigned m_sub_buser_width;
   int unsigned m_sub_ruser_width;
+
+  // Expect a sequence record for every manager transfer (disabled for direct channel sequences)
+  bit m_mgr_records = 1'b1;
+
+  // Minimum activity counts checked in check_phase (see axi_agent_scoreboard::get_count)
+  int unsigned m_min_counts[string];
+
+  // The probe on the bus
+  virtual axi_agent_probe_if m_probe_vif;
 
   // Randomize idle payload policy per run unless +axi_drive_x_when_idle fixes it (see
   // axi_if::drive_x_when_idle)
