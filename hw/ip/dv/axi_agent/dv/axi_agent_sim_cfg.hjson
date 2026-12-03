@@ -32,6 +32,26 @@
       name: axi_agent_smoke
       uvm_test_seq: axi_agent_smoke_vseq
     }
+    {
+      name: axi_agent_wide_bus
+      uvm_test_seq: axi_agent_smoke_vseq
+      run_opts: ["+axi_data_width=128"]
+    }
+    {
+      name: axi_agent_widest_bus
+      uvm_test_seq: axi_agent_smoke_vseq
+      run_opts: ["+axi_data_width=1024"]
+    }
+    {
+      name: axi_agent_narrow_id
+      uvm_test_seq: axi_agent_smoke_vseq
+      run_opts: ["+axi_data_width=32", "+axi_id_width=2"]
+    }
+    {
+      name: axi_agent_narrow_addr
+      uvm_test_seq: axi_agent_smoke_vseq
+      run_opts: ["+axi_addr_width=12"]
+    }
   ]
 
   regressions: [
@@ -43,6 +63,10 @@
       name: all
       tests: [
         "axi_agent_smoke",
+        "axi_agent_wide_bus",
+        "axi_agent_widest_bus",
+        "axi_agent_narrow_id",
+        "axi_agent_narrow_addr",
       ]
     }
   ]

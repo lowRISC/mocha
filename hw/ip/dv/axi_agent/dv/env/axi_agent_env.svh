@@ -53,6 +53,14 @@ function void axi_agent_env::build_phase(uvm_phase phase);
   cfg.m_sub_buser_width = sub_vif.b_if.user_resp_width;
   cfg.m_sub_ruser_width = sub_vif.r_if.user_data_width + sub_vif.r_if.user_resp_width;
 
+  // Fit the traffic window to the address width
+  if (mgr_vif.aw_if.addr_width < 32) begin
+    bit [AxiMaxAddrWidth-1:0] space = AxiMaxAddrWidth'(1) << mgr_vif.aw_if.addr_width;
+
+    cfg.m_addr_lo = 0;
+    cfg.m_addr_hi = ((space < AxiWinBytes) ? space : AxiWinBytes) - 1;
+  end
+
   if (sub_vif.w_if.data_width !== mgr_vif.w_if.data_width ||
       sub_vif.aw_if.id_w_width !== mgr_vif.aw_if.id_w_width ||
       sub_vif.ar_if.id_r_width !== mgr_vif.ar_if.id_r_width ||
