@@ -12,6 +12,7 @@ filesets:
 
   files_dv:
     depend:
+      - lowrisc:mocha_dv:sw_dv:0.1
       - lowrisc:mocha_dv:sim_sram_axi:0.1
       - lowrisc:mocha_dv:sim_dram_axi:0.1
       - lowrisc:mocha_dv:axi_driver_to_cva6_bridge:0.1

@@ -118,7 +118,7 @@ Because simulating the CPU boot ROM process is slow, we load the software binary
 
 To facilitate interactions between the Software and the DV environment, we utilize the **`sim_sram_axi`** module.
 
-For more details, see: [sim_sram_axi/README.md](./sim_sram_axi/README.md)
+For more details, see: [common/sim_sram_axi/README.md](./common/sim_sram_axi/README.md)
 
 ### Mechanism
 
@@ -137,6 +137,34 @@ For more details, see: [sim_sram_axi/README.md](./sim_sram_axi/README.md)
   At build time, `util/build_sw_collateral_for_sim.py` invokes `extract_sw_logs.py` on the firmware ELF to produce a `<name>.logs.txt` database mapping each struct address to its decoded fields.
   At simulation time, `sw_logger_if` intercepts the write, looks up the struct address in the database, substitutes the arguments into the format string, and prints the fully formatted message to the simulation log.
   This bypasses the slowness of the UART peripheral and requires no string formatting on the CPU.
+
+## Verilator testbench
+
+`verilator/top_chip_verilator.sv` is a second, non-UVM top over the same DUT, driven by the DPI models in `hw/vendor/lowrisc_ip/dv/verilator` rather than by UVM agents.
+It is what the software CI runs: `nix run .#ci -- verilator-test` builds the model and the software, then runs every `sim_verilator` ctest.
+
+The two tops share the SW-DV window, so a software test that talks to the testbench behaves the same in both:
+
+| | UVM (`tb/tb.sv`) | Verilator (`verilator/top_chip_verilator.sv`) |
+|---|---|---|
+| Window offsets | `sw_dv_pkg` | `sw_dv_pkg` |
+| `hw_id` | `HwIdSimUvm` | `HwIdSimVerilator` |
+| Test status | `sw_test_status_if` bound to `sim_sram_axi_if` | the same interface, instantiated rather than bound |
+| SW log | `sw_logger_if` bound to `sim_sram_axi_if` | `sw_dv_log_dpi` plus the C++ decoder in `verilator/sw_dv_dpi.cc` |
+| Window checks | `AddrUpperBitsZero_A`, `DataUpperBitsZero_A`, `DataLowWordStrobed_A` in `sim_sram_axi_if` | none, `prim_assert` macros are empty under Verilator |
+| Verdict | `uvm_error`/`uvm_fatal` fail the test | a failing verdict aborts the run, and a `DV_LOG_ERROR` makes it exit non-zero |
+
+`bind` is not used in the Verilator top because Verilator segfaults on a bound interface when tracing is enabled (verilator#3951), so the monitors are instantiated and wired by hand.
+
+The log decoder needs the firmware ELF, which the runner passes with `-E`; it reads the `log_fields_t` entries out of `.logs.fields` directly and needs no `.logs.txt` database.
+It understands the plain rv64 and the CHERI purecap layouts, resolving the `file` and `format` capabilities of a purecap image through `__cap_relocs`.
+
+A `DV_LOG_ERROR` or `DV_LOG_FATAL` fails the run, so a software test can report a problem through the log alone and still be caught by CI.
+A failing test status already aborted the run before this change, because `sw_test_status_if` reports it with `$error` and Verilator turns that into a `$stop`.
+What CI was missing is the output: `util/verilator_runner.sh` used to send stdout to `/dev/null`, so a failing test gave nothing to look at.
+It no longer does, and ctest prints the output of failing tests only.
+
+The peripheral models are not the same on both sides, and here Verilator is ahead: it drives JTAG (`jtagdpi`), the SPI device (`spidpi`), an SD card on the SPI host (`spidevicedpi`) and an AS621x temperature sensor on I2C (`i2cdpi`), where the UVM top still ties SPI and JTAG off.
 
 ## Simulation commands
 

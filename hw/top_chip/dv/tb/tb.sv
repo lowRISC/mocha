@@ -318,28 +318,21 @@ module tb;
 
   // Bind the SW test status interface directly to the sim SRAM interface.
   bind `SIM_SRAM_IF sw_test_status_if u_sw_test_status_if (
-    .addr     (req.aw.addr[31:0]),  // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
-    .data     (req.w.data[15:0]),   // Test status is 16-bits wide
+    .addr     (wr_addr[31:0]),  // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
+    .data     (wr_data[15:0]),  // Test status is 16-bits wide
     .fetch_en (1'b0), // use constant, as there is no pwrmgr-provided CPU fetch enable signal
     .*
   );
 
   // Bind the SW logger interface directly to the sim SRAM interface.
   bind `SIM_SRAM_IF sw_logger_if u_sw_logger_if (
-    .addr (req.aw.addr[31:0]), // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
-    .data (req.w.data[31:0]),  // Log data is 32-bits wide (see DataUpperBitsZero_A)
+    .addr (wr_addr[31:0]), // Only lower 32-bits is enough (see AddrUpperBitsZero_A)
+    .data (wr_data[31:0]), // Log data is 32-bits wide (see DataUpperBitsZero_A)
     .*
   );
 
-  // Check that signals going into sw_test_status_if and sw_logger_if are always less 32-bits wide
-  `ASSERT(AddrUpperBitsZero_A,
-    `SIM_SRAM_IF.req.aw_valid |-> (`SIM_SRAM_IF.req.aw.addr[top_pkg::AxiAddrWidth-1:32] == 0),
-    `SIM_SRAM_IF.clk_i, !`SIM_SRAM_IF.rst_ni)
-
-  `ASSERT(DataUpperBitsZero_A,
-    `SIM_SRAM_IF.req.w_valid |-> (`SIM_SRAM_IF.req.w.strb[top_pkg::AxiStrbWidth-1:4] == 0),
-    `SIM_SRAM_IF.clk_i, !`SIM_SRAM_IF.rst_ni)
-
+  // The checks on what reaches sw_test_status_if and sw_logger_if live in sim_sram_axi_if, next to
+  // the signals they check.
   `ASSERT_INIT(AddrSwDv_A, $size(SW_DV_START_ADDR) == 32)
 
   // ------ Initialisation ------

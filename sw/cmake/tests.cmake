@@ -50,10 +50,16 @@ function(mocha_add_verilator_test)
     set(TEST ${arg_NAME}_sim_verilator)
 
     add_test(
-        NAME ${NAME}_sim_verilator
+        NAME ${TEST}
         COMMAND ${PROJECT_SOURCE_DIR}/../util/verilator_runner.sh -r $<TARGET_FILE:${arg_ROM}>_scrambled.vmem -E ${arg_NAME}
     )
     set_tests_properties(${TEST} PROPERTIES TIMEOUT ${arg_TIMEOUT})
+    # A DV_LOG_ERROR or DV_LOG_FATAL from the software fails the run through the simulator exit
+    # status already; matching on the log line as well keeps the reason visible in the ctest
+    # summary. "no log entry" is how a broken SW-DV log database shows up: the software wrote to
+    # the log address but the decoder could not find the matching .logs.fields entry.
+    set_tests_properties(${TEST} PROPERTIES FAIL_REGULAR_EXPRESSION
+        "SW_LOG_ERROR;SW_LOG_FATAL;SW logger: no log entry")
 endfunction()
 
 function(mocha_add_fpga_test)

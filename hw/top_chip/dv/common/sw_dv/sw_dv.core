@@ -1,0 +1,19 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:sw_dv:0.1"
+description: "SW-DV window layout shared by the UVM and Verilator testbenches."
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:mocha:top_chip_system
+    files:
+      - sw_dv_pkg.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
