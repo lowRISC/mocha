@@ -122,6 +122,8 @@ module tb;
   `AXI_MON_SUB(u_axi_mon_restofchip, top_pkg::RestOfChip, "m_sub_axi_RestOfChip");
   `AXI_MON_SUB(u_axi_mon_tlcrossbar, top_pkg::TlCrossbar, "m_sub_axi_TlCrossbar");
   `AXI_MON_SUB(u_axi_mon_dram,       top_pkg::DRAM,       "m_sub_axi_DRAM");
+  // No agent takes this tap, so only the AXI protocol assertions use it
+  `AXI_MON_SUB(u_axi_mon_swdvwindow, top_pkg::SwDvWindow, "m_sub_axi_SwDvWindow");
 
   `undef AXI_MON_MGR
   `undef AXI_MON_SUB

@@ -33,7 +33,7 @@ What it checks, for each matched pair:
 
 What it deliberately ignores:
 
-* **The `sim_sw_dv_window` range.** This is a simulation-only sink with no subordinate tap, so
+* **The `sim_sw_dv_window` range.** This is a simulation-only sink and no agent takes its tap, so
   nothing ever arrives to match against a manager access.
 * **Unmapped accesses.** No address rule matches, so the crossbar answers from its own error
   subordinate and the transaction never reaches a tap. CVA6 speculatively fetching past a mapped
@@ -55,6 +55,14 @@ run phase. Two failures come out of this and are worth recognising:
 
 Leftovers at the end of the run are reported as `SCB_DRAIN_DROP` (a manager request that no
 subordinate ever answered) or `SCB_DRAIN_ERROR` (a subordinate response with no manager request).
+
+## AXI Protocol Assertions
+
+Every test also checks the AXI protocol on each port of the crossbar, the SW-DV window included.
+Each tap holds an `axi_if`, and `tb_cfg` elaborates the bind modules that add the AXI agent's manager and subordinate assertions to every `axi_if`.
+On a host port they check the host as manager and the crossbar as subordinate.
+On a device port they check the crossbar as manager and the device as subordinate.
+The [AXI agent README](../../ip/dv/axi_agent/README.md#protocol-assertions) lists the checks and their settings.
 
 ## Replacing CVA6 with an AXI driver
 

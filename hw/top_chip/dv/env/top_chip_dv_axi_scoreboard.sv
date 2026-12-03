@@ -11,7 +11,7 @@ class top_chip_dv_axi_scoreboard extends uvm_scoreboard;
   axi_addr_range_t mem_map[$];
   string           default_subordinate_id = "INTERNAL_XBAR_DEFAULT";
 
-  // The sw_dv window is a simulation-only sink so there is no subordinate tap on it and
+  // The sw_dv window is a simulation-only sink and no agent takes its subordinate tap, so
   // nothing will ever arrive to match a manager access. It is excluded from routing comparison.
   string           sw_dv_window_id = "sim_sw_dv_window";
 
