@@ -393,6 +393,27 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: tagctrl_smoke
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["tag_controller_smoketest_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/tag_controller_smoketest_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: tagctrl_smoke_cheri
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["tag_controller_smoketest_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/tag_controller_smoketest_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: tagctrl_tag_test_cheri
+      uvm_test_seq: top_chip_dv_base_vseq
+      sw_images: ["tag_controller_tag_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/tag_controller_tag_test_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: entropy_src_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["entropy_src_smoketest_vanilla:5" "bootrom:5"]
@@ -487,6 +508,8 @@
         "mailbox_smoke_cheri",
         "axi_sram_smoke",
         "axi_sram_smoke_cheri",
+        "tagctrl_smoke",
+        "tagctrl_smoke_cheri",
         "rom_ctrl_smoke",
         "rom_ctrl_smoke_cheri",
         "rstmgr_smoke",
@@ -618,6 +641,14 @@
         "axi_sram_tag_test_cheri",
         "axi_sram_tag_reset_test",
         "axi_sram_tag_reset_test_cheri"
+      ]
+    }
+    {
+      name: tagctrl
+      tests: [
+        "tagctrl_smoke",
+        "tagctrl_smoke_cheri",
+        "tagctrl_tag_test_cheri"
       ]
     }
     {
