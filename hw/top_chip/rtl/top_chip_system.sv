@@ -889,7 +889,8 @@ module top_chip_system #(
     .RngBusBitSelWidth     ( top_pkg::EntropySrcRngBusBitSelWidth     ),
     .HealthTestWindowWidth ( top_pkg::EntropySrcHealthTestWindowWidth ),
     .EsFifoDepth           ( top_pkg::EntropySrcEsFifoDepth           ),
-    .DistrFifoDepth        ( top_pkg::EntropySrcDistrFifoDepth        )
+    .DistrFifoDepth        ( top_pkg::EntropySrcDistrFifoDepth        ),
+    .Stub                  ( top_pkg::EntropySrcStub                  )
   ) u_entropy_src (
     .clk_i  (clkmgr_clocks.clk_io_infra),
     .rst_ni (rstmgr_resets.rst_io_n[rstmgr_pkg::DomainMainSel]),
