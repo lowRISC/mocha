@@ -1,5 +1,5 @@
 This file lists the module instantiations within CVA6-CHERI and their clock and reset connections.
-Each module instantiation is listed as <instance_name> <module_name> <clk connection> <rst connection>.
+Each module instantiation is listed as `<instance_name>` `<module_name>` `<clk connection>` `<rst connection>`.
 Each instantiation is then followed by the signal names of the clock and reset given in the module interface.
 Note that this map is for the configuration used within mocha: [cv64a6_imafdczcheri_sv39_hpdcache_wb_config_pkg][cva6-cheri-config].
 The tree is terminated by the following possibilities:

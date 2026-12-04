@@ -1,0 +1,14 @@
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+[book]
+title = "Mocha Documentation"
+src = "doc"
+language = "en"
+
+[output.html]
+site-url = "/book/"
+git-repository-url = "https://github.com/lowRISC/mocha"
+additional-css = ["docs-theme/custom.css"]
+additional-js = ["docs-theme/site-link.js"]
