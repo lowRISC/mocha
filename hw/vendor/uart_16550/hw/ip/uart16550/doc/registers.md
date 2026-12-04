@@ -1,6 +1,8 @@
 # UART 16550 registers
 
 All standard 16550 registers are implemented and accessible at the least significant byte of consecutive 4-byte words. Writes to the more significant 3 bytes are ignored and reads from these 3 bytes return 0.
+A write with `a_mask[0]` clear changes no register.
+A read with `a_mask[0]` clear returns 0 on the least significant byte and has no other effect.
 The register map has a size of 32 bytes and wraps every 32 bytes.
 Accesses with a non-zero `a_address[1:0]` return an error.
 
