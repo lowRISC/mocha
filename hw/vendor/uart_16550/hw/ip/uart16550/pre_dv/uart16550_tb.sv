@@ -78,52 +78,58 @@ initial begin
 
 
   // Fixed register tests
-  uart_req(.is_wr(1), .a(0), .data_in(32'hFE45AB01), .exp_data_out(32'hFFFFFFFF)); // Reg 0 wr FE45AB01
-  uart_req(.is_wr(0), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 0 rd
-  uart_req(.is_wr(0), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 1 rd
-  uart_req(.is_wr(1), .a(1), .data_in(32'hFE120005), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr FE120005
-  uart_req(.is_wr(0), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000005)); // Reg 1 rd
-  uart_req(.is_wr(1), .a(1), .data_in(32'h44EEFF0A), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 44EEFF0A
-  uart_req(.is_wr(0), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000000A)); // Reg 1 rd
-  uart_req(.is_wr(1), .a(1), .data_in(32'h00000000), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 00000000
-  uart_req(.is_wr(0), .a(2), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000001)); // Reg 2 rd
-  uart_req(.is_wr(1), .a(2), .data_in(32'hFFFF0087), .exp_data_out(32'hFFFFFFFF)); // Reg 2 wr FFFF0087
-  uart_req(.is_wr(0), .a(2), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000C1)); // Reg 2 rd
-  uart_req(.is_wr(0), .a(3), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000013)); // Reg 3 rd
-  uart_req(.is_wr(1), .a(3), .data_in(32'hFFFF00FC), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr FFFF00FC
-  uart_req(.is_wr(0), .a(3), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000DB)); // Reg 3 rd
-  uart_req(.is_wr(1), .a(3), .data_in(32'h00000000), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr 00000000
-  uart_req(.is_wr(0), .a(3), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000003)); // Reg 3 rd
-  uart_req(.is_wr(0), .a(4), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 4 rd
-  uart_req(.is_wr(1), .a(4), .data_in(32'hDDDDDD5A), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr DDDDDD5A
-  uart_req(.is_wr(0), .a(4), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000001A)); // Reg 4 rd
-  uart_req(.is_wr(1), .a(4), .data_in(32'hBBBBBBA5), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr BBBBBBA5
-  uart_req(.is_wr(0), .a(4), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000005)); // Reg 4 rd
-  uart_req(.is_wr(1), .a(5), .data_in(32'hFFFFAA55), .exp_data_out(32'hFFFFFFFF)); // Reg 5 wr FFFFAA55
-  uart_req(.is_wr(0), .a(5), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000060)); // Reg 5 rd
-  uart_req(.is_wr(0), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 6 rd
-  uart_req(.is_wr(1), .a(4), .data_in(32'hFFFF0015), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr FFFF0015
-  uart_req(.is_wr(0), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000060)); // Reg 6 rd
-  uart_req(.is_wr(1), .a(4), .data_in(32'hFFFF001B), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr FFFF001B
-  uart_req(.is_wr(0), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000B0)); // Reg 6 rd
-  uart_req(.is_wr(1), .a(4), .data_in(32'hFFFF000F), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr FFFF000F
-  uart_req(.is_wr(0), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 6 rd
-  uart_req(.is_wr(0), .a(7), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 7 rd
-  uart_req(.is_wr(1), .a(7), .data_in(32'hABCDEF5A), .exp_data_out(32'hFFFFFFFF)); // Reg 7 wr ABCDEF5A
-  uart_req(.is_wr(0), .a(7), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000005A)); // Reg 7 rd
-  uart_req(.is_wr(1), .a(7), .data_in(32'hFC5612A5), .exp_data_out(32'hFFFFFFFF)); // Reg 7 wr FC5612A5
-  uart_req(.is_wr(0), .a(7), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000A5)); // Reg 7 rd
-  uart_req(.is_wr(1), .a(1), .data_in(32'h44EEFF0A), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 44EEFF0A
-  uart_req(.is_wr(1), .a(3), .data_in(32'h00000080), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr 00000080
-  uart_req(.is_wr(0), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 0 rd
-  uart_req(.is_wr(0), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 1 rd
-  uart_req(.is_wr(1), .a(0), .data_in(32'h9AB5EEAB), .exp_data_out(32'hFFFFFFFF)); // Reg 0 wr 9AB5EEAB
-  uart_req(.is_wr(1), .a(1), .data_in(32'h3CBE0191), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 3CBE0191
-  uart_req(.is_wr(0), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000AB)); // Reg 0 rd
-  uart_req(.is_wr(0), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000091)); // Reg 1 rd
-  uart_req(.is_wr(1), .a(3), .data_in(32'h00000000), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr 00000000
-  uart_req(.is_wr(0), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 0 rd
-  uart_req(.is_wr(0), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000000A)); // Reg 1 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(0), .data_in(32'hFE45AB01), .exp_data_out(32'hFFFFFFFF)); // Reg 0 wr FE45AB01
+  uart_req(.is_wr(0), .byte_en(1), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 0 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 1 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(1), .data_in(32'hFE120005), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr FE120005
+  uart_req(.is_wr(0), .byte_en(1), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000005)); // Reg 1 rd
+  // Reg 1 wr 00000000, byte 0 disabled, all of these requests should be ignored
+  repeat(10) uart_req(.is_wr(1), .byte_en(0), .a(1), .data_in(32'h00000000), .exp_data_out(32'hFFFFFFFF));
+  uart_req(.is_wr(0), .byte_en(1), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000005)); // Reg 1 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(1), .data_in(32'h44EEFF0A), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 44EEFF0A
+  uart_req(.is_wr(0), .byte_en(1), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000000A)); // Reg 1 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(1), .data_in(32'h00000000), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 00000000
+  uart_req(.is_wr(0), .byte_en(1), .a(2), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000001)); // Reg 2 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(2), .data_in(32'hFFFF0087), .exp_data_out(32'hFFFFFFFF)); // Reg 2 wr FFFF0087
+  uart_req(.is_wr(0), .byte_en(1), .a(2), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000C1)); // Reg 2 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(3), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000013)); // Reg 3 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(3), .data_in(32'hFFFF00FC), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr FFFF00FC
+  uart_req(.is_wr(0), .byte_en(1), .a(3), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000DB)); // Reg 3 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(3), .data_in(32'h00000000), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr 00000000
+  uart_req(.is_wr(0), .byte_en(1), .a(3), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000003)); // Reg 3 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(4), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 4 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(4), .data_in(32'hDDDDDD5A), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr DDDDDD5A
+  uart_req(.is_wr(0), .byte_en(1), .a(4), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000001A)); // Reg 4 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(4), .data_in(32'hBBBBBBA5), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr BBBBBBA5
+  uart_req(.is_wr(0), .byte_en(1), .a(4), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000005)); // Reg 4 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(5), .data_in(32'hFFFFAA55), .exp_data_out(32'hFFFFFFFF)); // Reg 5 wr FFFFAA55
+  uart_req(.is_wr(0), .byte_en(1), .a(5), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000060)); // Reg 5 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 6 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(4), .data_in(32'hFFFF0015), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr FFFF0015
+  uart_req(.is_wr(0), .byte_en(1), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000060)); // Reg 6 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(4), .data_in(32'hFFFF001B), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr FFFF001B
+  uart_req(.is_wr(0), .byte_en(1), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000B0)); // Reg 6 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(4), .data_in(32'hFFFF000F), .exp_data_out(32'hFFFFFFFF)); // Reg 4 wr FFFF000F
+  uart_req(.is_wr(0), .byte_en(1), .a(6), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 6 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(7), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 7 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(7), .data_in(32'hABCDEF5A), .exp_data_out(32'hFFFFFFFF)); // Reg 7 wr ABCDEF5A
+  uart_req(.is_wr(0), .byte_en(1), .a(7), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000005A)); // Reg 7 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(7), .data_in(32'hFC5612A5), .exp_data_out(32'hFFFFFFFF)); // Reg 7 wr FC5612A5
+  uart_req(.is_wr(0), .byte_en(1), .a(7), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000A5)); // Reg 7 rd
+  // Reg 7 wr 0000003C, byte 0 disabled, all of these requests should be ignored
+  repeat(10) uart_req(.is_wr(1), .byte_en(0), .a(7), .data_in(32'h0000003C), .exp_data_out(32'hFFFFFFFF));
+  uart_req(.is_wr(0), .byte_en(1), .a(7), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000A5)); // Reg 7 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(1), .data_in(32'h44EEFF0A), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 44EEFF0A
+  uart_req(.is_wr(1), .byte_en(1), .a(3), .data_in(32'h00000080), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr 00000080
+  uart_req(.is_wr(0), .byte_en(1), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 0 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 1 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(0), .data_in(32'h9AB5EEAB), .exp_data_out(32'hFFFFFFFF)); // Reg 0 wr 9AB5EEAB
+  uart_req(.is_wr(1), .byte_en(1), .a(1), .data_in(32'h3CBE0191), .exp_data_out(32'hFFFFFFFF)); // Reg 1 wr 3CBE0191
+  uart_req(.is_wr(0), .byte_en(1), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h000000AB)); // Reg 0 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000091)); // Reg 1 rd
+  uart_req(.is_wr(1), .byte_en(1), .a(3), .data_in(32'h00000000), .exp_data_out(32'hFFFFFFFF)); // Reg 3 wr 00000000
+  uart_req(.is_wr(0), .byte_en(1), .a(0), .data_in(32'hFFFFEEEE), .exp_data_out(32'h00000000)); // Reg 0 rd
+  uart_req(.is_wr(0), .byte_en(1), .a(1), .data_in(32'hFFFFEEEE), .exp_data_out(32'h0000000A)); // Reg 1 rd
 
 
   repeat(10) @(posedge clk);
@@ -139,6 +145,7 @@ end
 // Task to make TL-UL access to uart16550
 task uart_req(
   input logic                      is_wr,
+  input logic                      byte_en,
   input logic [3-1:0]              a,
   input logic [top_pkg::TL_DW-1:0] data_in,
   input logic [top_pkg::TL_DW-1:0] exp_data_out
@@ -149,6 +156,22 @@ tlul_pkg::tl_d_op_e         exp_d_opcode;
 logic [top_pkg::TL_AIW-1:0] exp_d_source;
 
 begin
+  // Generate byte enable mask
+  if (byte_en) begin
+    if ($urandom_range(1) == 1) begin
+      // Full write with byte 0 enabled
+      req_tl_h2d.a_mask = '1;
+    end else begin
+      // Partial write with byte 0 enabled
+      req_tl_h2d.a_mask    = top_pkg::TL_DBW'($urandom());
+      req_tl_h2d.a_mask[0] = 1'b1;
+    end
+  end else begin
+    // Partial write wih byte 0 disabled
+    req_tl_h2d.a_mask    = top_pkg::TL_DBW'($urandom());
+    req_tl_h2d.a_mask[0] = 1'b0;
+  end
+
   // Set expected device opcode
   if (is_wr) begin
     exp_d_opcode = tlul_pkg::AccessAck;
@@ -162,8 +185,10 @@ begin
   // Send request
   @(posedge clk);
   req_tl_h2d.a_valid   = 1;
-  if (is_wr) begin
+  if (is_wr && req_tl_h2d.a_mask == '1) begin
     req_tl_h2d.a_opcode  = tlul_pkg::PutFullData;
+  end else if (is_wr) begin
+    req_tl_h2d.a_opcode  = tlul_pkg::PutPartialData;
   end else begin
     req_tl_h2d.a_opcode  = tlul_pkg::Get;
   end
@@ -173,7 +198,6 @@ begin
   req_tl_h2d.a_address                               = $urandom(); // Unused address bits are randomised
   req_tl_h2d.a_address[0 +: $clog2(top_pkg::TL_DBW)] = '0;  // Address is word aligned
   req_tl_h2d.a_address[$clog2(top_pkg::TL_DBW) +: 3] = a;   // Register ID
-  req_tl_h2d.a_mask    = 4'hF;
   req_tl_h2d.a_data    = data_in;
   req_tl_h2d.a_user    = '{
     rsvd: '0,

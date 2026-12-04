@@ -71,7 +71,8 @@ module uart16550_translate(
     DLReqSt      = 10'h1B,
     DLReqWaitSt  = 10'h1C,
     DLRespSt     = 10'h1D,
-    ErrorRespSt  = 10'h1E
+    ErrorRespSt  = 10'h1E,
+    IgnoreRespSt = 10'h1F
   } state_e;
 
   state_e state_d, state_q;
@@ -193,8 +194,12 @@ module uart16550_translate(
           req_mask_d = host_tl_i.a_mask;
           req_source_d = host_tl_i.a_source;
 
+          // Reset step register
           req_step_d = 2'h0;
+        end
 
+        if (host_tl_i.a_valid && host_tl_i.a_mask[0]) begin
+          // Valid request and byte is enabled
           // Decode request
           unique case (host_tl_i.a_address[4:0])
             'h0: begin
@@ -272,6 +277,10 @@ module uart16550_translate(
             end
             default: state_d = ErrorRespSt; // Unsupported address
           endcase
+        end else if (host_tl_i.a_valid) begin
+          // Valid request and byte is disabled
+          // Perform no operation and return successful response
+          state_d = IgnoreRespSt;
         end
       end
       // RBR read: send request to UART
@@ -952,6 +961,21 @@ module uart16550_translate(
         end else begin
           host_tl_d2h_pre.d_error = resp_error_q;
         end
+
+        if (host_tl_i.d_ready) begin
+          state_d = IdleSt;
+        end
+      end
+      // Send response to host after no operation
+      IgnoreRespSt: begin
+        host_tl_d2h_pre.d_valid = 1'b1;
+        if (req_opcode_q == tlul_pkg::Get) begin
+          host_tl_d2h_pre.d_opcode = tlul_pkg::AccessAckData;
+        end else begin
+          host_tl_d2h_pre.d_opcode = tlul_pkg::AccessAck;
+        end
+        host_tl_d2h_pre.d_data  = '1;
+        host_tl_d2h_pre.d_error = 1'b0;
 
         if (host_tl_i.d_ready) begin
           state_d = IdleSt;
