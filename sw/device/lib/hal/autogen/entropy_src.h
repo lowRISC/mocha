@@ -164,7 +164,7 @@ typedef struct [[gnu::aligned(4)]] {
 } entropy_src_alert_summary_fail_counts;
 
 typedef struct [[gnu::aligned(4)]] {
-    uint32_t : 3;
+    uint32_t : 4;
     uint32_t repcnt_fail_count : 4;
     uint32_t adaptp_hi_fail_count : 4;
     uint32_t adaptp_lo_fail_count : 4;
