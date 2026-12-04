@@ -1,0 +1,20 @@
+/* Copyright lowRISC and contributors (COSMIC project).
+ * Licensed under the Apache License, Version 2.0, see LICENSE for details.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.site-back-link {
+    display: block;
+    padding: 0.6rem 1rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.85em;
+    color: var(--sidebar-fg, #aaa);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--sidebar-fg, #aaa) 30%, transparent);
+    opacity: 0.85;
+}
+
+.site-back-link:hover {
+    opacity: 1;
+    text-decoration: underline;
+}
