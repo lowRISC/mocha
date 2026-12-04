@@ -24,7 +24,10 @@ module riscv_debug_module_tb (
   output logic ndmreset_req_o,
   input  logic ndmreset_ack_i,
 
-  output logic debug_req_o
+  output logic debug_req_o,
+
+  input  logic testmode_i,
+  input  logic test_rst_ni
 );
 
   localparam config_pkg::cva6_cfg_t CVA6Cfg =
@@ -54,7 +57,11 @@ module riscv_debug_module_tb (
     .axi_device_resp_o,
     .ndmreset_req_o,
     .ndmreset_ack_i,
-    .debug_req_o
+    .debug_req_o,
+    .testmode_i,
+    // Anding with the existing rst_ni avoids needing a second reset in the
+    // FPV setup.
+    .test_rst_ni (test_rst_ni & rst_ni)
   );
 
 endmodule : riscv_debug_module_tb

@@ -337,7 +337,13 @@ module chip_mocha_genesys2 #(
     .dm_jtag_trst_n (jtag_trst_n & rst_n_sync_assert_50m),
 
     // Testing control
-    .debug_en_i (1'b1)
+    .debug_en_i (1'b1),
+
+    // Manual DFT signals
+    .scan_clk_i  (1'b0),
+    .scan_rst_ni (1'b1),
+    .scanmode_i  (prim_mubi_pkg::MuBi4False),
+    .mbist_en_i  (1'b0)
   );
 
   // GPIO tri-state output drivers

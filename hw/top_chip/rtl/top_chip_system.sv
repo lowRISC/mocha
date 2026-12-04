@@ -85,7 +85,13 @@ module top_chip_system #(
   input  logic dm_jtag_trst_n,
 
   // Testing controls
-  input  logic debug_en_i
+  input  logic debug_en_i,
+
+  // Manual DFT signals
+  input  logic                  scan_clk_i,  // Clock used for test mode
+  input  logic                  scan_rst_ni, // Reset used for test mode
+  input  prim_mubi_pkg::mubi4_t scanmode_i,  // prim_mubi_pkg::MuBi4True for scan
+  input  logic                  mbist_en_i   // SPI device BIST enable
 );
 
   // Local parameters.
@@ -363,7 +369,9 @@ module top_chip_system #(
     .axi_device_resp_o (xbar_device_resp[top_pkg::DM_DEV]),
     .ndmreset_req_o    (ndmreset_req),
     .ndmreset_ack_i    (!rom_mem_isolate),
-    .debug_req_o       (debug_req_irq)
+    .debug_req_o       (debug_req_irq),
+    .testmode_i        (prim_mubi_pkg::mubi4_test_true_strict(scanmode_i)),
+    .test_rst_ni       (scan_rst_ni)
   );
 
   // AXI SRAM
@@ -409,7 +417,7 @@ module top_chip_system #(
   ) u_axi_xbar (
     .clk_i                (clkmgr_clocks.clk_main_infra),
     .rst_ni               (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
-    .test_i               (1'b0),
+    .test_i               (prim_mubi_pkg::mubi4_test_true_strict(scanmode_i)),
     .slv_ports_req_i      (xbar_host_req),
     .slv_ports_resp_o     (xbar_host_resp),
     .mst_ports_req_o      (xbar_device_req),
@@ -436,7 +444,7 @@ module top_chip_system #(
   ) u_axi_to_axi_lite_mailbox_main (
     .clk_i      ( clkmgr_clocks.clk_main_infra ),
     .rst_ni     ( rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel] ),
-    .test_i     ( 1'b0 ),
+    .test_i     ( prim_mubi_pkg::mubi4_test_true_strict(scanmode_i) ),
     .slv_req_i  ( xbar_device_req[top_pkg::Mailbox]  ),
     .slv_resp_o ( xbar_device_resp[top_pkg::Mailbox] ),
     .mst_req_o  ( mailbox_main_req  ),
@@ -460,7 +468,7 @@ module top_chip_system #(
   ) u_axi_to_axi_lite_mailbox_ext (
     .clk_i      ( clkmgr_clocks.clk_main_infra ),
     .rst_ni     ( rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel] ),
-    .test_i     ( 1'b0 ),
+    .test_i     ( prim_mubi_pkg::mubi4_test_true_strict(scanmode_i) ),
     .slv_req_i  ( axi_mailbox_req_i  ),
     .slv_resp_o ( axi_mailbox_resp_o ),
     .mst_req_o  ( mailbox_ext_req  ),
@@ -478,7 +486,7 @@ module top_chip_system #(
   ) u_axi_lite_mailbox (
     .clk_i       ( clkmgr_clocks.clk_main_infra ),
     .rst_ni      ( rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel] ),
-    .test_i      ( 1'b0 ),
+    .test_i      ( prim_mubi_pkg::mubi4_test_true_strict(scanmode_i) ),
     .slv_reqs_i  ( { mailbox_ext_req,   mailbox_main_req  } ),
     .slv_resps_o ( { mailbox_ext_resp,  mailbox_main_resp } ),
     .irq_o       ( { mailbox_ext_irq_o, mailbox_main_irq  } ),
@@ -551,7 +559,7 @@ module top_chip_system #(
     .tl_plic_o          (tl_plic_h2d),
     .tl_plic_i          (tl_plic_d2h),
 
-    .scanmode_i (prim_mubi_pkg::MuBi4False)
+    .scanmode_i (scanmode_i)
   );
 
   // Instantiate GPIO block from IP template
@@ -751,10 +759,10 @@ module top_chip_system #(
 
     .sck_monitor_o ( ),
 
-    .mbist_en_i  ('0),
-    .scan_clk_i  ('0),
-    .scan_rst_ni ('1),
-    .scanmode_i  (prim_mubi_pkg::MuBi4False)
+    .mbist_en_i  (mbist_en_i),
+    .scan_clk_i  (scan_clk_i),
+    .scan_rst_ni (scan_rst_ni),
+    .scanmode_i  (scanmode_i)
   );
 
   // Instantiate SPI host to talk to external flash or SD card.
@@ -865,7 +873,7 @@ module top_chip_system #(
     .idle_i      (prim_mubi_pkg::MuBi4False),
     .tl_i        (tl_clkmgr_h2d),
     .tl_o        (tl_clkmgr_d2h),
-    .scanmode_i  (prim_mubi_pkg::MuBi4False),
+    .scanmode_i  (scanmode_i),
 
     // Primary module control clocks and resets.
     .clk_i            (clkmgr_clocks.clk_io_powerup),
@@ -949,8 +957,8 @@ module top_chip_system #(
     .sw_rst_req_o (rstmgr_sw_rst_req),
     .tl_i         (tl_rstmgr_h2d),
     .tl_o         (tl_rstmgr_d2h),
-    .scanmode_i   (prim_mubi_pkg::MuBi4False),
-    .scan_rst_ni  ('1),
+    .scanmode_i   (scanmode_i),
+    .scan_rst_ni  (scan_rst_ni),
 
     // Clock and reset connections
     .clk_i      (clkmgr_clocks.clk_io_powerup),
@@ -1090,7 +1098,7 @@ module top_chip_system #(
   ) u_tag_controller (
     .clk_i               (clkmgr_clocks.clk_main_infra),
     .rst_ni              (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
-    .test_i              (1'b0),
+    .test_i              (prim_mubi_pkg::mubi4_test_true_strict(scanmode_i)),
     .config_sub_req_i    ('0),
     .config_sub_resp_o   ( ),
     .tagged_sub_req_i    (tag_controller_isolated_req),

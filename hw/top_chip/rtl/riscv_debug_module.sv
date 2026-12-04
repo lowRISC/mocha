@@ -33,7 +33,11 @@ module riscv_debug_module #(
   input  logic ndmreset_ack_i,
 
   // Request to processor core.
-  output logic debug_req_o
+  output logic debug_req_o,
+
+  // Manual DFT signals.
+  input  logic testmode_i,
+  input  logic test_rst_ni
 );
   // Masked inputs
   logic                  tms_masked;
@@ -120,8 +124,8 @@ module riscv_debug_module #(
   ) u_dmi_jtag (
     .clk_i            (clk_i),
     .rst_ni           (rst_ni),
-    .testmode_i       (1'b0),
-    .test_rst_ni      (1'b1),
+    .testmode_i       (testmode_i),
+    .test_rst_ni      (test_rst_ni),
     .dmi_rst_no       (debug_rst_n),
     .dmi_req_valid_o  (debug_req_valid),
     .dmi_req_ready_i  (debug_req_ready),
@@ -213,7 +217,7 @@ module riscv_debug_module #(
     .clk_i                (clk_i),
     .rst_ni               (rst_ni),
     .next_dm_addr_i       ('0), // Single debug module; end of the DMI chain.
-    .testmode_i           (1'b0),
+    .testmode_i           (testmode_i),
     .ndmreset_o           (ndmreset_req),
     .ndmreset_ack_i       (ndmreset_ack_masked),
     .dmactive_o           ( ), // active debug session
