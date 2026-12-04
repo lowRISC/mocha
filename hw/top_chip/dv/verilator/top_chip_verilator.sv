@@ -127,7 +127,12 @@ module top_chip_verilator (
     .dm_jtag_tdo    (jtag_tdo),
     .dm_jtag_trst_n (jtag_trst_n),
 
-    .debug_en_i (1'b1)
+    .debug_en_i (1'b1),
+
+    .scan_clk_i  (1'b0),
+    .scan_rst_ni (1'b1),
+    .scanmode_i  (prim_mubi_pkg::MuBi4False),
+    .mbist_en_i  (1'b0)
   );
 
   // No support for dual or quad SPI in loopback mode right now.

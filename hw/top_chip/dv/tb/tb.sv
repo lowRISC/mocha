@@ -12,6 +12,7 @@ module tb;
   import top_chip_dv_env_pkg::*;
   import top_chip_dv_test_pkg::*;
   import gpio_env_pkg::NUM_GPIOS;
+  import prim_mubi_pkg::MuBi4False;
 
   import top_chip_dv_env_pkg::SW_DV_START_ADDR;
   import top_chip_dv_env_pkg::SW_DV_TEST_STATUS_ADDR;
@@ -261,7 +262,12 @@ module tb;
     .dm_jtag_tdo          (dm_jtag_if.tdo   ),
     .dm_jtag_trst_n       (dm_jtag_if.trst_n),
     // Testing control.
-    .debug_en_i           (debug_en         )
+    .debug_en_i           (debug_en         ),
+    // Manual DFT signals.
+    .scan_clk_i           (1'b0             ),
+    .scan_rst_ni          (1'b1             ),
+    .scanmode_i           (MuBi4False       ),
+    .mbist_en_i           (1'b0             )
   );
 
   // Assignment to the GPIO pads. If dut_gpio_en_o[i] is disabled, then let the gpio_pad[i] float so
