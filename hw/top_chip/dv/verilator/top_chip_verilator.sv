@@ -69,6 +69,8 @@ module top_chip_verilator (
     .clk_i,
     .rst_ni,
 
+    .power_main_ok_i (1'b1),
+
     .gpio_i    ({microsd_det, gpio_inputs[30:0]}),
     .gpio_o    (gpio_outputs),
     .gpio_en_o (gpio_en_outputs),

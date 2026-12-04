@@ -96,6 +96,7 @@ This is the current memory map for Mocha, where the base and top addresses are i
 The Mocha top will need a few top-level inputs.<!-- i7mqt7_x -->
 Some of these are listed here:<!-- 1cwb13_x -->
 - Clock outputs from PLLs.<!-- p4bt5a_x -->
+- Main domain power good indication.
 - Rollback counter backed by OTP.<!-- 7215fb_x -->
 - Debug enable pin which should only be changed when holding Mocha in reset. <!-- 5fh61t_x -->
 - Design for test pin.

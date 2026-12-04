@@ -162,6 +162,8 @@ module tb;
     // Clock and reset.
     .clk_i                (clk              ),
     .rst_ni               (rst_n            ),
+    // Main power good indication.
+    .power_main_ok_i      (1'b1             ),
     // GPIO inputs and outputs with output enable
     .gpio_i               (gpio_pads        ),
     .gpio_o               (dut_gpio_o       ),
