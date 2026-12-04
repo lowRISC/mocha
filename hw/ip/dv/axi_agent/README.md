@@ -174,3 +174,36 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 - Whether AxPROT, AxQOS, AxREGION and the USER signals are known.
 - Which of several same-ID requests a response belongs to: the assertions pair responses with requests in order within an ID (A5.1), and only a check of the data, such as a scoreboard, sees a subordinate that answers them out of order.
 - Whether AxCACHE takes an exclusive access to the subordinate monitoring it (A7.2.4).
+
+## Self-test
+
+`dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
+
+`axi_agent_main_test` draws the knobs of the run once in `axi_agent_seq_cfg` and the bus widths in `axi_agent_env_cfg`, then runs `axi_agent_main_vseq`.
+The other tests narrow them: the smoke test narrows the knobs and fixes the bus, and the bus width tests change the widths of the smoke test.
+`+axi_data_width`, `+axi_id_width`, `+axi_addr_width` and `+axi_user_width` fix a width in any test.
+
+The sequences sit in `axi_agent_seq_pkg`, which depends on the environment.
+`axi_agent_main_vseq` runs workers that each send random transfers, and the 17- and 256-beat bursts, all at the same time on the manager agent's sequencer.
+Each transfer is an `axi_agent_transfer_seq`, an `axi_transfer_seq` that first reserves the bytes of its burst and waits for the bus to be out of reset.
+Read data is predictable only if no write to the same bytes is in flight while a read is, since H.c does not order them (A6.1), and the reservation keeps to that.
+
+The predictor takes the acceptance records of the subordinate agent and the transactions that the subordinate's monitor sees complete.
+It keeps a reference memory of the bytes written and publishes the response and read data that each transaction should have returned, never taking read data from the bus.
+The scoreboard compares each completed transaction with that expectation, and what both monitors saw with each other, and compares the subordinate's memory with the predictor's at the end of the test.
+It fails the test on a transaction that one end saw and the other did not, on a read that never completed, and when a test did no write or no read.
+With `+en_scb=0` the predictor keeps its memory up to date and only the comparisons stop.
+
+Run it with:
+
+```console
+dvsim hw/ip/dv/axi_agent/dv/axi_agent_sim_cfg.hjson -i all -t xcelium
+```
+
+The tests are listed in `data/axi_agent_testplan.hjson`.
+Each feature, the tests that exercise it and the checks that cover it:
+
+| Feature | Tests | Checks |
+| --- | --- | --- |
+| Bursts, sizes, strobes and widths | `axi_agent_smoke`, `axi_agent_main`, `axi_agent_wide_bus`, `axi_agent_widest_bus`, `axi_agent_narrow_id`, `axi_agent_narrow_addr` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
+| INCR bursts of more than 16 beats, up to 256 | the tests above | beat counts against AxLEN |
