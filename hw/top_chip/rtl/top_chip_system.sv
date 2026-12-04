@@ -13,6 +13,9 @@ module top_chip_system #(
   input  logic clk_i,
   input  logic rst_ni,
 
+  // Main power good indication.
+  input  logic power_main_ok_i,
+
   // GPIO inputs and outputs with output enable
   input  logic [31:0] gpio_i,
   output logic [31:0] gpio_o,
@@ -315,6 +318,8 @@ module top_chip_system #(
   pwrmgr_pkg::pwr_clk_rsp_t   pwrmgr_pwr_clk_rsp;
   pwrmgr_pkg::pwr_rst_req_t   pwrmgr_pwr_rst_req;
   pwrmgr_pkg::pwr_rst_rsp_t   pwrmgr_pwr_rst_rsp;
+  pwrmgr_pkg::pwr_ast_req_t   pwrmgr_pwr_ast_req;
+  pwrmgr_pkg::pwr_ast_rsp_t   pwrmgr_pwr_ast_rsp;
   logic                       pwrmgr_strap_en;
   lc_ctrl_pkg::lc_tx_t        pwrmgr_fetch_en;
 
@@ -988,8 +993,8 @@ module top_chip_system #(
     .pwr_rst_i        (pwrmgr_pwr_rst_rsp),
     .pwr_clk_o        (pwrmgr_pwr_clk_req),
     .pwr_clk_i        (pwrmgr_pwr_clk_rsp),
-    .pwr_ast_i        (pwrmgr_pkg::PWR_AST_RSP_DEFAULT),
-    .pwr_ast_o        ( ),
+    .pwr_ast_i        (pwrmgr_pwr_ast_rsp),
+    .pwr_ast_o        (pwrmgr_pwr_ast_req),
     .pwr_otp_i        (pwrmgr_pkg::PWR_OTP_RSP_DEFAULT), // Default to done and idle.
     .pwr_otp_o        ( ),
     .pwr_lc_o         ( ),
@@ -1051,11 +1056,25 @@ module top_chip_system #(
     .rst_por_ni (rstmgr_resets.rst_por_io_n[rstmgr_pkg::DomainAonSel])
   );
 
+  // AST to power manager signals
+  // Mocha as no AST, so these signals are manually assigned
+  assign pwrmgr_pwr_ast_rsp = '{
+    // AON clock assumed to always be running
+    slow_clk_val: 1'b1,
+    // Non-AON clocks assumed to be running when enabled
+    core_clk_val: pwrmgr_pwr_ast_req.core_clk_en,
+    io_clk_val:   pwrmgr_pwr_ast_req.io_clk_en,
+    // Power OK top input
+    main_pok:     power_main_ok_i
+  };
+
   // Mark outputs as unused for the current setup of the managers.
   logic unused_manager_output;
   assign unused_manager_output =
     clkmgr_clocks.clk_main_hint | clkmgr_clocks.clk_io_peri |
     (|clkmgr_cg_en) |
+    pwrmgr_pwr_ast_req.main_pd_n | pwrmgr_pwr_ast_req.pwr_clamp_env |
+    pwrmgr_pwr_ast_req.pwr_clamp | pwrmgr_pwr_ast_req.slow_clk_en |
     (|rstmgr_resets.rst_por_n) | (|rstmgr_resets.rst_debug_n) | (|rstmgr_rst_en);
 
   // Combine response and request between crossbar and atomics wrapper.
