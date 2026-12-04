@@ -16,5 +16,9 @@ package axi_agent_test_pkg;
   `include "axi_agent_main_test.svh"
   `include "axi_agent_smoke_seq_cfg.svh"
   `include "axi_agent_smoke_test.svh"
+  `include "axi_agent_wide_bus_test.svh"
+  `include "axi_agent_widest_bus_test.svh"
+  `include "axi_agent_narrow_id_test.svh"
+  `include "axi_agent_narrow_addr_test.svh"
 
 endpackage : axi_agent_test_pkg

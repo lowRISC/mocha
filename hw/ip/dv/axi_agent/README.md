@@ -19,7 +19,7 @@ The agents take the bus with `set_vif()`, or as `vif` from `uvm_config_db`.
 ## Configurations
 
 - AXI4, and AXI4-Lite (`set_lite`) at 32 and 64 bit data widths.
-- Data buses of 32 to 1024 bits, addresses of up to 64 bits, and IDs and USER signals up to each channel interface's maximum; `set_user_width()` gives every channel one USER width, and the channel interfaces' own setters give them different ones.
+- Data buses of 8 to 1024 bits, addresses of up to 64 bits, and IDs and USER signals up to each channel interface's maximum; `set_user_width()` gives every channel one USER width, and the channel interfaces' own setters give them different ones.
   H.c has a single USER_REQ_WIDTH for AWUSER and ARUSER (A8.3.1), so equal widths are the conformant setting.
 - INCR bursts of up to 256 transfers, WRAP and FIXED bursts of up to 16, narrow transfers and unaligned start addresses, with the strobes that the address and size give (A3.4).
 - Several transactions in flight on each side, responses out of order across IDs and read data interleaved across IDs, in order within an ID (A5.1).

@@ -37,6 +37,22 @@
       uvm_test: axi_agent_main_test
       reseed: 10
     }
+    {
+      name: axi_agent_wide_bus
+      uvm_test: axi_agent_wide_bus_test
+    }
+    {
+      name: axi_agent_widest_bus
+      uvm_test: axi_agent_widest_bus_test
+    }
+    {
+      name: axi_agent_narrow_id
+      uvm_test: axi_agent_narrow_id_test
+    }
+    {
+      name: axi_agent_narrow_addr
+      uvm_test: axi_agent_narrow_addr_test
+    }
   ]
 
   regressions: [
@@ -49,6 +65,10 @@
       tests: [
         "axi_agent_smoke",
         "axi_agent_main",
+        "axi_agent_wide_bus",
+        "axi_agent_widest_bus",
+        "axi_agent_narrow_id",
+        "axi_agent_narrow_addr",
       ]
     }
   ]
