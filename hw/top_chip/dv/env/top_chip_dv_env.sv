@@ -79,6 +79,11 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     `uvm_fatal(`gfn, "Failed to retrieve gpio_vif from uvm_config_db")
   end
 
+  // Get the power good VIF handle
+  if (!uvm_config_db#(virtual pins_if #(1))::get(this, "", "power_main_vif", cfg.power_main_vif)) begin
+    `uvm_fatal(`gfn, "Failed to retrieve power_main_vif from uvm_config_db")
+  end
+
   // Initialize the sw logger interface.
   foreach (cfg.mem_image_files[i]) begin
     if (i inside {ChipMemSRAM, ChipMemDRAM}) begin
