@@ -1,0 +1,27 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha:key_interface"
+description: "IP block for exposing a software read-writable key on the Mocha top."
+
+filesets:
+  files_rtl:
+    depend:
+      - lowrisc:mocha:key_interface_pkg
+      - lowrisc:prim:assert
+    files:
+      - rtl/key_interface.sv
+    file_type: systemVerilogSource
+
+  files_verilator_waiver:
+    files:
+      - lint/key_interface.vlt
+    file_type: vlt
+
+targets:
+  default:
+    filesets:
+      - tool_verilator ? (files_verilator_waiver)
+      - files_rtl

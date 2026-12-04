@@ -27,18 +27,20 @@ class top_chip_dv_axi_scoreboard extends uvm_scoreboard;
   `uvm_analysis_imp_decl(_sub4_dram)
   `uvm_analysis_imp_decl(_sub5_dm_dev)
   `uvm_analysis_imp_decl(_sub6_restofchip)
+  `uvm_analysis_imp_decl(_sub7_key_interface)
   `uvm_analysis_imp_decl(_reset)
 
-  uvm_analysis_imp_mgr0_cva6        #(axi_mon_item, top_chip_dv_axi_scoreboard) mgr0_cva6_imp;
-  uvm_analysis_imp_mgr1_dm_host     #(axi_mon_item, top_chip_dv_axi_scoreboard) mgr1_dm_host_imp;
-  uvm_analysis_imp_sub0_romctrlmem  #(axi_mon_item, top_chip_dv_axi_scoreboard) sub0_romctrlmem_imp;
-  uvm_analysis_imp_sub1_sram        #(axi_mon_item, top_chip_dv_axi_scoreboard) sub1_sram_imp;
-  uvm_analysis_imp_sub2_mailbox     #(axi_mon_item, top_chip_dv_axi_scoreboard) sub2_mailbox_imp;
-  uvm_analysis_imp_sub3_tlcrossbar  #(axi_mon_item, top_chip_dv_axi_scoreboard) sub3_tlcrossbar_imp;
-  uvm_analysis_imp_sub4_dram        #(axi_mon_item, top_chip_dv_axi_scoreboard) sub4_dram_imp;
-  uvm_analysis_imp_sub5_dm_dev      #(axi_mon_item, top_chip_dv_axi_scoreboard) sub5_dm_dev_imp;
-  uvm_analysis_imp_sub6_restofchip  #(axi_mon_item, top_chip_dv_axi_scoreboard) sub6_restofchip_imp;
-  uvm_analysis_imp_reset            #(axi_reset_item, top_chip_dv_axi_scoreboard) reset_imp;
+  uvm_analysis_imp_mgr0_cva6          #(axi_mon_item, top_chip_dv_axi_scoreboard) mgr0_cva6_imp;
+  uvm_analysis_imp_mgr1_dm_host       #(axi_mon_item, top_chip_dv_axi_scoreboard) mgr1_dm_host_imp;
+  uvm_analysis_imp_sub0_romctrlmem    #(axi_mon_item, top_chip_dv_axi_scoreboard) sub0_romctrlmem_imp;
+  uvm_analysis_imp_sub1_sram          #(axi_mon_item, top_chip_dv_axi_scoreboard) sub1_sram_imp;
+  uvm_analysis_imp_sub2_mailbox       #(axi_mon_item, top_chip_dv_axi_scoreboard) sub2_mailbox_imp;
+  uvm_analysis_imp_sub3_tlcrossbar    #(axi_mon_item, top_chip_dv_axi_scoreboard) sub3_tlcrossbar_imp;
+  uvm_analysis_imp_sub4_dram          #(axi_mon_item, top_chip_dv_axi_scoreboard) sub4_dram_imp;
+  uvm_analysis_imp_sub5_dm_dev        #(axi_mon_item, top_chip_dv_axi_scoreboard) sub5_dm_dev_imp;
+  uvm_analysis_imp_sub6_restofchip    #(axi_mon_item, top_chip_dv_axi_scoreboard) sub6_restofchip_imp;
+  uvm_analysis_imp_sub7_key_interface #(axi_mon_item, top_chip_dv_axi_scoreboard) sub7_key_interface_imp;
+  uvm_analysis_imp_reset              #(axi_reset_item, top_chip_dv_axi_scoreboard) reset_imp;
 
   // A transaction sits in one of these queues. Expected_queue holds manager completions awaiting
   // their subordinate counterpart, actual_queue the reverse.
@@ -104,6 +106,7 @@ class top_chip_dv_axi_scoreboard extends uvm_scoreboard;
   extern virtual function void write_sub4_dram(axi_mon_item tr);
   extern virtual function void write_sub5_dm_dev(axi_mon_item tr);
   extern virtual function void write_sub6_restofchip(axi_mon_item tr);
+  extern virtual function void write_sub7_key_interface(axi_mon_item tr);
 
   extern protected function void check_subordinate_arrival(axi_mon_item act, string sub_id);
   extern virtual function void write_reset(axi_reset_item item);
@@ -114,16 +117,17 @@ endclass : top_chip_dv_axi_scoreboard
 
 function top_chip_dv_axi_scoreboard::new(string name, uvm_component parent);
   super.new(name, parent);
-  mgr0_cva6_imp        = new("mgr0_cva6_imp", this);
-  mgr1_dm_host_imp     = new("mgr1_dm_host_imp", this);
-  sub0_romctrlmem_imp  = new("sub0_romctrlmem_imp", this);
-  sub1_sram_imp        = new("sub1_sram_imp", this);
-  sub2_mailbox_imp     = new("sub2_mailbox_imp", this);
-  sub3_tlcrossbar_imp  = new("sub3_tlcrossbar_imp", this);
-  sub4_dram_imp        = new("sub4_dram_imp", this);
-  sub5_dm_dev_imp      = new("sub5_dm_dev_imp", this);
-  sub6_restofchip_imp  = new("sub6_restofchip_imp", this);
-  reset_imp            = new("reset_imp", this);
+  mgr0_cva6_imp          = new("mgr0_cva6_imp", this);
+  mgr1_dm_host_imp       = new("mgr1_dm_host_imp", this);
+  sub0_romctrlmem_imp    = new("sub0_romctrlmem_imp", this);
+  sub1_sram_imp          = new("sub1_sram_imp", this);
+  sub2_mailbox_imp       = new("sub2_mailbox_imp", this);
+  sub3_tlcrossbar_imp    = new("sub3_tlcrossbar_imp", this);
+  sub4_dram_imp          = new("sub4_dram_imp", this);
+  sub5_dm_dev_imp        = new("sub5_dm_dev_imp", this);
+  sub6_restofchip_imp    = new("sub6_restofchip_imp", this);
+  sub7_key_interface_imp = new("sub7_key_interface_imp", this);
+  reset_imp              = new("reset_imp", this);
 endfunction : new
 
 function void top_chip_dv_axi_scoreboard::build_phase(uvm_phase phase);
@@ -140,6 +144,7 @@ function void top_chip_dv_axi_scoreboard::build_phase(uvm_phase phase);
   add_mem_range("sub4_dram", top_pkg::DRAMBase, top_pkg::DRAMUsableLength);
   add_mem_range("sub5_dm_dev", top_pkg::DebugMemBase, top_pkg::DebugMemLength);
   add_mem_range("sub6_restofchip", top_pkg::RestOfChipBase, top_pkg::RestOfChipLength);
+  add_mem_range("sub7_key_interface", top_pkg::KeyInterfaceBase, top_pkg::KeyInterfaceLength);
   add_mem_range(sw_dv_window_id, top_pkg::SwDvWindowBase, top_pkg::SwDvWindowLength);
 
   `DV_CHECK_EQ_FATAL(mem_map.size(), top_pkg::AxiXbarDevices)
@@ -437,6 +442,10 @@ endfunction : write_sub5_dm_dev
 function void top_chip_dv_axi_scoreboard::write_sub6_restofchip(axi_mon_item tr);
   check_subordinate_arrival(tr, "sub6_restofchip");
 endfunction : write_sub6_restofchip
+
+function void top_chip_dv_axi_scoreboard::write_sub7_key_interface(axi_mon_item tr);
+  check_subordinate_arrival(tr, "sub7_key_interface");
+endfunction : write_sub7_key_interface
 
 function void top_chip_dv_axi_scoreboard::write_reset(axi_reset_item item);
   under_reset = item.m_in_reset;
