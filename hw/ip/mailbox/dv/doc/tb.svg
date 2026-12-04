@@ -7,7 +7,7 @@
   Mailbox block-level DV testbench, companion to hw/ip/mailbox/dv/README.md. The origin tags
   match the verification component table in that document.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 830" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="ar" markerWidth="10" markerHeight="8" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L8,3 L0,6 Z" fill="#555"/>
@@ -17,13 +17,13 @@
     </marker>
   </defs>
 
-  <rect x="0" y="0" width="1000" height="830" fill="#ffffff"/>
+  <rect x="0" y="0" width="1000" height="900" fill="#ffffff"/>
 
   <text x="500" y="30" font-size="20" font-weight="bold" text-anchor="middle" fill="#222">Mailbox block-level DV testbench</text>
   <text x="500" y="50" font-size="12" text-anchor="middle" fill="#666">Plain UVM environment, one AXI4-Lite manager agent per port</text>
 
   <!-- testbench outline -->
-  <rect x="20" y="64" width="960" height="724" rx="10" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="20" y="64" width="960" height="784" rx="10" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5,4"/>
   <text x="36" y="84" font-size="12.5" font-weight="bold" fill="#333">tb (tb/tb.sv)</text>
 
   <!-- test -->
@@ -51,12 +51,6 @@
   <text x="94" y="205" font-size="10.5" fill="#2d5222">base MailboxBase</text>
   <text x="306" y="175" font-size="10" text-anchor="end" fill="#4e8a3e">Generated</text>
 
-  <rect x="140" y="232" width="180" height="52" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
-  <text x="152" y="250" font-size="11.5" font-weight="bold" fill="#6d2b29">m_predictor_main</text>
-  <text x="152" y="265" font-size="10.5" fill="#6d2b29">drops errors, clamps</text>
-  <text x="152" y="278" font-size="10.5" fill="#6d2b29">WIRQT and RIRQT</text>
-  <text x="308" y="250" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
-
   <rect x="80" y="304" width="240" height="118" rx="6" fill="#d6e4f5" stroke="#3b6ea5" stroke-dasharray="6,3"/>
   <text x="94" y="324" font-size="12" font-weight="bold" fill="#1c3d5c">m_axi_agent_main</text>
   <text x="94" y="340" font-size="10.5" fill="#1c3d5c">axi_mgr_agent</text>
@@ -68,39 +62,47 @@
 
   <line x1="100" y1="212" x2="100" y2="304" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
   <text x="106" y="262" font-size="9.5" fill="#555">map</text>
-  <line x1="290" y1="304" x2="290" y2="284" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <line x1="290" y1="232" x2="290" y2="212" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="296" y="298" font-size="9.5" fill="#555">txn</text>
-  <text x="296" y="226" font-size="9.5" fill="#555">mirror</text>
+  <polyline points="390,262 290,262 290,212" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="296" y="256" font-size="9.5" fill="#555">mirror</text>
 
   <!-- middle column -->
-  <rect x="390" y="244" width="220" height="156" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
-  <text x="404" y="264" font-size="12" font-weight="bold" fill="#6d2b29">m_scoreboard</text>
-  <text x="404" y="280" font-size="10.5" fill="#6d2b29">mailbox_scoreboard</text>
-  <text x="404" y="300" font-size="10.5" fill="#6d2b29">models both FIFOs and the</text>
-  <text x="404" y="314" font-size="10.5" fill="#6d2b29">registers of each port</text>
-  <text x="404" y="332" font-size="10.5" fill="#6d2b29">keeps every order of accesses</text>
-  <text x="404" y="346" font-size="10.5" fill="#6d2b29">that the responses allow</text>
-  <text x="404" y="364" font-size="10.5" fill="#6d2b29">checks every response, every</text>
-  <text x="404" y="378" font-size="10.5" fill="#6d2b29">value read and irq_o</text>
-  <text x="404" y="394" font-size="10.5" fill="#6d2b29">cleared on reset</text>
+  <rect x="390" y="156" width="220" height="52" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="404" y="175" font-size="12" font-weight="bold" fill="#6d2b29">m_env_cov</text>
+  <text x="404" y="191" font-size="10.5" fill="#6d2b29">mailbox_env_cov</text>
+  <text x="404" y="203" font-size="10.5" fill="#6d2b29">built when en_cov is set</text>
+  <text x="596" y="175" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
+
+  <line x1="500" y1="244" x2="500" y2="208" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="506" y="230" font-size="9.5" fill="#555">sample</text>
+
+  <rect x="390" y="244" width="220" height="116" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="404" y="264" font-size="12" font-weight="bold" fill="#6d2b29">m_predictor</text>
+  <text x="404" y="280" font-size="10.5" fill="#6d2b29">mailbox_predictor</text>
+  <text x="404" y="298" font-size="10.5" fill="#6d2b29">one model of both FIFOs and</text>
+  <text x="404" y="312" font-size="10.5" fill="#6d2b29">the registers of each port</text>
+  <text x="404" y="330" font-size="10.5" fill="#6d2b29">writes the R/W fields of each RAL</text>
+  <text x="404" y="346" font-size="10.5" fill="#6d2b29">cleared on reset</text>
   <text x="596" y="264" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
-  <line x1="500" y1="400" x2="500" y2="420" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="506" y="414" font-size="9.5" fill="#555">sample</text>
+  <line x1="500" y1="360" x2="500" y2="380" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="506" y="374" font-size="9.5" fill="#555">expected</text>
 
-  <rect x="390" y="420" width="220" height="52" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
-  <text x="404" y="439" font-size="12" font-weight="bold" fill="#6d2b29">m_env_cov</text>
-  <text x="404" y="455" font-size="10.5" fill="#6d2b29">mailbox_env_cov</text>
-  <text x="404" y="467" font-size="10.5" fill="#6d2b29">built when en_cov is set</text>
-  <text x="596" y="439" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
+  <rect x="390" y="380" width="220" height="78" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="404" y="399" font-size="12" font-weight="bold" fill="#6d2b29">m_scoreboard</text>
+  <text x="404" y="415" font-size="10.5" fill="#6d2b29">mailbox_scoreboard</text>
+  <text x="404" y="433" font-size="10.5" fill="#6d2b29">checks every response, every</text>
+  <text x="404" y="447" font-size="10.5" fill="#6d2b29">value read and irq_o</text>
+  <text x="596" y="399" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
-  <line x1="320" y1="340" x2="390" y2="340" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="355" y="334" font-size="9.5" text-anchor="middle" fill="#555">req, txn</text>
-  <line x1="320" y1="390" x2="390" y2="390" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="355" y="384" font-size="9.5" text-anchor="middle" fill="#555">reset</text>
-  <line x1="680" y1="340" x2="610" y2="340" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="645" y="334" font-size="9.5" text-anchor="middle" fill="#555">req, txn</text>
+  <polyline points="610,400 630,400 630,182 610,182" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="635" y="232" font-size="9.5" fill="#555">irq_o</text>
+
+  <line x1="320" y1="320" x2="390" y2="320" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="355" y="314" font-size="9.5" text-anchor="middle" fill="#555">req, txn</text>
+  <line x1="320" y1="345" x2="390" y2="345" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="355" y="339" font-size="9.5" text-anchor="middle" fill="#555">reset</text>
+  <line x1="680" y1="320" x2="610" y2="320" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="657" y="314" font-size="9.5" text-anchor="middle" fill="#555">req, txn</text>
 
   <!-- port 1 column -->
   <rect x="680" y="156" width="240" height="56" rx="6" fill="#e2f0d9" stroke="#4e8a3e"/>
@@ -108,12 +110,6 @@
   <text x="694" y="191" font-size="10.5" fill="#2d5222">mailbox_reg_block</text>
   <text x="694" y="205" font-size="10.5" fill="#2d5222">base MailboxExtBaseAddr</text>
   <text x="906" y="175" font-size="10" text-anchor="end" fill="#4e8a3e">Generated</text>
-
-  <rect x="680" y="232" width="180" height="52" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
-  <text x="692" y="250" font-size="11.5" font-weight="bold" fill="#6d2b29">m_predictor_ext</text>
-  <text x="692" y="265" font-size="10.5" fill="#6d2b29">drops errors, clamps</text>
-  <text x="692" y="278" font-size="10.5" fill="#6d2b29">WIRQT and RIRQT</text>
-  <text x="848" y="250" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
   <rect x="680" y="304" width="240" height="118" rx="6" fill="#d6e4f5" stroke="#3b6ea5" stroke-dasharray="6,3"/>
   <text x="694" y="324" font-size="12" font-weight="bold" fill="#1c3d5c">m_axi_agent_ext</text>
@@ -126,10 +122,8 @@
 
   <line x1="900" y1="212" x2="900" y2="304" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
   <text x="868" y="262" font-size="9.5" fill="#555">map</text>
-  <line x1="710" y1="304" x2="710" y2="284" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <line x1="710" y1="232" x2="710" y2="212" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="704" y="298" font-size="9.5" text-anchor="end" fill="#555">txn</text>
-  <text x="704" y="226" font-size="9.5" text-anchor="end" fill="#555">mirror</text>
+  <polyline points="610,262 710,262 710,212" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="704" y="256" font-size="9.5" text-anchor="end" fill="#555">mirror</text>
 
   <!-- agent to interface -->
   <line x1="200" y1="422" x2="200" y2="526" stroke="#555" stroke-width="1.2" marker-start="url(#al)" marker-end="url(#ar)"/>
@@ -138,17 +132,17 @@
   <text x="806" y="516" font-size="9.5" fill="#555">vif</text>
 
   <!-- interfaces -->
-  <rect x="80" y="526" width="240" height="56" rx="6" fill="#d6e4f5" stroke="#3b6ea5" stroke-dasharray="6,3"/>
-  <text x="94" y="545" font-size="11.5" font-weight="bold" fill="#1c3d5c">u_axi_vip_if [0]</text>
-  <text x="94" y="561" font-size="10.5" fill="#1c3d5c">axi_vip_if, Manager, IsLite</text>
-  <text x="94" y="575" font-size="10.5" fill="#1c3d5c">port 0, protocol SVA bound</text>
-  <text x="306" y="545" font-size="10" text-anchor="end" fill="#3b6ea5">Reuse and extend</text>
+  <rect x="80" y="526" width="240" height="56" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="94" y="545" font-size="11.5" font-weight="bold" fill="#6d2b29">mailbox_if: axi_if [main]</text>
+  <text x="94" y="561" font-size="10.5" fill="#6d2b29">AXI4-Lite, port 0</text>
+  <text x="94" y="575" font-size="10.5" fill="#6d2b29">protocol SVA bound</text>
+  <text x="306" y="545" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
-  <rect x="680" y="526" width="240" height="56" rx="6" fill="#d6e4f5" stroke="#3b6ea5" stroke-dasharray="6,3"/>
-  <text x="694" y="545" font-size="11.5" font-weight="bold" fill="#1c3d5c">u_axi_vip_if [1]</text>
-  <text x="694" y="561" font-size="10.5" fill="#1c3d5c">axi_vip_if, Manager, IsLite</text>
-  <text x="694" y="575" font-size="10.5" fill="#1c3d5c">port 1, protocol SVA bound</text>
-  <text x="906" y="545" font-size="10" text-anchor="end" fill="#3b6ea5">Reuse and extend</text>
+  <rect x="680" y="526" width="240" height="56" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="694" y="545" font-size="11.5" font-weight="bold" fill="#6d2b29">mailbox_if: axi_if [ext]</text>
+  <text x="694" y="561" font-size="10.5" fill="#6d2b29">AXI4-Lite, port 1</text>
+  <text x="694" y="575" font-size="10.5" fill="#6d2b29">protocol SVA bound</text>
+  <text x="906" y="545" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
   <rect x="80" y="636" width="240" height="56" rx="6" fill="#d6e4f5" stroke="#3b6ea5"/>
   <text x="94" y="655" font-size="11.5" font-weight="bold" fill="#1c3d5c">clk_rst_if</text>
@@ -156,11 +150,11 @@
   <text x="94" y="685" font-size="10.5" fill="#1c3d5c">published as clk_rst_vif</text>
   <text x="306" y="655" font-size="10" text-anchor="end" fill="#3b6ea5">Reuse</text>
 
-  <rect x="680" y="636" width="240" height="56" rx="6" fill="#d6e4f5" stroke="#3b6ea5"/>
-  <text x="694" y="655" font-size="11.5" font-weight="bold" fill="#1c3d5c">intr_if</text>
-  <text x="694" y="671" font-size="10.5" fill="#1c3d5c">pins_if on irq_o[1:0]</text>
-  <text x="694" y="685" font-size="10.5" fill="#1c3d5c">published as intr_vif</text>
-  <text x="906" y="655" font-size="10" text-anchor="end" fill="#3b6ea5">Reuse</text>
+  <rect x="680" y="636" width="240" height="56" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="694" y="655" font-size="11.5" font-weight="bold" fill="#6d2b29">mailbox_if: irq_o</text>
+  <text x="694" y="671" font-size="10.5" fill="#6d2b29">irq_o[1:0] of both ports</text>
+  <text x="694" y="685" font-size="10.5" fill="#6d2b29">published as mailbox_vif</text>
+  <text x="906" y="655" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
   <!-- DUT -->
   <rect x="390" y="526" width="220" height="146" rx="6" fill="#eeeeee" stroke="#555" stroke-width="1.2"/>
@@ -181,22 +175,38 @@
   <line x1="610" y1="664" x2="680" y2="664" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
   <text x="645" y="658" font-size="9.5" text-anchor="middle" fill="#555">irq_o</text>
 
-  <!-- intr_vif to scoreboard -->
-  <polyline points="680,646 668,646 668,372 610,372" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="673" y="470" font-size="9.5" fill="#555">intr_vif</text>
+  <!-- mailbox_vif to scoreboard -->
+  <polyline points="680,646 668,646 668,440 610,440" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="673" y="470" font-size="9.5" fill="#555">mailbox_vif</text>
+
+  <!-- bound interface and shadow environment -->
+  <line x1="500" y1="672" x2="500" y2="712" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="506" y="696" font-size="9.5" fill="#555">mailbox_bind</text>
+  <rect x="390" y="712" width="220" height="56" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="404" y="731" font-size="11.5" font-weight="bold" fill="#6d2b29">mailbox_bound_if</text>
+  <text x="404" y="747" font-size="10.5" fill="#6d2b29">port structures and irq_o, feed</text>
+  <text x="404" y="761" font-size="10.5" fill="#6d2b29">a passive mailbox_if in tb.sv</text>
+  <text x="596" y="731" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
+  <line x1="610" y1="740" x2="680" y2="740" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="645" y="734" font-size="9.5" text-anchor="middle" fill="#555">passive vif</text>
+  <rect x="680" y="712" width="240" height="56" rx="6" fill="#fdf6f6" stroke="#b5504d"/>
+  <text x="694" y="731" font-size="11.5" font-weight="bold" fill="#6d2b29">shadow mailbox_env, passive</text>
+  <text x="694" y="747" font-size="10.5" fill="#6d2b29">built with +en_shadow_env=1</text>
+  <text x="694" y="761" font-size="10.5" fill="#6d2b29">in mailbox_smoke_shadow</text>
+  <text x="906" y="731" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
   <!-- legend -->
-  <text x="40" y="744" font-size="11" fill="#333">Origin:</text>
-  <rect x="88" y="733" width="14" height="14" rx="2" fill="#fbe4e4" stroke="#b5504d"/>
-  <text x="108" y="744" font-size="11" fill="#333">Build</text>
-  <rect x="160" y="733" width="14" height="14" rx="2" fill="#d6e4f5" stroke="#3b6ea5"/>
-  <text x="180" y="744" font-size="11" fill="#333">Reuse</text>
-  <rect x="234" y="733" width="14" height="14" rx="2" fill="#d6e4f5" stroke="#3b6ea5" stroke-dasharray="3,2"/>
-  <text x="254" y="744" font-size="11" fill="#333">Reuse and extend</text>
-  <rect x="370" y="733" width="14" height="14" rx="2" fill="#e2f0d9" stroke="#4e8a3e"/>
-  <text x="390" y="744" font-size="11" fill="#333">Generated</text>
-  <rect x="466" y="733" width="14" height="14" rx="2" fill="#eeeeee" stroke="#555"/>
-  <text x="486" y="744" font-size="11" fill="#333">DUT</text>
+  <text x="40" y="804" font-size="11" fill="#333">Origin:</text>
+  <rect x="88" y="793" width="14" height="14" rx="2" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="108" y="804" font-size="11" fill="#333">Build</text>
+  <rect x="160" y="793" width="14" height="14" rx="2" fill="#d6e4f5" stroke="#3b6ea5"/>
+  <text x="180" y="804" font-size="11" fill="#333">Reuse</text>
+  <rect x="234" y="793" width="14" height="14" rx="2" fill="#d6e4f5" stroke="#3b6ea5" stroke-dasharray="3,2"/>
+  <text x="254" y="804" font-size="11" fill="#333">Reuse and extend</text>
+  <rect x="370" y="793" width="14" height="14" rx="2" fill="#e2f0d9" stroke="#4e8a3e"/>
+  <text x="390" y="804" font-size="11" fill="#333">Generated</text>
+  <rect x="466" y="793" width="14" height="14" rx="2" fill="#eeeeee" stroke="#555"/>
+  <text x="486" y="804" font-size="11" fill="#333">DUT</text>
   </g>
 
   <!-- test vseq to both register models, drawn over the environment -->
