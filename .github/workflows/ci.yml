@@ -158,3 +158,50 @@ jobs:
 
       - name: Run FPGA debug test
         run: nix run .#ci -- fpga-debug-test
+
+  docs-build:
+    runs-on: ["self-hosted", "nixos", "X64"]
+    needs: lint-check
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Prepare Nix environment
+        run: nix run .#ci -- warmup
+
+      - name: Build docs
+        run: nix run .#ci -- docs-build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: book
+          path: book/
+          retention-days: 7
+
+  docs-deploy:
+    # Deploy on push to main only. Pull requests — including those from forks —
+    # never have access to credentials, and this job must stay that way.
+    # It publishes the book docs-build made rather than building its own, so
+    # it needs no Nix and the credentials stay off the self-hosted runners.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: docs-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: book
+          path: book/
+
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: lowrisc-cloud-compute
+          workload_identity_provider: 'projects/281751345158/locations/global/workloadIdentityPools/github-actions/providers/github-actions'
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Upload book to GCS
+        run: gsutil rsync -r -d book/ gs://cosmic-site-prod/book/

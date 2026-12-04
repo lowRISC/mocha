@@ -98,6 +98,11 @@ steps = [
   { run = "env-info" },
 ]
 
+[jobs.docs-build]
+steps = [
+  { run = "docs-build", required = true },
+]
+
 # Every job that does not need an FPGA board attached. The local pre-push run.
 [jobs.all]
 steps = [
@@ -105,4 +110,5 @@ steps = [
   { job = "lint" },
   { job = "verilator-test" },
   { job = "verilator-debug-test" },
+  { job = "docs-build" },
 ]

@@ -4,6 +4,7 @@
 
 # Build artefacts
 build
+book
 scratch
 
 # Verilator sim outputs

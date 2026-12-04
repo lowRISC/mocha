@@ -123,7 +123,7 @@
               zlib
               zlib.dev
             ])
-            ++ [lrPkgs.verilator_5_054 llvm_cheri];
+            ++ [lrPkgs.verilator_5_054 llvm_cheri pkgs.mdbook];
           # Project env, appended after the EDA setup (mkEdaShell has no `env`
           # attr — buildFHSEnv takes a bash profile fragment instead).
           profile = ''
@@ -184,6 +184,15 @@
         };
         fpga-runner = flake-utils.lib.mkApp {
           drv = fpga.fpga-runner;
+        };
+        # Live-reload preview of the docs: `nix run .#docs-serve`.
+        # Runs mdbook serve directly (no link rewriting), so links to files
+        # outside doc/ will 404 locally — that is expected.
+        docs-serve = {
+          type = "app";
+          program = "${pkgs.writeShellScript "mocha-docs-serve" ''
+            exec ${pkgs.mdbook}/bin/mdbook serve "$@"
+          ''}";
         };
       };
     };
