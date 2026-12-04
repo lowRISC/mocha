@@ -267,6 +267,9 @@ module chip_mocha_genesys2 #(
     .clk_i    (clk_50m),
     .rst_ni   (rst_n_sync_assert_50m),
 
+    // Main power good indication
+    .power_main_ok_i (1'b1),
+
     // GPIO
     .gpio_i    ({sd_cd, 31'(gpio_i)}),
     .gpio_o    (gpio_outputs),

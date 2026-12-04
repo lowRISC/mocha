@@ -62,10 +62,14 @@ module tb;
   logic scl_o;
   logic sda_o;
 
+  // Power good indication
+  wire  power_main_ok_pad;  // A wire connected to bidirectional pads in pins_if
+
   // ------ Interfaces ------
   clk_rst_if sys_clk_if(.clk(clk), .rst_n(rst_n));
   uart_if uart_if();
   pins_if #(NUM_GPIOS) gpio_pins_if (.pins(gpio_pads));
+  pins_if #(1) power_main_pins_if (.pins(power_main_ok_pad));
   i2c_if i2c_if (.clk_i(clk    ),
                  .rst_ni(rst_n ),
                  .scl_io(scl   ),
@@ -193,6 +197,8 @@ module tb;
     // Clock and reset.
     .clk_i                (clk              ),
     .rst_ni               (rst_n            ),
+    // Main power good indication.
+    .power_main_ok_i      (power_main_ok_pad),
     // GPIO inputs and outputs with output enable
     .gpio_i               (gpio_pads        ),
     .gpio_o               (dut_gpio_o       ),
@@ -406,12 +412,16 @@ module tb;
     // by the Boot ROM to determine the boot path, we enable pull-ups on all pins for consistency.
     gpio_pins_if.set_pullup_en('1);
 
+    // Indicate power good through a pull-up by default
+    power_main_pins_if.set_pullup_en(1'b1);
+
     // Start clock and reset generators
     sys_clk_if.set_active();
 
     uvm_config_db#(virtual clk_rst_if)::set(null, "*", "sys_clk_if", sys_clk_if);
     uvm_config_db#(virtual uart_if)::set(null, "*.env.m_uart_agent*", "vif", uart_if);
     uvm_config_db#(virtual pins_if #(NUM_GPIOS))::set(null, "*.env", "gpio_vif", gpio_pins_if);
+    uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "power_main_vif", power_main_pins_if);
     uvm_config_db#(virtual i2c_if)::set(null, "*.env.m_i2c_agent", "vif", i2c_if);
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_host_agent*", "vif", spi_host_if);
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_device_agent*", "vif", spi_device_if);
