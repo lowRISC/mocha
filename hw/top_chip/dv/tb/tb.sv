@@ -136,6 +136,10 @@ module tb;
   top_pkg::axi_dev_req_t  sw_dv_req;
   top_pkg::axi_dev_resp_t sw_dv_resp;
 
+  // ------ Rest of chip ------
+  top_pkg::axi_dev_req_t  rest_of_chip_req;
+  top_pkg::axi_dev_resp_t rest_of_chip_resp;
+
   sim_dram_wrapper u_dram_wrapper (
     // Clock and reset.
     .clk_i      (dut.clkmgr_clocks.clk_main_infra),
@@ -232,9 +236,9 @@ module tb;
     // SW-DV window AXI.
     .sw_dv_req_o          (sw_dv_req        ),
     .sw_dv_resp_i         (sw_dv_resp       ),
-    // Rest of chip AXI tie-off.
-    .rest_of_chip_req_o   (                 ),
-    .rest_of_chip_resp_i  ('0               ),
+    // Rest of chip AXI.
+    .rest_of_chip_req_o   (rest_of_chip_req ),
+    .rest_of_chip_resp_i  (rest_of_chip_resp),
     // Ethernet interrupt in tie-off.
     .ethernet_irq_i       ('0               ),
     // Debug module JTAG tie-off.
@@ -279,6 +283,25 @@ module tb;
     .axi_req_i  (sw_dv_req                                              ),
     .axi_resp_o (sw_dv_resp                                             )
   );
+
+  // Rest of chip: an AXI subordinate agent with a memory answers the port in place of the rest of
+  // the SoC, on the clock and reset of the crossbar behind it
+  axi_vip_if #(
+    .req_t     (top_pkg::axi_dev_req_t           ),
+    .resp_t    (top_pkg::axi_dev_resp_t          ),
+    .IdWidth   (top_pkg::AxiDevIdWidth           ),
+    .AddrWidth (top_pkg::AxiAddrWidth            ),
+    .DataWidth (top_pkg::AxiDataWidth            ),
+    .UserWidth (top_pkg::AxiUserWidth            ),
+    .IfMode    (axi_agent_pkg::Subordinate       ),
+    .CfgScope  ("*.env.m_rest_of_chip_axi_agent")
+  ) u_rest_of_chip_axi_if (
+    .clk_i  (dut.clkmgr_clocks.clk_main_infra                       ),
+    .rst_ni (dut.rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel])
+  );
+
+  assign u_rest_of_chip_axi_if.axi_req = rest_of_chip_req;
+  assign rest_of_chip_resp             = u_rest_of_chip_axi_if.axi_resp;
 
   // ------ Memory backdoor accesses ------
   if (prim_pkg::PrimTechName == "Generic") begin : gen_mem_bkdr_utils
