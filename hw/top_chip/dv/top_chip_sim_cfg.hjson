@@ -456,6 +456,13 @@
       run_opts: ["+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: mem_bkdr_access
+      build_mode: axi_driver_to_cva6_bridge
+      uvm_test_seq: top_chip_dv_mem_bkdr_access_vseq
+      sw_images: ["bootrom:5"]
+      run_opts: ["+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: axi_xbar_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["axi_xbar_smoketest_vanilla:5" "bootrom:5"]
@@ -526,6 +533,7 @@
         "kmac_rom_app_test_cheri",
         "axi_driver_smoke",
         "tl_xbar_smoke",
+        "mem_bkdr_access",
         "axi_xbar_smoke",
         "axi_xbar_smoke_cheri",
       ]
