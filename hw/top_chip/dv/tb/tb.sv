@@ -145,6 +145,31 @@ module tb;
     .axi_resp_o (dram_resp                       )
   );
 
+  // ------ External mailbox port ------
+  // An AXI manager agent drives the port in place of the rest of the SoC, on the clock and reset
+  // of the mailbox behind it
+  axi_vip_if #(
+    .req_t     (top_pkg::axi_req_t             ),
+    .resp_t    (top_pkg::axi_resp_t            ),
+    .IdWidth   (top_pkg::AxiIdWidth            ),
+    .AddrWidth (top_pkg::AxiAddrWidth          ),
+    .DataWidth (top_pkg::AxiDataWidth          ),
+    .UserWidth (top_pkg::AxiUserWidth          ),
+    .IfMode    (axi_agent_pkg::Manager         ),
+    .CfgScope  ("*.env.m_mailbox_ext_axi_agent")
+  ) u_mailbox_ext_axi_if (
+    .clk_i  (dut.clkmgr_clocks.clk_main_infra                       ),
+    .rst_ni (dut.rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel])
+  );
+
+  top_pkg::axi_req_t  mailbox_ext_req;
+  top_pkg::axi_resp_t mailbox_ext_resp;
+  assign mailbox_ext_req               = u_mailbox_ext_axi_if.axi_req;
+  assign u_mailbox_ext_axi_if.axi_resp = mailbox_ext_resp;
+
+  wire mailbox_ext_irq;
+  pins_if #(1) mailbox_ext_irq_if (.pins(mailbox_ext_irq));
+
   // ------ Noise source ------
   rng u_rng(
     .clk_i  (dut.clkmgr_clocks.clk_io_infra),
@@ -179,9 +204,9 @@ module tb;
     .i2c_sda_o            (sda_o            ),
     .i2c_sda_en_o         (sda_en_o         ),
     // External Mailbox port
-    .axi_mailbox_req_i    ('0               ),
-    .axi_mailbox_resp_o   (                 ),
-    .mailbox_ext_irq_o    (                 ),
+    .axi_mailbox_req_i    (mailbox_ext_req  ),
+    .axi_mailbox_resp_o   (mailbox_ext_resp ),
+    .mailbox_ext_irq_o    (mailbox_ext_irq  ),
     // SPI device receive and transmit.
     .spi_device_sck_i     (spi_host_if.sck  ),
     .spi_device_csb_i     (spi_device_csb[0]),
@@ -375,6 +400,8 @@ module tb;
         null, "*.env", "sw_logger_vif", `SIM_SRAM_IF.u_sw_logger_if);
 
     uvm_config_db#(virtual rom_check_if)::set(null, "*.env", "rom_check_vif", u_rom_check_if);
+    uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "mailbox_ext_irq_vif",
+                                              mailbox_ext_irq_if);
 
     // Run UVM test
     run_test();
