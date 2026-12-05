@@ -173,6 +173,20 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: test_framework_fail
+      uvm_test_seq: top_chip_dv_test_framework_fail_vseq
+      sw_images: ["test_framework_fail_test_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/test_framework_fail_test_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: test_framework_fail_cheri
+      uvm_test_seq: top_chip_dv_test_framework_fail_vseq
+      sw_images: ["test_framework_fail_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/test_framework_fail_test_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: dv_log_smoketest
       uvm_test_seq: top_chip_dv_dv_log_smoketest_vseq
       sw_images: ["dv_log_smoketest_vanilla:5" "bootrom:5"]
@@ -499,6 +513,8 @@
         "test_framework_test_cheri",
         "test_framework_exception_test",
         "test_framework_exception_test_cheri",
+        "test_framework_fail",
+        "test_framework_fail_cheri",
         "dv_log_smoketest",
         "dv_log_smoketest_cheri",
         "spi_device_smoke",
@@ -569,6 +585,8 @@
         "test_framework_test_cheri",
         "test_framework_exception_test",
         "test_framework_exception_test_cheri",
+        "test_framework_fail",
+        "test_framework_fail_cheri",
         "dv_log_smoketest",
         "dv_log_smoketest_cheri"
       ]
