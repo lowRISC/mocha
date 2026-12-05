@@ -141,6 +141,9 @@ task top_chip_dv_base_vseq::apply_reset(string kind = "HARD");
         fork
           cfg.sys_clk_vif.apply_reset();
         join_none
+        // debug_en_i may only change while the chip is held in reset
+        wait (cfg.sys_clk_vif.rst_n === 1'b0);
+        cfg.debug_en_vif.drive_pin(.val(cfg.debug_en));
         wait fork;
       end : isolation_fork
     join
