@@ -24,6 +24,8 @@ class top_chip_dv_env extends uvm_env;
   // bus from its axi_vip_if's config_db entry and is passive in Monitor mode
   axi_agent m_mgr_axi[];
   axi_agent m_sub_axi[];
+  // Subordinate with a memory on the rest-of-chip port, in place of the rest of the SoC
+  axi_sub_agent m_rest_of_chip_axi_agent;
   // Active manager driving the CVA6 host port through axi_driver_to_cva6_bridge. Only built when
   // the bridge replaces CVA6.
   axi_mgr_agent m_cva6_axi_agent;
@@ -128,6 +130,9 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
   m_sub_axi[top_pkg::TlCrossbar] = axi_agent::type_id::create("m_sub_axi_TlCrossbar", this);
   m_sub_axi[top_pkg::DRAM]       = axi_agent::type_id::create("m_sub_axi_DRAM", this);
 
+  // The agent takes its bus as vif from uvm_config_db, and answers with the default configuration
+  m_rest_of_chip_axi_agent = axi_sub_agent::type_id::create("m_rest_of_chip_axi_agent", this);
+
   // When the axi_driver_to_cva6_bridge replaces CVA6, its axi_vip_if publishes the bus in Manager
   // mode and the agent drives it. Nothing publishes it otherwise, so the agent stays null.
   if (uvm_config_db#(axi_vif_t)::get(this, "m_cva6_axi_agent", "vif", cva6_axi_vif)) begin
@@ -165,6 +170,8 @@ function void top_chip_dv_env::connect_phase(uvm_phase phase);
 
   // Grab the read transfer item
   m_i2c_agent.monitor.controller_mode_rd_item_port.connect(top_vsqr.i2c_rd_xfer_fifo.analysis_export);
+  m_rest_of_chip_axi_agent.m_transaction_port.connect(
+      top_vsqr.rest_of_chip_axi_fifo.analysis_export);
 
   // Connect Monitors to scoreboard
   m_mgr_axi[top_pkg::CVA6].m_transaction_port.connect(m_axi_scb.mgr0_cva6_imp);
