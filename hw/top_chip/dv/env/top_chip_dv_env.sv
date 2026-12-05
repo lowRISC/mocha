@@ -27,6 +27,8 @@ class top_chip_dv_env extends uvm_env;
   // Active manager driving the CVA6 host port through axi_driver_to_cva6_bridge. Only built when
   // the bridge replaces CVA6.
   axi_mgr_agent m_cva6_axi_agent;
+  // Active manager on the external mailbox port, in place of the rest of the SoC
+  axi_mgr_agent m_mailbox_ext_axi_agent;
 
   top_chip_dv_axi_scoreboard m_axi_scb;
 
@@ -34,8 +36,8 @@ class top_chip_dv_env extends uvm_env;
   extern function new(string name = "", uvm_component parent = null);
   extern function void build_phase(uvm_phase phase);
   extern function void connect_phase(uvm_phase phase);
-  // Run the CVA6 AXI agent's register layer for the whole test when the bridge replaces CVA6, so
-  // that frontdoor accesses through cfg.ral reach the chip
+  // Run the register layer of each active AXI manager agent for the whole test, so that frontdoor
+  // accesses through cfg.ral and cfg.mailbox_ext_ral reach the chip
   extern task run_phase(uvm_phase phase);
 
   // Class specific methods
@@ -98,6 +100,11 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     `uvm_fatal(`gfn, "failed to get rom_check_vif from uvm_config_db")
   end
 
+  if (!uvm_config_db#(virtual pins_if #(1))::get(this, "", "mailbox_ext_irq_vif",
+                                                 cfg.mailbox_ext_irq_vif)) begin
+    `uvm_fatal(`gfn, "failed to get mailbox_ext_irq_vif from uvm_config_db")
+  end
+
   // Instantiate I2C agent
   m_i2c_agent = i2c_agent::type_id::create("m_i2c_agent", this);
   uvm_config_db#(i2c_agent_cfg)::set(this, "m_i2c_agent", "cfg", cfg.m_i2c_agent_cfg);
@@ -135,6 +142,9 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     m_cva6_axi_agent.set_vif(cva6_axi_vif);
   end
 
+  // The agent takes its bus as vif from uvm_config_db
+  m_mailbox_ext_axi_agent = axi_mgr_agent::type_id::create("m_mailbox_ext_axi_agent", this);
+
   m_axi_scb     = top_chip_dv_axi_scoreboard::type_id::create("m_axi_scb", this);
   m_axi_scb.cfg = cfg;
 
@@ -158,6 +168,9 @@ function void top_chip_dv_env::connect_phase(uvm_phase phase);
     cfg.ral.default_map.set_sequencer(m_cva6_axi_agent.get_register_layering_sequencer(),
                                       m_cva6_axi_agent.get_reg_adapter());
   end
+  cfg.mailbox_ext_ral.default_map.set_sequencer(
+      m_mailbox_ext_axi_agent.get_register_layering_sequencer(),
+      m_mailbox_ext_axi_agent.get_reg_adapter());
 
   // Connect monitor output to matching FIFO in the virtual sequencer.
   // Allows virtual sequences to check TX items.
@@ -183,13 +196,16 @@ endfunction : connect_phase
 
 task top_chip_dv_env::run_phase(uvm_phase phase);
   super.run_phase(phase);
+  // Each layer never returns, so it runs in its own thread to let run_phase return. It waits for
+  // register accesses without holding an objection, so it cannot keep the run phase open.
   if (m_cva6_axi_agent != null) begin
-    // The layer never returns, so it runs in its own thread to let run_phase return. It waits for
-    // register accesses without holding an objection, so it cannot keep the run phase open.
     fork
       m_cva6_axi_agent.run_layered_register_vseq();
     join_none
   end
+  fork
+    m_mailbox_ext_axi_agent.run_layered_register_vseq();
+  join_none
 endtask : run_phase
 
 task top_chip_dv_env::load_memories();
