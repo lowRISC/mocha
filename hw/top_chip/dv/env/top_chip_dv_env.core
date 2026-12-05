@@ -13,6 +13,8 @@ filesets:
       - lowrisc:dv:uart_agent
       - lowrisc:dv:spi_agent
       - lowrisc:mocha_dv:axi_agent:0.1
+      - lowrisc:dv:jtag_agent:0.1
+      - lowrisc:dv:jtag_dmi_agent
       - lowrisc:dv:common_ifs
       - lowrisc:mocha_dv:gpio_env
       - lowrisc:dv:i2c_env
