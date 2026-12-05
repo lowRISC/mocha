@@ -91,6 +91,7 @@ package top_chip_dv_env_pkg;
   `include "top_chip_dv_env_cov.sv"
   `include "top_chip_dv_virtual_sequencer.sv"
   `include "top_chip_dv_axi_scoreboard.sv"
+  `include "top_chip_dv_sw_fail_catcher.svh"
   `include "top_chip_dv_env.sv"
   `include "top_chip_dv_vseq_list.sv"
 endpackage : top_chip_dv_env_pkg
