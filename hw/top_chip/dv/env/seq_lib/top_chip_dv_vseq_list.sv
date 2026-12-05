@@ -15,3 +15,4 @@
 `include "top_chip_dv_tl_xbar_smoke_vseq.svh"
 `include "top_chip_dv_rom_ctrl_integrity_check_vseq.svh"
 `include "top_chip_dv_mailbox_ext_tx_rx_vseq.svh"
+`include "top_chip_dv_rv_dm_jtag_vseq.svh"

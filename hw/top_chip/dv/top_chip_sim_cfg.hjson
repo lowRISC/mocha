@@ -362,6 +362,20 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: rv_dm_jtag
+      uvm_test_seq: top_chip_dv_rv_dm_jtag_vseq
+      sw_images: ["debug_module_jtag_test_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/debug_module_jtag_test_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: rv_dm_jtag_cheri
+      uvm_test_seq: top_chip_dv_rv_dm_jtag_vseq
+      sw_images: ["debug_module_jtag_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/debug_module_jtag_test_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: mailbox_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["mailbox_smoketest_vanilla:5" "bootrom:5"]
@@ -665,7 +679,9 @@
       name: rv_dm
       tests: [
         "rv_dm_smoke",
-        "rv_dm_smoke_cheri"
+        "rv_dm_smoke_cheri",
+        "rv_dm_jtag",
+        "rv_dm_jtag_cheri"
       ]
     }
     {
