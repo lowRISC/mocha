@@ -4,7 +4,8 @@
 
 // Reach the SRAM, the ROM, the mailbox and the SW-DV window through the AXI crossbar: write and
 // read back the SRAM and the mailbox registers, read the ROM against this build's bootrom image
-// and read the hardware ID of the SW-DV window
+// and read the hardware ID of the SW-DV window. In a UVM simulation, whose testbench answers the
+// rest-of-chip port with a memory, also write and read back the rest-of-chip window.
 
 #include "../rom_ctrl/bootrom_ref.h"
 #include "hal/dv.h"
@@ -21,12 +22,12 @@ enum : size_t {
     num_mailbox_regs = 3u,
 };
 
-// Write a different value at each end of the SRAM window before reading either back, so a read
+// Write a different value at each end of a memory window before reading either back, so a read
 // that returns the other value fails. A second pass writes the complements, so a write that does
-// not land fails whatever the SRAM held before the test.
-static bool sram_test(uart_t console, void *sram)
+// not land fails whatever the memory held before the test.
+static bool window_test(uart_t console, const char *name, void *window, uint64_t length)
 {
-    const size_t offsets[] = { 0u, sram_length - sizeof(uint64_t) };
+    const size_t offsets[] = { 0u, length - sizeof(uint64_t) };
     const uint64_t values[] = { 0x0123456789abcdefull, 0xfedcba9876543210ull };
     bool passed = true;
 
@@ -34,14 +35,14 @@ static bool sram_test(uart_t console, void *sram)
         const uint64_t flip = pass == 0u ? 0u : ~0ull;
 
         for (size_t i = 0u; i < 2u; i++) {
-            DEV_WRITE64((uint8_t *)sram + offsets[i], values[i] ^ flip);
+            DEV_WRITE64((uint8_t *)window + offsets[i], values[i] ^ flip);
         }
         for (size_t i = 0u; i < 2u; i++) {
-            uint64_t read = DEV_READ64((uint8_t *)sram + offsets[i]);
+            uint64_t read = DEV_READ64((uint8_t *)window + offsets[i]);
             uint64_t expected = values[i] ^ flip;
 
             if (read != expected) {
-                uprintf(console, "SRAM offset 0x%lx: read 0x%lx, expected 0x%lx\n",
+                uprintf(console, "%s offset 0x%lx: read 0x%lx, expected 0x%lx\n", name,
                         (unsigned long)offsets[i], (unsigned long)read, (unsigned long)expected);
                 passed = false;
             }
@@ -143,9 +144,13 @@ bool test_main(uart_t console)
 
     // Run the later checks after a mismatch too. A bus error still ends the test in the exception
     // handler.
-    passed &= sram_test(console, mocha_system_sram());
+    passed &= window_test(console, "SRAM", mocha_system_sram(), sram_length);
     passed &= rom_test(console, mocha_system_rom());
     passed &= mailbox_test(console, mocha_system_mailbox());
     passed &= dv_window_test(console, mocha_system_dv_window());
+    if (DEV_READ(&mocha_system_dv_window()->hw_id) == dv_hwid_sim_uvm) {
+        passed &=
+            window_test(console, "Rest of chip", mocha_system_rest_of_chip(), rest_of_chip_length);
+    }
     return passed;
 }

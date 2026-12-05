@@ -26,6 +26,8 @@ class top_chip_dv_virtual_sequencer extends uvm_sequencer;
   // TX (from-chip) items.
   uvm_tlm_analysis_fifo #(uart_item) uart_tx_fifo;
   uvm_tlm_analysis_fifo #(i2c_item)  i2c_rd_xfer_fifo;
+  // Transactions the AXI subordinate agent on the rest-of-chip port received
+  uvm_tlm_analysis_fifo #(axi_mon_item) rest_of_chip_axi_fifo;
 
   // Standard SV/UVM methods
   extern function new(string name = "", uvm_component parent = null);
@@ -42,4 +44,5 @@ function void top_chip_dv_virtual_sequencer::build_phase(uvm_phase phase);
   // Construct monitor output FIFOs
   uart_tx_fifo     = new("uart_tx_fifo", this);
   i2c_rd_xfer_fifo = new("i2c_rd_xfer_fifo", this);
+  rest_of_chip_axi_fifo = new("rest_of_chip_axi_fifo", this);
 endfunction : build_phase

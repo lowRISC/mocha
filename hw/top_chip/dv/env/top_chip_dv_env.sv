@@ -183,6 +183,8 @@ function void top_chip_dv_env::connect_phase(uvm_phase phase);
 
   // Grab the read transfer item
   m_i2c_agent.monitor.controller_mode_rd_item_port.connect(top_vsqr.i2c_rd_xfer_fifo.analysis_export);
+  m_rest_of_chip_axi_agent.m_transaction_port.connect(
+      top_vsqr.rest_of_chip_axi_fifo.analysis_export);
 
   // Connect Monitors to scoreboard
   m_mgr_axi[top_pkg::CVA6].m_transaction_port.connect(m_axi_scb.mgr0_cva6_imp);

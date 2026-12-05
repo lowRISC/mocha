@@ -495,7 +495,7 @@
     }
     {
       name: axi_xbar_smoke
-      uvm_test_seq: top_chip_dv_base_vseq
+      uvm_test_seq: top_chip_dv_axi_xbar_smoke_vseq
       sw_images: ["axi_xbar_smoketest_vanilla:5" "bootrom:5"]
       run_opts: ["+do_uart_tx_log=1",
                  "+ChipMemDRAM_image_file={run_dir}/axi_xbar_smoketest_vanilla.vmem",
@@ -503,7 +503,7 @@
     }
     {
       name: axi_xbar_smoke_cheri
-      uvm_test_seq: top_chip_dv_base_vseq
+      uvm_test_seq: top_chip_dv_axi_xbar_smoke_vseq
       sw_images: ["axi_xbar_smoketest_cheri:5" "bootrom:5"]
       run_opts: ["+do_uart_tx_log=1",
                  "+ChipMemDRAM_image_file={run_dir}/axi_xbar_smoketest_cheri.vmem",
