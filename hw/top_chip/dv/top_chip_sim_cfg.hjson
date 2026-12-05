@@ -477,6 +477,20 @@
       run_opts: ["+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: cva6_smoke
+      uvm_test_seq: top_chip_dv_cva6_smoke_vseq
+      sw_images: ["cva6_smoketest_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/cva6_smoketest_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: cva6_smoke_cheri
+      uvm_test_seq: top_chip_dv_cva6_smoke_vseq
+      sw_images: ["cva6_smoketest_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/cva6_smoketest_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: axi_xbar_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["axi_xbar_smoketest_vanilla:5" "bootrom:5"]
