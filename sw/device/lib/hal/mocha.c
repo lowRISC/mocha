@@ -94,6 +94,15 @@ ethernet_t mocha_system_ethernet(void)
 #endif /* defined(__CHERI_PURE_CAPABILITY__) */
 }
 
+void *mocha_system_rest_of_chip(void)
+{
+#if defined(__CHERI_PURE_CAPABILITY__)
+    return create_mmio_capability(rest_of_chip_base, rest_of_chip_length);
+#else /* !defined(__CHERI_PURE_CAPABILITY__) */
+    return (void *)rest_of_chip_base;
+#endif /* defined(__CHERI_PURE_CAPABILITY__) */
+}
+
 gpio_t mocha_system_gpio(void)
 {
 #if defined(__CHERI_PURE_CAPABILITY__)
