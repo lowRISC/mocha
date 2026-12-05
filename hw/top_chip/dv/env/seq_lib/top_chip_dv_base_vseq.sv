@@ -6,6 +6,9 @@ class top_chip_dv_base_vseq extends uvm_sequence;
   `uvm_object_utils(top_chip_dv_base_vseq)
   `uvm_declare_p_sequencer(top_chip_dv_virtual_sequencer)
 
+  // One word of the AXI data bus
+  typedef bit [top_pkg::AxiDataWidth-1:0] axi_word_t;
+
   // Handles for ease of operation
   top_chip_dv_env_cfg cfg;
   top_chip_dv_env_cov cov;
@@ -93,6 +96,21 @@ class top_chip_dv_base_vseq extends uvm_sequence;
   extern function void mem_bkdr_read8(input chip_mem_e mem,
                                       input bit [bus_params_pkg::BUS_AW-1:0] addr,
                                       output byte data);
+  // Check that the AXI agent replacing CVA6 is there, then wait for the end of its reset
+  //
+  // Its reset is the main reset of the chip, which ends well after the reset that the testbench
+  // drives.
+  extern protected task wait_cva6_axi_ready();
+  // Write one word to addr through the AXI agent that replaces CVA6, as a single full-width INCR
+  // transfer, and check that it gets an OKAY response
+  //
+  // Needs the axi_driver_to_cva6_bridge build mode.
+  extern protected task cva6_axi_write_word(bit [63:0] addr, axi_word_t data);
+  // Read one word at addr through the AXI agent that replaces CVA6, as a single full-width INCR
+  // transfer, and check that it gets an OKAY response
+  //
+  // Needs the axi_driver_to_cva6_bridge build mode.
+  extern protected task cva6_axi_read_word(bit [63:0] addr, output axi_word_t data);
 endclass : top_chip_dv_base_vseq
 
 
@@ -308,3 +326,45 @@ function void top_chip_dv_base_vseq::mem_bkdr_read8(input chip_mem_e mem,
   end
   `uvm_info(`gfn, $sformatf("addr %0h = 0x%0h", addr, data), UVM_HIGH)
 endfunction : mem_bkdr_read8
+
+task top_chip_dv_base_vseq::wait_cva6_axi_ready();
+  `DV_CHECK_NE_FATAL(p_sequencer.cva6_axi_sqr, null,
+                     "Needs the axi_driver_to_cva6_bridge build mode")
+  `DV_WAIT(p_sequencer.cva6_axi_sqr.m_vif.u_clk_rst_if.rst_n === 1'b1,
+           "CVA6 AXI driver reset never deasserted")
+endtask : wait_cva6_axi_ready
+
+task top_chip_dv_base_vseq::cva6_axi_write_word(bit [63:0] addr, axi_word_t data);
+  axi_single_write_seq seq = axi_single_write_seq::type_id::create("write_word");
+
+  // The sequence takes its address, size, ID and USER limits from the bus.
+  seq.set_bus_properties(p_sequencer.cva6_axi_sqr.m_vif);
+  `DV_CHECK_RANDOMIZE_WITH_FATAL(seq,
+                                 m_req.m_addr  == local::addr;
+                                 m_req.m_size  == seq.m_max_size;
+                                 m_req.m_burst == BurstIncr;
+                                 m_req.m_lock  == 1'b0;
+                                 m_req.m_user  == '0;
+                                 m_wdata       == local::data;)
+  seq.start(p_sequencer.cva6_axi_sqr);
+
+  `DV_CHECK_EQ_FATAL(seq.m_responses.size(), 1, $sformatf("B responses to write to 0x%0h", addr))
+  `DV_CHECK_EQ(seq.m_responses[0].m_resp, RespOkay, $sformatf("BRESP for write to 0x%0h", addr))
+endtask : cva6_axi_write_word
+
+task top_chip_dv_base_vseq::cva6_axi_read_word(bit [63:0] addr, output axi_word_t data);
+  axi_single_read_seq seq = axi_single_read_seq::type_id::create("read_word");
+
+  seq.set_bus_properties(p_sequencer.cva6_axi_sqr.m_vif);
+  `DV_CHECK_RANDOMIZE_WITH_FATAL(seq,
+                                 m_req.m_addr  == local::addr;
+                                 m_req.m_size  == seq.m_max_size;
+                                 m_req.m_burst == BurstIncr;
+                                 m_req.m_lock  == 1'b0;
+                                 m_req.m_user  == '0;)
+  seq.start(p_sequencer.cva6_axi_sqr);
+
+  `DV_CHECK_EQ_FATAL(seq.m_responses.size(), 1, $sformatf("beats for read from 0x%0h", addr))
+  `DV_CHECK_EQ(seq.m_responses[0].m_resp, RespOkay, $sformatf("RRESP for read from 0x%0h", addr))
+  data = seq.m_responses[0].m_rdata[top_pkg::AxiDataWidth-1:0];
+endtask : cva6_axi_read_word
