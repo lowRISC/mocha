@@ -20,6 +20,7 @@ class top_chip_dv_env extends uvm_env;
   uart_agent m_uart_agent;
   spi_agent  m_spi_host_agent;
   spi_agent  m_spi_device_agent;
+  jtag_agent m_jtag_agent;
   // Passive AXI monitors on the xbar host (CVA6) + device ports; each self-gets its
   // bus from its axi_vip_if's config_db entry and is passive in Monitor mode
   axi_agent m_mgr_axi[];
@@ -128,6 +129,10 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
   m_spi_device_agent = spi_agent::type_id::create("m_spi_device_agent", this);
   uvm_config_db#(spi_agent_cfg)::set(this, "m_spi_device_agent*", "cfg",
                                      cfg.m_spi_device_agent_cfg);
+
+  // Instantiate the JTAG agent driving the debug module TAP as a debugger
+  m_jtag_agent = jtag_agent::type_id::create("m_jtag_agent", this);
+  uvm_config_db#(jtag_agent_cfg)::set(this, "m_jtag_agent*", "cfg", cfg.m_jtag_agent_cfg);
 
   m_mgr_axi = new[top_pkg::AxiXbarHosts];
   m_mgr_axi[top_pkg::CVA6]    = axi_agent::type_id::create("m_mgr_axi_CVA6", this);
