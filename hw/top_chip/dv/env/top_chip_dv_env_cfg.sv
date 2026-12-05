@@ -47,6 +47,7 @@ class top_chip_dv_env_cfg extends uvm_object;
   rand i2c_agent_cfg     m_i2c_agent_cfg;
   rand spi_agent_cfg     m_spi_host_agent_cfg;
   rand spi_agent_cfg     m_spi_device_agent_cfg;
+  rand jtag_agent_cfg    m_jtag_agent_cfg;
 
   // Register model of the chip
   //
@@ -63,6 +64,11 @@ class top_chip_dv_env_cfg extends uvm_object;
   // The AXI manager agent on that port, m_mailbox_ext_axi_agent in the environment, carries every
   // frontdoor access through this model.
   mailbox_reg_block mailbox_ext_ral;
+
+  // Register model of the debug module as a debugger reaches it through the JTAG DMI
+  //
+  // Each register has a frontdoor that carries the access over m_jtag_agent_cfg's JTAG agent.
+  jtag_dmi_reg_block jtag_dmi_ral;
 
   `uvm_object_utils_begin(top_chip_dv_env_cfg)
   `uvm_object_utils_end
@@ -107,6 +113,11 @@ function void top_chip_dv_env_cfg::initialize();
   m_spi_device_agent_cfg.if_mode = dv_utils_pkg::Device;
   m_spi_device_agent_cfg.en_cov  = 0;
 
+  // Create the config object of the JTAG agent driving the debug module TAP as a debugger
+  m_jtag_agent_cfg        = jtag_agent_cfg::type_id::create("m_jtag_agent_cfg");
+  m_jtag_agent_cfg.ir_len = DM_JTAG_IR_LEN;
+  m_jtag_agent_cfg.en_cov = 0;
+
   // The model holds absolute chip addresses, so it is built at base address 0
   ral = top_chip_reg_block::type_id::create("ral");
   ral.build(.base_addr(0), .csr_excl(null));
@@ -115,6 +126,8 @@ function void top_chip_dv_env_cfg::initialize();
   mailbox_ext_ral = mailbox_reg_block::type_id::create("mailbox_ext_ral");
   mailbox_ext_ral.build(.base_addr(top_pkg::MailboxExtBaseAddr), .csr_excl(null));
   mailbox_ext_ral.lock_model();
+
+  jtag_dmi_ral = create_jtag_dmi_reg_block(m_jtag_agent_cfg);
 endfunction : initialize
 
 function void top_chip_dv_env_cfg::get_mem_image_files_from_plusargs();

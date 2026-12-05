@@ -51,8 +51,9 @@
     }
   ]
 
-  // Let Xcelium parse the SV config.
-  build_opts: ["{tb_cfg_{tool}_build_opts}"]
+  // Let Xcelium parse the SV config. USE_DMI_INTERFACE gives the DTM register model of the JTAG
+  // agent the 16-bit DMI address of the debug module.
+  build_opts: ["{tb_cfg_{tool}_build_opts}", "+define+USE_DMI_INTERFACE"]
   tb_cfg_xcelium_build_opts: "-compcnfg"
   tb_cfg_vcs_build_opts: ""
 

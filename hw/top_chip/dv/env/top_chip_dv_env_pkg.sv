@@ -16,6 +16,9 @@ package top_chip_dv_env_pkg;
   import i2c_reg_pkg::FifoDepth;
   import i2c_pkg::*;
   import axi_agent_pkg::*;
+  import jtag_agent_pkg::*;
+  import jtag_dmi_agent_pkg::*;
+  import jtag_rv_debugger_pkg::*;
   import mailbox_ral_pkg::mailbox_reg_block;
   import top_chip_ral_pkg::*;
 
@@ -76,6 +79,11 @@ package top_chip_dv_env_pkg;
   parameter bit [31:0] SW_DV_LOG_ADDR         = SW_DV_START_ADDR + 'h08;
 
   parameter bit [31:0] SW_DV_HW_ID            = top_pkg::HwIdSimUvm;
+
+  // IDCODE and instruction register length of the debug module TAP, as the OpenOCD configurations
+  // in util/ give them to a debugger
+  parameter bit [31:0]   DM_JTAG_IDCODE = 32'h1200_1cdf;
+  parameter int unsigned DM_JTAG_IR_LEN = 5;
 
   // File includes
   `include "mem_clear_util.sv"

@@ -179,6 +179,8 @@ module tb;
   pins_if #(1) mailbox_ext_irq_if (.pins(mailbox_ext_irq));
 
   // ------ Debug module ------
+  jtag_if dm_jtag_if();
+
   // debug_en_i, which the environment drives while the chip is held in reset
   wire debug_en;
   pins_if #(1) debug_en_if (.pins(debug_en));
@@ -252,12 +254,12 @@ module tb;
     .rest_of_chip_resp_i  (rest_of_chip_resp),
     // Ethernet interrupt in tie-off.
     .ethernet_irq_i       ('0               ),
-    // Debug module JTAG tie-off.
-    .dm_jtag_tck          (1'b0             ),
-    .dm_jtag_tms          (1'b0             ),
-    .dm_jtag_tdi          (1'b0             ),
-    .dm_jtag_tdo          (                 ),
-    .dm_jtag_trst_n       (1'b0             ),
+    // Debug module JTAG.
+    .dm_jtag_tck          (dm_jtag_if.tck   ),
+    .dm_jtag_tms          (dm_jtag_if.tms   ),
+    .dm_jtag_tdi          (dm_jtag_if.tdi   ),
+    .dm_jtag_tdo          (dm_jtag_if.tdo   ),
+    .dm_jtag_trst_n       (dm_jtag_if.trst_n),
     // Testing control.
     .debug_en_i           (debug_en         )
   );
@@ -423,6 +425,9 @@ module tb;
     // Start clock and reset generators
     sys_clk_if.set_active();
 
+    // Hold the TAP of the debug module in reset until a test takes JTAG
+    dm_jtag_if.assert_test_reset();
+
     uvm_config_db#(virtual clk_rst_if)::set(null, "*", "sys_clk_if", sys_clk_if);
     uvm_config_db#(virtual uart_if)::set(null, "*.env.m_uart_agent*", "vif", uart_if);
     uvm_config_db#(virtual pins_if #(NUM_GPIOS))::set(null, "*.env", "gpio_vif", gpio_pins_if);
@@ -441,6 +446,7 @@ module tb;
     uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "mailbox_ext_irq_vif",
                                               mailbox_ext_irq_if);
     uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "debug_en_vif", debug_en_if);
+    uvm_config_db#(virtual jtag_if)::set(null, "*.env.m_jtag_agent*", "vif", dm_jtag_if);
 
     // Run UVM test
     run_test();
