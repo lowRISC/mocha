@@ -16,6 +16,7 @@ package top_chip_dv_env_pkg;
   import i2c_reg_pkg::FifoDepth;
   import i2c_pkg::*;
   import axi_agent_pkg::*;
+  import mailbox_ral_pkg::mailbox_reg_block;
   import top_chip_ral_pkg::*;
 
   // Macro includes
