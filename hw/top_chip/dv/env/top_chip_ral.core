@@ -36,6 +36,14 @@ generate:
       ip_hjson: ../../../vendor/lowrisc_ip/ip/entropy_src/data/entropy_src.hjson
     position: prepend
 
+  # The environment builds this block on its own, at the base address of the external mailbox port
+  ral_mailbox:
+    generator: ralgen
+    parameters:
+      name: mailbox
+      ip_hjson: ../../../ip/mailbox/data/mailbox.hjson
+    position: prepend
+
   ral_pwrmgr:
     generator: ralgen
     parameters:
@@ -99,6 +107,7 @@ targets:
     generate:
       - ral_clkmgr
       - ral_entropy_src
+      - ral_mailbox
       - ral_pwrmgr
       - ral_rom_ctrl
       - ral_rstmgr
