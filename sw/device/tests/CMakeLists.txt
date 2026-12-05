@@ -15,6 +15,8 @@ mocha_add_test(NAME entropy_src_smoketest SOURCES entropy_src/smoketest.c LIBRAR
 mocha_add_test(NAME ethernet_smoketest SOURCES ethernet/smoketest.c LIBRARIES ${LIBS} SKIP_VERILATOR)
 mocha_add_test(NAME clkmgr_smoketest SOURCES clkmgr/smoketest.c LIBRARIES ${LIBS})
 mocha_add_test(NAME debug_module_smoketest SOURCES debug_module/smoketest.c LIBRARIES ${LIBS})
+# Needs the JTAG agent of the UVM testbench to end
+mocha_add_test(NAME debug_module_jtag_test SOURCES debug_module/jtag_test.c LIBRARIES ${LIBS} SKIP_VERILATOR SKIP_FPGA)
 mocha_add_test(NAME gpio_reg_access_test SOURCES gpio/reg_access_test.c LIBRARIES ${LIBS})
 # Can't run this test on FPGA or verilator tops and this test thinks that the GPIO inputs can be
 # driven externally
@@ -24,6 +26,8 @@ mocha_add_test(NAME i2c_host_tx_rx_test SOURCES i2c/host_tx_rx_test.c LIBRARIES 
 mocha_add_test(NAME i2c_device_tx_rx_test SOURCES i2c/device_tx_rx_test.c LIBRARIES ${LIBS} SKIP_VERILATOR SKIP_FPGA)
 mocha_add_test(NAME kmac_smoketest SOURCES kmac/smoketest.c LIBRARIES ${LIBS})
 mocha_add_test(NAME mailbox_smoketest SOURCES mailbox/smoketest.c LIBRARIES ${LIBS})
+# Needs the AXI manager agent of the UVM testbench on the external mailbox port
+mocha_add_test(NAME mailbox_ext_tx_rx_test SOURCES mailbox/ext_tx_rx_test.c LIBRARIES ${LIBS} SKIP_VERILATOR SKIP_FPGA)
 mocha_add_test(NAME plic_smoketest SOURCES plic/smoketest.c LIBRARIES ${LIBS})
 mocha_add_test(NAME pwrmgr_smoketest SOURCES pwrmgr/smoketest.c LIBRARIES ${LIBS})
 

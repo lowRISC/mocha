@@ -44,10 +44,18 @@ endfunction
 
 function uvm_sequence_item axi_reg_adapter::reg2bus(const ref uvm_reg_bus_op rw);
   axi_reg_op_item bus_item = axi_reg_op_item::type_id::create("bus_item");
+  uvm_reg_item    item     = get_item();
 
   // Take a copy of the uvm_reg_bus_op (which will be a deep copy because uvm_reg_bus_op is a
   // struct)
   bus_item.m_rw = rw;
+
+  // For a register or memory access, uvm_reg_map sets every bit of byte_en up to
+  // UVM_REG_BYTENABLE_WIDTH, and n_bits gives the bytes of each transfer. A field access already
+  // comes with the byte enables of the field.
+  if (item != null && item.element_kind != UVM_FIELD) begin
+    bus_item.m_rw.byte_en &= (uvm_reg_byte_en_t'(1) << ((rw.n_bits + 7) / 8)) - 1;
+  end
 
   return bus_item;
 endfunction

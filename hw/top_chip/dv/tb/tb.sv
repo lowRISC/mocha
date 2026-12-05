@@ -145,6 +145,38 @@ module tb;
     .axi_resp_o (dram_resp                       )
   );
 
+  // ------ External mailbox port ------
+  // An AXI manager agent drives the port in place of the rest of the SoC, on the clock and reset
+  // of the mailbox behind it
+  axi_vip_if #(
+    .req_t     (top_pkg::axi_req_t             ),
+    .resp_t    (top_pkg::axi_resp_t            ),
+    .IdWidth   (top_pkg::AxiIdWidth            ),
+    .AddrWidth (top_pkg::AxiAddrWidth          ),
+    .DataWidth (top_pkg::AxiDataWidth          ),
+    .UserWidth (top_pkg::AxiUserWidth          ),
+    .IfMode    (axi_agent_pkg::Manager         ),
+    .CfgScope  ("*.env.m_mailbox_ext_axi_agent")
+  ) u_mailbox_ext_axi_if (
+    .clk_i  (dut.clkmgr_clocks.clk_main_infra                       ),
+    .rst_ni (dut.rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel])
+  );
+
+  top_pkg::axi_req_t  mailbox_ext_req;
+  top_pkg::axi_resp_t mailbox_ext_resp;
+  assign mailbox_ext_req               = u_mailbox_ext_axi_if.axi_req;
+  assign u_mailbox_ext_axi_if.axi_resp = mailbox_ext_resp;
+
+  wire mailbox_ext_irq;
+  pins_if #(1) mailbox_ext_irq_if (.pins(mailbox_ext_irq));
+
+  // ------ Debug module ------
+  jtag_if dm_jtag_if();
+
+  // debug_en_i, which the environment drives while the chip is held in reset
+  wire debug_en;
+  pins_if #(1) debug_en_if (.pins(debug_en));
+
   // ------ Noise source ------
   rng u_rng(
     .clk_i  (dut.clkmgr_clocks.clk_io_infra),
@@ -179,9 +211,9 @@ module tb;
     .i2c_sda_o            (sda_o            ),
     .i2c_sda_en_o         (sda_en_o         ),
     // External Mailbox port
-    .axi_mailbox_req_i    ('0               ),
-    .axi_mailbox_resp_o   (                 ),
-    .mailbox_ext_irq_o    (                 ),
+    .axi_mailbox_req_i    (mailbox_ext_req  ),
+    .axi_mailbox_resp_o   (mailbox_ext_resp ),
+    .mailbox_ext_irq_o    (mailbox_ext_irq  ),
     // SPI device receive and transmit.
     .spi_device_sck_i     (spi_host_if.sck  ),
     .spi_device_csb_i     (spi_device_csb[0]),
@@ -212,14 +244,14 @@ module tb;
     .rest_of_chip_resp_i  ('0               ),
     // Ethernet interrupt in tie-off.
     .ethernet_irq_i       ('0               ),
-    // Debug module JTAG tie-off.
-    .dm_jtag_tck          (1'b0             ),
-    .dm_jtag_tms          (1'b0             ),
-    .dm_jtag_tdi          (1'b0             ),
-    .dm_jtag_tdo          (                 ),
-    .dm_jtag_trst_n       (1'b0             ),
+    // Debug module JTAG.
+    .dm_jtag_tck          (dm_jtag_if.tck   ),
+    .dm_jtag_tms          (dm_jtag_if.tms   ),
+    .dm_jtag_tdi          (dm_jtag_if.tdi   ),
+    .dm_jtag_tdo          (dm_jtag_if.tdo   ),
+    .dm_jtag_trst_n       (dm_jtag_if.trst_n),
     // Testing control.
-    .debug_en_i           (1'b1             )
+    .debug_en_i           (debug_en         )
   );
 
   // Assignment to the GPIO pads. If dut_gpio_en_o[i] is disabled, then let the gpio_pad[i] float so
@@ -361,6 +393,9 @@ module tb;
     // Start clock and reset generators
     sys_clk_if.set_active();
 
+    // Hold the TAP of the debug module in reset until a test takes JTAG
+    dm_jtag_if.assert_test_reset();
+
     uvm_config_db#(virtual clk_rst_if)::set(null, "*", "sys_clk_if", sys_clk_if);
     uvm_config_db#(virtual uart_if)::set(null, "*.env.m_uart_agent*", "vif", uart_if);
     uvm_config_db#(virtual pins_if #(NUM_GPIOS))::set(null, "*.env", "gpio_vif", gpio_pins_if);
@@ -375,6 +410,10 @@ module tb;
         null, "*.env", "sw_logger_vif", `SIM_SRAM_IF.u_sw_logger_if);
 
     uvm_config_db#(virtual rom_check_if)::set(null, "*.env", "rom_check_vif", u_rom_check_if);
+    uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "mailbox_ext_irq_vif",
+                                              mailbox_ext_irq_if);
+    uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "debug_en_vif", debug_en_if);
+    uvm_config_db#(virtual jtag_if)::set(null, "*.env.m_jtag_agent*", "vif", dm_jtag_if);
 
     // Run UVM test
     run_test();

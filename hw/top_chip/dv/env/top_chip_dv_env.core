@@ -13,6 +13,8 @@ filesets:
       - lowrisc:dv:uart_agent
       - lowrisc:dv:spi_agent
       - lowrisc:mocha_dv:axi_agent:0.1
+      - lowrisc:dv:jtag_agent:0.1
+      - lowrisc:dv:jtag_dmi_agent
       - lowrisc:dv:common_ifs
       - lowrisc:mocha_dv:gpio_env
       - lowrisc:dv:i2c_env
@@ -42,6 +44,8 @@ filesets:
       - seq_lib/top_chip_dv_axi_driver_smoke_vseq.sv: {is_include_file: true}
       - seq_lib/top_chip_dv_tl_xbar_smoke_vseq.svh: {is_include_file: true}
       - seq_lib/top_chip_dv_rom_ctrl_integrity_check_vseq.svh: {is_include_file: true}
+      - seq_lib/top_chip_dv_mailbox_ext_tx_rx_vseq.svh: {is_include_file: true}
+      - seq_lib/top_chip_dv_rv_dm_jtag_vseq.svh: {is_include_file: true}
     file_type: systemVerilogSource
 
 targets:

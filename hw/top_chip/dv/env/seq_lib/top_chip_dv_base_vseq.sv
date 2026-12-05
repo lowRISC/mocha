@@ -141,12 +141,16 @@ task top_chip_dv_base_vseq::apply_reset(string kind = "HARD");
         fork
           cfg.sys_clk_vif.apply_reset();
         join_none
+        // debug_en_i may only change while the chip is held in reset
+        wait (cfg.sys_clk_vif.rst_n === 1'b0);
+        cfg.debug_en_vif.drive_pin(.val(cfg.debug_en));
         wait fork;
       end : isolation_fork
     join
     // The reset has put the registers back to their reset values, so do the same to the register
-    // model's mirror. UVM only loads reset values into the mirror through reset().
+    // models' mirrors. UVM only loads reset values into a mirror through reset().
     cfg.ral.reset(kind);
+    cfg.mailbox_ext_ral.reset(kind);
   end
 endtask : apply_reset
 

@@ -34,15 +34,26 @@
   // Elaborate tb_cfg instead of tb. Lists merge by appending, so setting sim_tops would keep the
   // common ["{tb}"] and pass both as tops. tb stays as is, since {tb} also names the hierarchy
   // root.
+  //
+  // The register layer carries 64-bit data, the width of the mailbox registers.
   overrides: [
     {
       name: sim_tops
       value: ["tb_cfg"]
     }
+    {
+      name: tl_dw
+      value: 64
+    }
+    {
+      name: tl_dbw
+      value: 8
+    }
   ]
 
-  // Let Xcelium parse the SV config.
-  build_opts: ["{tb_cfg_{tool}_build_opts}"]
+  // Let Xcelium parse the SV config. USE_DMI_INTERFACE gives the DTM register model of the JTAG
+  // agent the 16-bit DMI address of the debug module.
+  build_opts: ["{tb_cfg_{tool}_build_opts}", "+define+USE_DMI_INTERFACE"]
   tb_cfg_xcelium_build_opts: "-compcnfg"
   tb_cfg_vcs_build_opts: ""
 
@@ -337,6 +348,20 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: rv_dm_jtag
+      uvm_test_seq: top_chip_dv_rv_dm_jtag_vseq
+      sw_images: ["debug_module_jtag_test_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/debug_module_jtag_test_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: rv_dm_jtag_cheri
+      uvm_test_seq: top_chip_dv_rv_dm_jtag_vseq
+      sw_images: ["debug_module_jtag_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/debug_module_jtag_test_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: mailbox_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["mailbox_smoketest_vanilla:5" "bootrom:5"]
@@ -348,6 +373,20 @@
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["mailbox_smoketest_cheri:5" "bootrom:5"]
       run_opts: ["+ChipMemDRAM_image_file={run_dir}/mailbox_smoketest_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: mailbox_ext_tx_rx
+      uvm_test_seq: top_chip_dv_mailbox_ext_tx_rx_vseq
+      sw_images: ["mailbox_ext_tx_rx_test_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/mailbox_ext_tx_rx_test_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: mailbox_ext_tx_rx_cheri
+      uvm_test_seq: top_chip_dv_mailbox_ext_tx_rx_vseq
+      sw_images: ["mailbox_ext_tx_rx_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/mailbox_ext_tx_rx_test_cheri.vmem",
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
@@ -622,14 +661,18 @@
       name: rv_dm
       tests: [
         "rv_dm_smoke",
-        "rv_dm_smoke_cheri"
+        "rv_dm_smoke_cheri",
+        "rv_dm_jtag",
+        "rv_dm_jtag_cheri"
       ]
     }
     {
       name: mailbox
       tests: [
         "mailbox_smoke",
-        "mailbox_smoke_cheri"
+        "mailbox_smoke_cheri",
+        "mailbox_ext_tx_rx",
+        "mailbox_ext_tx_rx_cheri"
       ]
     }
     {
