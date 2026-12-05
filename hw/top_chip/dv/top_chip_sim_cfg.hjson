@@ -375,6 +375,20 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: mailbox_ext_tx_rx
+      uvm_test_seq: top_chip_dv_mailbox_ext_tx_rx_vseq
+      sw_images: ["mailbox_ext_tx_rx_test_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/mailbox_ext_tx_rx_test_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: mailbox_ext_tx_rx_cheri
+      uvm_test_seq: top_chip_dv_mailbox_ext_tx_rx_vseq
+      sw_images: ["mailbox_ext_tx_rx_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/mailbox_ext_tx_rx_test_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: axi_sram_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["axi_sram_smoketest_vanilla:5" "bootrom:5"]
@@ -657,7 +671,9 @@
       name: mailbox
       tests: [
         "mailbox_smoke",
-        "mailbox_smoke_cheri"
+        "mailbox_smoke_cheri",
+        "mailbox_ext_tx_rx",
+        "mailbox_ext_tx_rx_cheri"
       ]
     }
     {
