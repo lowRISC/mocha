@@ -105,6 +105,11 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     `uvm_fatal(`gfn, "failed to get mailbox_ext_irq_vif from uvm_config_db")
   end
 
+  if (!uvm_config_db#(virtual pins_if #(1))::get(this, "", "debug_en_vif",
+                                                 cfg.debug_en_vif)) begin
+    `uvm_fatal(`gfn, "failed to get debug_en_vif from uvm_config_db")
+  end
+
   // Instantiate I2C agent
   m_i2c_agent = i2c_agent::type_id::create("m_i2c_agent", this);
   uvm_config_db#(i2c_agent_cfg)::set(this, "m_i2c_agent", "cfg", cfg.m_i2c_agent_cfg);
