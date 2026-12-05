@@ -6,6 +6,8 @@ set(LIBS hal runtime startup test_framework)
 
 mocha_add_test(NAME test_framework_test SOURCES test_framework/smoketest.c LIBRARIES ${LIBS} VERILATOR_TIMEOUT 40 FPGA_TIMEOUT 10)
 mocha_add_test(NAME test_framework_exception_test SOURCES test_framework/exception.c LIBRARIES ${LIBS})
+# Fails on purpose, which only the UVM testbench expects
+mocha_add_test(NAME test_framework_fail_test SOURCES test_framework/fail_test.c LIBRARIES ${LIBS} SKIP_VERILATOR SKIP_FPGA)
 mocha_add_test(NAME dv_log_smoketest SOURCES test_framework/dv_log_smoketest.c LIBRARIES ${LIBS} SKIP_VERILATOR SKIP_FPGA)
 mocha_add_test(NAME axi_sram_smoketest SOURCES axi_sram/smoketest.c LIBRARIES ${LIBS})
 mocha_add_test(NAME axi_sram_tag_test SOURCES axi_sram/tag_test.c LIBRARIES ${LIBS})
@@ -14,6 +16,7 @@ mocha_add_test(NAME entropy_src_smoketest SOURCES entropy_src/smoketest.c LIBRAR
 # Cannot run this on verilator as the ethernet MAC is not in the verilator top
 mocha_add_test(NAME ethernet_smoketest SOURCES ethernet/smoketest.c LIBRARIES ${LIBS} SKIP_VERILATOR)
 mocha_add_test(NAME clkmgr_smoketest SOURCES clkmgr/smoketest.c LIBRARIES ${LIBS})
+mocha_add_test(NAME cva6_smoketest SOURCES cva6/smoketest.c LIBRARIES ${LIBS})
 mocha_add_test(NAME debug_module_smoketest SOURCES debug_module/smoketest.c LIBRARIES ${LIBS})
 mocha_add_test(NAME gpio_reg_access_test SOURCES gpio/reg_access_test.c LIBRARIES ${LIBS})
 # Can't run this test on FPGA or verilator tops and this test thinks that the GPIO inputs can be
