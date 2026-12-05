@@ -63,6 +63,9 @@ function void top_chip_reg_block::build(uvm_reg_addr_t base_addr, csr_excl_item 
   // byte lanes of the wider AXI bus.
   default_map = create_map(.name("default_map"), .base_addr(base_addr), .n_bytes(TL_DW / 8),
                            .endian(UVM_LITTLE_ENDIAN));
+  // UVM_REG_BYTENABLE_WIDTH follows the widest register of the testbench, so the word that
+  // addresses align to comes from the map of each block
+  be_width = TL_DW / 8;
   if (csr_excl == null) begin
     csr_excl = csr_excl_item::type_id::create("csr_excl");
     this.csr_excl = csr_excl;
@@ -126,6 +129,7 @@ function void top_chip_reg_block::add_block(dv_base_reg_block blk,
   blk.set_ip_name(inst_name);
   blk.configure(.parent(this));
   blk.build(.base_addr(addr), .csr_excl(csr_excl));
+  blk.be_width = TL_DW / 8;
   blk.set_hdl_path_root(hdl_path, "BkdrRegPathRtl");
   blk.set_hdl_path_root(hdl_path, "BkdrRegPathRtlShadow");
   default_map.add_submap(.child_map(blk.default_map), .offset(addr));

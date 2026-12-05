@@ -19,6 +19,9 @@ class top_chip_dv_env_cfg extends uvm_object;
   // Result of the boot-time ROM check and pwrmgr's fetch enable
   virtual rom_check_if rom_check_vif;
 
+  // Interrupt the mailbox raises on mailbox_ext_irq_o for the external port
+  virtual pins_if #(1) mailbox_ext_irq_vif;
+
   // Whether the AXI scoreboard should compare any transaction during the test
   //
   // When set, the scoreboard reports a run that ends without comparing any, since that means its
@@ -41,6 +44,12 @@ class top_chip_dv_env_cfg extends uvm_object;
   // then connects the model to that agent. In the default build CVA6 runs software and only
   // backdoor accesses through the model work.
   top_chip_reg_block ral;
+
+  // Register model of the mailbox as the external mailbox port addresses it
+  //
+  // The AXI manager agent on that port, m_mailbox_ext_axi_agent in the environment, carries every
+  // frontdoor access through this model.
+  mailbox_reg_block mailbox_ext_ral;
 
   `uvm_object_utils_begin(top_chip_dv_env_cfg)
   `uvm_object_utils_end
@@ -89,6 +98,10 @@ function void top_chip_dv_env_cfg::initialize();
   ral = top_chip_reg_block::type_id::create("ral");
   ral.build(.base_addr(0), .csr_excl(null));
   ral.lock_model();
+
+  mailbox_ext_ral = mailbox_reg_block::type_id::create("mailbox_ext_ral");
+  mailbox_ext_ral.build(.base_addr(top_pkg::MailboxExtBaseAddr), .csr_excl(null));
+  mailbox_ext_ral.lock_model();
 endfunction : initialize
 
 function void top_chip_dv_env_cfg::get_mem_image_files_from_plusargs();

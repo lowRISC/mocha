@@ -34,10 +34,20 @@
   // Elaborate tb_cfg instead of tb. Lists merge by appending, so setting sim_tops would keep the
   // common ["{tb}"] and pass both as tops. tb stays as is, since {tb} also names the hierarchy
   // root.
+  //
+  // The register layer carries 64-bit data, the width of the mailbox registers.
   overrides: [
     {
       name: sim_tops
       value: ["tb_cfg"]
+    }
+    {
+      name: tl_dw
+      value: 64
+    }
+    {
+      name: tl_dbw
+      value: 8
     }
   ]
 
@@ -351,6 +361,20 @@
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
+      name: mailbox_ext_tx_rx
+      uvm_test_seq: top_chip_dv_mailbox_ext_tx_rx_vseq
+      sw_images: ["mailbox_ext_tx_rx_test_vanilla:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/mailbox_ext_tx_rx_test_vanilla.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
+      name: mailbox_ext_tx_rx_cheri
+      uvm_test_seq: top_chip_dv_mailbox_ext_tx_rx_vseq
+      sw_images: ["mailbox_ext_tx_rx_test_cheri:5" "bootrom:5"]
+      run_opts: ["+ChipMemDRAM_image_file={run_dir}/mailbox_ext_tx_rx_test_cheri.vmem",
+                 "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
+    }
+    {
       name: axi_sram_smoke
       uvm_test_seq: top_chip_dv_base_vseq
       sw_images: ["axi_sram_smoketest_vanilla:5" "bootrom:5"]
@@ -629,7 +653,9 @@
       name: mailbox
       tests: [
         "mailbox_smoke",
-        "mailbox_smoke_cheri"
+        "mailbox_smoke_cheri",
+        "mailbox_ext_tx_rx",
+        "mailbox_ext_tx_rx_cheri"
       ]
     }
     {
