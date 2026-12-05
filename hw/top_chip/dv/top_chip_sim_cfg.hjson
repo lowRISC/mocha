@@ -34,10 +34,20 @@
   // Elaborate tb_cfg instead of tb. Lists merge by appending, so setting sim_tops would keep the
   // common ["{tb}"] and pass both as tops. tb stays as is, since {tb} also names the hierarchy
   // root.
+  //
+  // The register layer carries 64-bit data, the width of the mailbox registers.
   overrides: [
     {
       name: sim_tops
       value: ["tb_cfg"]
+    }
+    {
+      name: tl_dw
+      value: 64
+    }
+    {
+      name: tl_dbw
+      value: 8
     }
   ]
 
