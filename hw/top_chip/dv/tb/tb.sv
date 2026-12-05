@@ -178,6 +178,11 @@ module tb;
   wire mailbox_ext_irq;
   pins_if #(1) mailbox_ext_irq_if (.pins(mailbox_ext_irq));
 
+  // ------ Debug module ------
+  // debug_en_i, which the environment drives while the chip is held in reset
+  wire debug_en;
+  pins_if #(1) debug_en_if (.pins(debug_en));
+
   // ------ Noise source ------
   rng u_rng(
     .clk_i  (dut.clkmgr_clocks.clk_io_infra),
@@ -254,7 +259,7 @@ module tb;
     .dm_jtag_tdo          (                 ),
     .dm_jtag_trst_n       (1'b0             ),
     // Testing control.
-    .debug_en_i           (1'b1             )
+    .debug_en_i           (debug_en         )
   );
 
   // Assignment to the GPIO pads. If dut_gpio_en_o[i] is disabled, then let the gpio_pad[i] float so
@@ -435,6 +440,7 @@ module tb;
     uvm_config_db#(virtual rom_check_if)::set(null, "*.env", "rom_check_vif", u_rom_check_if);
     uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "mailbox_ext_irq_vif",
                                               mailbox_ext_irq_if);
+    uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "debug_en_vif", debug_en_if);
 
     // Run UVM test
     run_test();

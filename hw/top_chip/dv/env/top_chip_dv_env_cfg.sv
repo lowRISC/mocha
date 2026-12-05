@@ -25,6 +25,16 @@ class top_chip_dv_env_cfg extends uvm_object;
   // Interrupt the mailbox raises on mailbox_ext_irq_o for the external port
   virtual pins_if #(1) mailbox_ext_irq_vif;
 
+  // Pin driving debug_en_i
+  virtual pins_if #(1) debug_en_vif;
+
+  // Value of debug_en_i
+  //
+  // The chip samples debug_en_i as it leaves reset and must only see it change while it is held in
+  // reset (doc/ref/arch.md, Top-level interface), so top_chip_dv_base_vseq::apply_reset() applies
+  // it after asserting the reset.
+  bit debug_en = 1'b1;
+
   // Whether the AXI scoreboard should compare any transaction during the test
   //
   // When set, the scoreboard reports a run that ends without comparing any, since that means its
