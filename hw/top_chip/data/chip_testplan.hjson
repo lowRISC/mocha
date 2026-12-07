@@ -375,7 +375,8 @@
             the CPU at the chip level.
             '''
       stage: V2
-      tests: []
+      tests: ["mailbox_ext_tx_rx",
+              "mailbox_ext_tx_rx_cheri"]
     }
 
     ///////////////////////////////////////////////////////////////////////////
