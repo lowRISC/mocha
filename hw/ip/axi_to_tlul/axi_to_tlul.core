@@ -14,7 +14,6 @@ filesets:
       - lowrisc:tlul:adapter_host
       - pulp-platform.org::axi
     files:
-      - rtl/mem_downsizer.sv
       - rtl/axi_to_tlul.sv
     file_type: systemVerilogSource
 

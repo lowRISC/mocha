@@ -482,13 +482,19 @@ module top_chip_system #(
 
   // AXI to TL-UL for TL-UL crossbar
   axi_to_tlul #(
-    .axi_req_t    ( top_pkg::axi_dev_req_t  ),
-    .axi_resp_t   ( top_pkg::axi_dev_resp_t ),
-    .AxiAddrWidth ( top_pkg::AxiAddrWidth   ),
-    .AxiDataWidth ( top_pkg::AxiDataWidth   ),
-    .AxiIdWidth   ( top_pkg::AxiDevIdWidth  ),
-    .TlAddrWidth  ( top_pkg::TL_AW          ),
-    .TlDataWidth  ( top_pkg::TL_DW          )
+    .axi_req_t    ( top_pkg::axi_dev_req_t     ),
+    .axi_resp_t   ( top_pkg::axi_dev_resp_t    ),
+    .AxiAddrWidth ( top_pkg::AxiAddrWidth      ),
+    .AxiDataWidth ( top_pkg::AxiDataWidth      ),
+    .AxiIdWidth   ( top_pkg::AxiDevIdWidth     ),
+    .AxiUserWidth ( top_pkg::AxiUserWidth      ),
+    .aw_chan_t    ( top_pkg::axi_dev_aw_chan_t ),
+    .w_chan_t     ( top_pkg::axi_w_chan_t      ),
+    .b_chan_t     ( top_pkg::axi_dev_b_chan_t  ),
+    .ar_chan_t    ( top_pkg::axi_dev_ar_chan_t ),
+    .r_chan_t     ( top_pkg::axi_dev_r_chan_t  ),
+    .TlAddrWidth  ( top_pkg::TL_AW             ),
+    .TlDataWidth  ( top_pkg::TL_DW             )
   ) u_xbar_axi_to_tlul (
     .clk_i  (clkmgr_clocks.clk_main_infra),
     .rst_ni (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
@@ -1116,13 +1122,19 @@ module top_chip_system #(
 
   // AXI to TL-UL for ROM
   axi_to_tlul #(
-    .axi_req_t    ( top_pkg::axi_dev_req_t  ),
-    .axi_resp_t   ( top_pkg::axi_dev_resp_t ),
-    .AxiAddrWidth ( top_pkg::AxiAddrWidth   ),
-    .AxiDataWidth ( top_pkg::AxiDataWidth   ),
-    .AxiIdWidth   ( top_pkg::AxiDevIdWidth  ),
-    .TlAddrWidth  ( top_pkg::TL_AW          ),
-    .TlDataWidth  ( top_pkg::TL_DW          )
+    .axi_req_t    ( top_pkg::axi_dev_req_t     ),
+    .axi_resp_t   ( top_pkg::axi_dev_resp_t    ),
+    .AxiAddrWidth ( top_pkg::AxiAddrWidth      ),
+    .AxiDataWidth ( top_pkg::AxiDataWidth      ),
+    .AxiIdWidth   ( top_pkg::AxiDevIdWidth     ),
+    .AxiUserWidth ( top_pkg::AxiUserWidth      ),
+    .aw_chan_t    ( top_pkg::axi_dev_aw_chan_t ),
+    .w_chan_t     ( top_pkg::axi_w_chan_t      ),
+    .b_chan_t     ( top_pkg::axi_dev_b_chan_t  ),
+    .ar_chan_t    ( top_pkg::axi_dev_ar_chan_t ),
+    .r_chan_t     ( top_pkg::axi_dev_r_chan_t  ),
+    .TlAddrWidth  ( top_pkg::TL_AW             ),
+    .TlDataWidth  ( top_pkg::TL_DW             )
   ) u_rom_axi_to_tlul (
     .clk_i  (clkmgr_clocks.clk_main_infra),
     .rst_ni (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
