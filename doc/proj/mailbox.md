@@ -5,6 +5,8 @@ The documentation for the hardware IP block is located [in the vendored HW direc
 The Mailbox connects two AXI4-Lite subordinate ports back to back over a pair of FIFOs, so data written on one port is read from the other, and raises a per-port interrupt on FIFO fill level or on an error.
 Only the main-port interrupt is consumed in Mocha: it reaches the PLIC as interrupt 11, while the external-port interrupt is brought out of the chip as `mailbox_ext_irq_o` and left unconnected at the Genesys 2 top.
 Mocha instantiates it in [`top_chip_system.sv`][instantiation] with a `MailboxDepth` of 3, one port reached from the main crossbar and the other brought out of the chip as an external AXI port, each behind an `axi_to_axi_lite` converter.
+On the external port the registers start at address `0x1000` (`top_pkg::MailboxExtBaseAddr`), at the 64-bit offsets of the [register address mapping][registers].
+The external manager enables `mailbox_ext_irq_o` in IRQEN, sets its thresholds in WIRQT and RIRQT, and clears it by writing 1 to the request bits in IRQS, all on its own port.
 The depth is final for D1; the `TODO: Tune me` comment at the instantiation is a note for later tuning, not an open design decision.
 The block's RTL carries exactly one Mocha delta. [`0006_Add_Mailbox_Output_Assertions.patch`][assert patch] adds the output known assertions to `axi_lite_mailbox.sv` and `lowrisc:prim:assert` to `axi.core`.
 [`0001_Primitives_from_lowRISC_used.patch`][prim patch] leaves `axi_lite_mailbox.sv` unmodified; it redirects the `common_cells` dependency in `axi.core` to the lowRISC wrappers, so the mailbox's `fifo_v3`, `spill_register` and `addr_decode` resolve to `hw/ip/common_cells`, and it removes the `benchs` fileset.
