@@ -96,6 +96,11 @@ lint_off -rule UNOPTFLAT -file "*/*lowrisc_common_cells_all*/rtl/rr_arb_tree.sv"
 lint_off -rule UNOPTFLAT -file "*/*lowrisc_common_cells_all*/rtl/id_queue.sv" -match "*match_in_id_valid*"
 lint_off -rule UNOPTFLAT -file "*/*lowrisc_common_cells_all*/rtl/onehot_to_bin.sv" -match "*onehot_to_bin.bin*"
 
+// Arbitration bypassed causing some signals to be unused
+lint_off -rule UNUSEDSIGNAL -file "*/lowrisc_common_cells_all*/rtl/rr_arb_tree.sv" -match "*clk_i*"
+lint_off -rule UNUSEDSIGNAL -file "*/lowrisc_common_cells_all*/rtl/rr_arb_tree.sv" -match "*rst_ni*"
+lint_off -rule UNUSEDSIGNAL -file "*/lowrisc_common_cells_all*/rtl/rr_arb_tree.sv" -match "*flush_i*"
+
 // Mute RTL style warning from lowRISC UART IP
 lint_off -rule WIDTHEXPAND -file "*/lowrisc_ip_uart*/rtl/uart_core.sv" -match "*uart_fifo_rxilvl*"
 lint_off -rule WIDTHEXPAND -file "*/lowrisc_ip_uart*/rtl/uart_core.sv" -match "*uart_fifo_txilvl*"
@@ -142,9 +147,6 @@ lint_off -rule UNOPTFLAT -file "*/lowrisc_ip_kmac*/rtl/kmac.sv" -match "*kmac_ap
 lint_off -rule UNOPTFLAT -file "*/lowrisc_ip_kmac*/rtl/kmac.sv" -match "*mux2fifo_valid*"
 lint_off -rule UNOPTFLAT -file "*/lowrisc_ip_kmac*/rtl/kmac_app.sv" -match "*app_data_ready*"
 lint_off -rule UNOPTFLAT -file "*/lowrisc_ip_kmac*/rtl/kmac_app.sv" -match "*fsm_data_ready*"
-
-// Memory downsizer truncates address bits
-lint_off -rule UNUSEDSIGNAL -file "*/lowrisc_mocha_axi_to_tlul*/rtl/mem_downsizer.sv" -match "*mem64_addr_i*"
 
 // Mute RTL style warning from tag controller and its dependencies
 lint_off -rule DECLFILENAME -file "*/lowrisc_common_cells_all*/rtl/cb_filter.sv" -match "*module hash_block*"
