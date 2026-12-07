@@ -170,6 +170,12 @@ module tb;
   wire mailbox_ext_irq;
   pins_if #(1) mailbox_ext_irq_if (.pins(mailbox_ext_irq));
 
+  // ------ Ethernet interrupt ------
+  // The Ethernet MAC on the FPGA drives ethernet_irq_i. Here a test drives it, and a pull-down
+  // holds it low otherwise.
+  wire ethernet_irq;
+  pins_if #(1) ethernet_irq_if (.pins(ethernet_irq));
+
   // ------ Debug module ------
   jtag_if dm_jtag_if();
 
@@ -242,8 +248,8 @@ module tb;
     // Rest of chip AXI tie-off.
     .rest_of_chip_req_o   (                 ),
     .rest_of_chip_resp_i  ('0               ),
-    // Ethernet interrupt in tie-off.
-    .ethernet_irq_i       ('0               ),
+    // Ethernet interrupt.
+    .ethernet_irq_i       (ethernet_irq     ),
     // Debug module JTAG.
     .dm_jtag_tck          (dm_jtag_if.tck   ),
     .dm_jtag_tms          (dm_jtag_if.tms   ),
@@ -395,6 +401,7 @@ module tb;
 
     // Hold the TAP of the debug module in reset until a test takes JTAG
     dm_jtag_if.assert_test_reset();
+    ethernet_irq_if.set_pulldown_en(1'b1);
 
     uvm_config_db#(virtual clk_rst_if)::set(null, "*", "sys_clk_if", sys_clk_if);
     uvm_config_db#(virtual uart_if)::set(null, "*.env.m_uart_agent*", "vif", uart_if);
@@ -413,6 +420,7 @@ module tb;
     uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "mailbox_ext_irq_vif",
                                               mailbox_ext_irq_if);
     uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "debug_en_vif", debug_en_if);
+    uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "ethernet_irq_vif", ethernet_irq_if);
     uvm_config_db#(virtual jtag_if)::set(null, "*.env.m_jtag_agent*", "vif", dm_jtag_if);
 
     // Run UVM test

@@ -106,6 +106,11 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     `uvm_fatal(`gfn, "failed to get mailbox_ext_irq_vif from uvm_config_db")
   end
 
+  if (!uvm_config_db#(virtual pins_if #(1))::get(this, "", "ethernet_irq_vif",
+                                                 cfg.ethernet_irq_vif)) begin
+    `uvm_fatal(`gfn, "failed to get ethernet_irq_vif from uvm_config_db")
+  end
+
   if (!uvm_config_db#(virtual pins_if #(1))::get(this, "", "debug_en_vif",
                                                  cfg.debug_en_vif)) begin
     `uvm_fatal(`gfn, "failed to get debug_en_vif from uvm_config_db")

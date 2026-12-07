@@ -22,6 +22,9 @@ class top_chip_dv_env_cfg extends uvm_object;
   // Interrupt the mailbox raises on mailbox_ext_irq_o for the external port
   virtual pins_if #(1) mailbox_ext_irq_vif;
 
+  // Pin driving ethernet_irq_i in place of the Ethernet MAC
+  virtual pins_if #(1) ethernet_irq_vif;
+
   // Pin driving debug_en_i
   virtual pins_if #(1) debug_en_vif;
 
