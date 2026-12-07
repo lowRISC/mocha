@@ -66,6 +66,11 @@ class top_chip_dv_base_vseq extends uvm_sequence;
                                                       baud_rate_e baud_rate = uart_baud_rate);
   // Collect the bytes the DUT sends on uart_tx_o into uart_tx_data_q and log each complete line
   extern local task get_uart_tx_items();
+  // Return the text of the message sw_logger_if printed last
+  //
+  // sw_logger_if holds the text in a packed vector, in which it sits right-justified (LRM 6.16):
+  // the last character is in the least significant byte and a zero byte precedes the first.
+  extern protected function string printed_sw_log();
   // Backdoor-read or override a const symbol in SW to modify the behavior of the test.
   // In the extended test vseq, add this function call to the start of body().
   extern function void sw_symbol_backdoor_access(input string symbol,
@@ -209,6 +214,19 @@ task top_chip_dv_base_vseq::get_uart_tx_items();
     uart_tx_data_q.push_back(item.data);
   end
 endtask : get_uart_tx_items
+
+function string top_chip_dv_base_vseq::printed_sw_log();
+  byte unsigned chars[$];
+
+  for (int unsigned i = 0; i < $bits(cfg.sw_logger_vif.printed_log) / 8; i++) begin
+    byte unsigned c = cfg.sw_logger_vif.printed_log[i * 8 +: 8];
+    if (c == 8'h00) begin
+      break;
+    end
+    chars.push_back(c);
+  end
+  return string'({<<8{chars}});
+endfunction : printed_sw_log
 
 function void top_chip_dv_base_vseq::sw_symbol_backdoor_access(
   input string symbol,
