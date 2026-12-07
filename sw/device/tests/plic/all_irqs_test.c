@@ -7,8 +7,10 @@
 // source, clears it at the IP, completes the claim and sees MEIP clear. One source also goes
 // through the supervisor context and MIP.SEIP, as the source wiring into the PLIC is shared by
 // both contexts, and then through a machine external interrupt trap taken by the hart.
+// On the UVM testbench, which drives ethernet_irq_i, SW walks the Ethernet source as well.
 
 #include "builtin.h"
+#include "hal/dv.h"
 #include "hal/hart.h"
 #include "hal/mailbox.h"
 #include "hal/mmio.h"
@@ -17,6 +19,7 @@
 #include "hal/plic.h"
 #include "hal/uart.h"
 #include "runtime/print.h"
+#include "test_framework/dv_log.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -31,8 +34,9 @@ enum : size_t {
 static const enum interrupt external_interrupts =
     interrupt_machine_external | interrupt_supervisor_external;
 
-// PLIC inputs whose state the test does not own: the Ethernet MAC drives ID 31 on the FPGA
-static const uint32_t unowned_sources = mocha_system_irq_ethernet;
+// PLIC inputs whose state the test does not own: the Ethernet MAC drives ID 31 on the FPGA. Only the
+// UVM testbench lets the test drive it, see ethernet_irq_drive().
+static uint32_t unowned_sources = mocha_system_irq_ethernet;
 
 // How an IP enables, raises, reports and clears its interrupt 'intr'. The clear leaves the
 // interrupt enabled, so a clear that does not take keeps the PLIC input high.
@@ -221,6 +225,53 @@ static const struct irq_source_ops uart_ops = {
     .pending = uart_irq_pending,
     .clear = uart_irq_clear,
     .disable = uart_irq_disable,
+};
+
+// The UVM testbench drives ethernet_irq_i in place of the Ethernet MAC. SW asks for each level in a
+// DV log message that also gives the address of a word in SRAM, which the D-cache does not hold.
+// The testbench drives the level, then writes it to that word, which stands in for the state of
+// the interrupt at an IP.
+static void ethernet_irq_drive(volatile void *dev, bool level)
+{
+    volatile uint64_t *level_word = dev;
+
+    DV_LOG_INFO("Drive ethernet_irq_i to %d, then write it to 0x%x", level,
+                (uint32_t)(uintptr_t)dev);
+    for (size_t i = 0u; i < irq_poll_count && *level_word != (uint64_t)level; i++) {
+    }
+}
+
+// No IP sits between the testbench and the PLIC, so there is nothing to enable or disable
+static void ethernet_irq_no_ip(volatile void *dev, uint32_t intr)
+{
+    (void)dev;
+    (void)intr;
+}
+
+static void ethernet_irq_raise(volatile void *dev, uint32_t intr)
+{
+    (void)intr;
+    ethernet_irq_drive(dev, true);
+}
+
+static bool ethernet_irq_pending(volatile void *dev, uint32_t intr)
+{
+    (void)intr;
+    return *(volatile uint64_t *)dev != 0u;
+}
+
+static void ethernet_irq_clear(volatile void *dev, uint32_t intr)
+{
+    (void)intr;
+    ethernet_irq_drive(dev, false);
+}
+
+static const struct irq_source_ops ethernet_ops = {
+    .enable = ethernet_irq_no_ip,
+    .raise = ethernet_irq_raise,
+    .pending = ethernet_irq_pending,
+    .clear = ethernet_irq_clear,
+    .disable = ethernet_irq_no_ip,
 };
 
 static uint32_t plic_pending_read(plic_t plic)
@@ -465,11 +516,21 @@ bool test_main(uart_t console)
         { "mailbox", mocha_system_irq_mailbox, mocha_system_mailbox(), MAILBOX_IRQ_WTIRQ_MASK,
           &mailbox_ops },
     };
+    // The level word of ethernet_irq_drive() is the first word of SRAM, which the boot ROM only
+    // reads while it boots. SRAM starts undefined, so the walk clears the word first.
+    const struct irq_source ethernet = { "ethernet", mocha_system_irq_ethernet, mocha_system_sram(),
+                                         0u, &ethernet_ops };
+    const bool walk_ethernet = DEV_READ(&mocha_system_dv_window()->hw_id) == dv_hwid_sim_uvm;
     enum mocha_system_irq walked_sources = mocha_system_irq_none;
     bool passed = true;
 
     for (size_t i = 0u; i < ARRAY_LEN(sources); i++) {
         walked_sources |= sources[i].irq;
+    }
+    if (walk_ethernet) {
+        walked_sources |= ethernet.irq;
+        unowned_sources = mocha_system_irq_none;
+        *(volatile uint64_t *)ethernet.dev = 0u;
     }
 
     // Poll MIP with interrupts off at the hart, so a delivered interrupt only traps in
@@ -485,6 +546,9 @@ bool test_main(uart_t console)
 
     for (size_t i = 0u; i < ARRAY_LEN(sources); i++) {
         passed &= irq_delivery_test(console, plic, &sources[i], &machine_target);
+    }
+    if (walk_ethernet) {
+        passed &= irq_delivery_test(console, plic, &ethernet, &machine_target);
     }
     passed &= irq_delivery_test(console, plic, &sources[0], &supervisor_target);
     passed &= irq_trap_test(console, plic, &sources[0]);
