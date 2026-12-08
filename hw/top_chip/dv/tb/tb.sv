@@ -33,6 +33,9 @@ module tb;
   logic [NUM_GPIOS-1:0] dut_gpio_o;
   logic [NUM_GPIOS-1:0] dut_gpio_en_o;
 
+  // Key interface connections
+  wire  [key_interface_pkg::KeyWidth-1:0] key_pads; // A wire connected to bidirectional pads in pins_if
+
   // SPI host connections, observed and answered by the SPI device agent through spi_device_if
   wire  [3:0] spi_host_sio;     // A wire connected to bidirectional data lines in spi_if
   logic [3:0] spi_host_sd;
@@ -70,6 +73,7 @@ module tb;
   uart_if uart_if();
   pins_if #(NUM_GPIOS) gpio_pins_if (.pins(gpio_pads));
   pins_if #(1) power_main_pins_if (.pins(power_main_ok_pad));
+  pins_if #(key_interface_pkg::KeyWidth) key_interface_pins_if (.pins(key_pads));
   i2c_if i2c_if (.clk_i(clk    ),
                  .rst_ni(rst_n ),
                  .scl_io(scl   ),
@@ -257,7 +261,7 @@ module tb;
     // Testing control.
     .debug_en_i           (1'b1             ),
     // Exposed encryption key.
-    .key_o                (                 )
+    .key_o                (key_pads         )
   );
 
   // Assignment to the GPIO pads. If dut_gpio_en_o[i] is disabled, then let the gpio_pad[i] float so
@@ -425,6 +429,7 @@ module tb;
     uvm_config_db#(virtual uart_if)::set(null, "*.env.m_uart_agent*", "vif", uart_if);
     uvm_config_db#(virtual pins_if #(NUM_GPIOS))::set(null, "*.env", "gpio_vif", gpio_pins_if);
     uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "power_main_vif", power_main_pins_if);
+    uvm_config_db#(virtual pins_if #(key_interface_pkg::KeyWidth))::set(null, "*.env", "key_interface_vif", key_interface_pins_if);
     uvm_config_db#(virtual i2c_if)::set(null, "*.env.m_i2c_agent", "vif", i2c_if);
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_host_agent*", "vif", spi_host_if);
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_device_agent*", "vif", spi_device_if);

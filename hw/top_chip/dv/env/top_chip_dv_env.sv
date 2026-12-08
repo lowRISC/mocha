@@ -84,6 +84,11 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     `uvm_fatal(`gfn, "Failed to retrieve power_main_vif from uvm_config_db")
   end
 
+  // Get the key interface VIF handle
+  if (!uvm_config_db#(virtual pins_if #(key_interface_pkg::KeyWidth))::get(this, "", "key_interface_vif", cfg.key_interface_vif)) begin
+    `uvm_fatal(`gfn, "Failed to retrieve key_interface_vif from uvm_config_db")
+  end
+
   // Initialize the sw logger interface.
   foreach (cfg.mem_image_files[i]) begin
     if (i inside {ChipMemSRAM, ChipMemDRAM}) begin
