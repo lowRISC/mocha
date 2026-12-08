@@ -491,13 +491,16 @@
 
     {
       name: chip_axi_xbar_smoke
-      desc: '''Verify AXI crossbar address decoding and routing to the SRAM, ROM, mailbox and SW-DV
-            window at the chip level.
+      desc: '''Verify AXI crossbar address decoding and routing to the SRAM, ROM, mailbox, SW-DV
+            window and rest-of-chip port at the chip level.
 
             SW writes and reads back both ends of the SRAM window and the mailbox registers, reads
-            the ROM against this build's bootrom image and reads `HW_ID` in the SW-DV window. The
-            test passes when every value matches and `HW_ID` is a known platform ID. The CHERI
-            build makes the same untagged accesses.
+            the ROM against this build's bootrom image and reads `HW_ID` in the SW-DV window. On the
+            UVM testbench, which answers the rest-of-chip port with an AXI subordinate agent and its
+            memory, SW also writes and reads back both ends of the rest-of-chip window, and the vseq
+            checks that exactly these accesses reached the port. The test passes when every value
+            matches and `HW_ID` is a known platform ID. The CHERI build makes the same untagged
+            accesses.
             '''
       stage: V1
       tests: ["axi_xbar_smoke",
