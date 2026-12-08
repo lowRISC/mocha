@@ -16,7 +16,10 @@ package axi_agent_seq_pkg;
   `include "dv_macros.svh"
 
   `include "axi_agent_seq_cfg.svh"
+  `include "axi_agent_busy_bytes.svh"
+  `include "axi_agent_transfer_seq.svh"
   `include "axi_agent_random_seq.svh"
+  `include "axi_agent_long_bursts_seq.svh"
   `include "axi_agent_main_vseq.svh"
 
 endpackage : axi_agent_seq_pkg

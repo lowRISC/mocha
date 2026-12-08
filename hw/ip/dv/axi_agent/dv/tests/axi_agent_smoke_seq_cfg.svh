@@ -2,13 +2,17 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Knobs of the smoke test: an even mix of writes and reads and every burst type
+// Knobs of the smoke test: four workers, an even mix of writes and reads and every burst type
 
 class axi_agent_smoke_seq_cfg extends axi_agent_seq_cfg;
   `uvm_object_utils(axi_agent_smoke_seq_cfg)
 
+  constraint num_workers_c {
+    num_workers == 4;
+  }
+
   constraint num_txns_c {
-    num_txns inside {[100:150]};
+    num_txns inside {[30:50]};
   }
 
   constraint write_pct_c {
@@ -22,6 +26,11 @@ class axi_agent_smoke_seq_cfg extends axi_agent_seq_cfg;
   constraint burst_types_c {
     allow_fixed == 1'b1;
     allow_wrap == 1'b1;
+  }
+
+  constraint len_c {
+    max_len == 255;
+    long_pct == 5;
   }
 
   constraint to_boundary_pct_c {

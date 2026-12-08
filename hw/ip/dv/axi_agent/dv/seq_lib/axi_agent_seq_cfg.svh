@@ -11,24 +11,37 @@
 class axi_agent_seq_cfg extends uvm_object;
   `uvm_object_utils(axi_agent_seq_cfg)
 
-  // Number of random transfers in the run
+  // Number of workers that send random transfers at the same time, and number of transfers each
+  // sends. The 17- and 256-beat bursts of axi_agent_long_bursts_seq run alongside on every run.
+  rand int unsigned num_workers;
   rand int unsigned num_txns;
 
-  // Percentage of the transfers that write. The others read.
+  // Percentage of the workers' transfers that write. The others read.
   rand int unsigned write_pct;
 
-  // Percentage of the write beats with random strobes. The others have full strobes.
+  // Percentage of the workers' write beats with random strobes. The others, and the beats of the
+  // 17- and 256-beat bursts, have full strobes.
   rand int unsigned partial_strb_pct;
 
   // Allow FIXED and WRAP bursts. INCR bursts are always allowed.
   rand bit allow_fixed;
   rand bit allow_wrap;
 
-  // Percentage of the transfers that are INCR bursts ending on the last byte of a 4KB page
+  // The largest AxLEN of the workers' bursts, and the percentage of their transfers that are INCR
+  // bursts longer than 16 beats, up to max_len + 1 beats (AMBA AXI H.c A3.4.1). Their other bursts
+  // have at most 16 beats.
+  rand int unsigned max_len;
+  rand int unsigned long_pct;
+
+  // Percentage of the workers' transfers that are INCR bursts ending on the last byte of a 4KB page
   rand int unsigned to_boundary_pct;
 
+  constraint num_workers_c {
+    num_workers inside {[1:8]};
+  }
+
   constraint num_txns_c {
-    num_txns inside {[20:200]};
+    num_txns inside {[10:60]};
   }
 
   constraint write_pct_c {
@@ -42,6 +55,12 @@ class axi_agent_seq_cfg extends uvm_object;
   constraint burst_types_c {
     allow_fixed dist {1'b1 := 3, 1'b0 := 1};
     allow_wrap dist {1'b1 := 3, 1'b0 := 1};
+  }
+
+  constraint len_c {
+    max_len inside {[16:255]};
+    max_len dist {255 := 1, [16:254] :/ 1};
+    long_pct inside {[0:20]};
   }
 
   constraint to_boundary_pct_c {
@@ -59,8 +78,9 @@ function axi_agent_seq_cfg::new(string name = "");
 endfunction : new
 
 function string axi_agent_seq_cfg::convert2string();
-  return $sformatf({"%0d transfers, %0d%% writes, %0d%% partial strobes, FIXED %0b, WRAP %0b, ",
-                    "%0d%% ending on a 4KB page"},
-                   num_txns, write_pct, partial_strb_pct, allow_fixed, allow_wrap,
-                   to_boundary_pct);
+  return $sformatf({"%0d workers of %0d transfers, %0d%% writes, %0d%% partial strobes, ",
+                    "FIXED %0b, WRAP %0b, AxLEN up to %0d, %0d%% long bursts, %0d%% ending on a ",
+                    "4KB page"},
+                   num_workers, num_txns, write_pct, partial_strb_pct, allow_fixed, allow_wrap,
+                   max_len, long_pct, to_boundary_pct);
 endfunction : convert2string

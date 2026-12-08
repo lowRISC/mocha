@@ -13,7 +13,10 @@ filesets:
     files:
       - axi_agent_seq_pkg.sv
       - axi_agent_seq_cfg.svh: {is_include_file: true}
+      - axi_agent_busy_bytes.svh: {is_include_file: true}
+      - axi_agent_transfer_seq.svh: {is_include_file: true}
       - axi_agent_random_seq.svh: {is_include_file: true}
+      - axi_agent_long_bursts_seq.svh: {is_include_file: true}
       - axi_agent_main_vseq.svh: {is_include_file: true}
     file_type: systemVerilogSource
 
