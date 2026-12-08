@@ -4,7 +4,7 @@
 
 // The widest constrained-random self-test, which every other test narrows. It draws the knobs of
 // the run once and hands them to axi_agent_main_vseq. A derived test replaces axi_agent_seq_cfg
-// with a derived class to narrow the knobs.
+// with a derived class to narrow the knobs, and fixes bus widths in initialize_env_cfg().
 
 class axi_agent_main_test extends dv_base_test #(
     .CFG_T(axi_agent_env_cfg),
