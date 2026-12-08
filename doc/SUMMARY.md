@@ -7,9 +7,10 @@
 - [Architecture](ref/arch.md)
 - [CVA6-CHERI Specification](ref/cva6-cheri.md)
 - [Developer Guide](ref/dev_guide.md)
+- [Documentation Guide](ref/doc_guide.md)
 - [Release Process](ref/release.md)
 
-# Project Status
+# Technical details
 
 - [Design and verification stages](proj/stages.md)
   - [AXI Crossbar](proj/axi_xbar.md)
@@ -33,7 +34,4 @@
   - [Tag Controller](proj/tagctrl.md)
   - [UART](proj/uart.md)
   - [Peripheral Crossbar](proj/xbar_peri.md)
-
-# Design Verification
-
 - [Top Level Verification](dv/README.md)

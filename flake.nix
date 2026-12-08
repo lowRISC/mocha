@@ -185,15 +185,6 @@
         fpga-runner = flake-utils.lib.mkApp {
           drv = fpga.fpga-runner;
         };
-        # Live-reload preview of the docs: `nix run .#docs-serve`.
-        # Runs mdbook serve directly (no link rewriting), so links to files
-        # outside doc/ will 404 locally — that is expected.
-        docs-serve = {
-          type = "app";
-          program = "${pkgs.writeShellScript "mocha-docs-serve" ''
-            exec ${pkgs.mdbook}/bin/mdbook serve "$@"
-          ''}";
-        };
       };
     };
   in
