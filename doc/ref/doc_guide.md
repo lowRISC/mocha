@@ -10,7 +10,7 @@ authoring file is `SUMMARY.md`, which controls the page order and sidebar.
 ## Adding a page
 
 1. Create a Markdown file anywhere under `doc/` (or its subdirectories).
-2. Add an entry for it in [`doc/SUMMARY.md`](SUMMARY.md).  A file not listed
+2. Add an entry for it in [`doc/SUMMARY.md`](../SUMMARY.md).  A file not listed
    in `SUMMARY.md` does not appear in the book sidebar, though it still renders
    on GitHub.
 
@@ -22,14 +22,6 @@ build time.  Write them as ordinary relative links; do not use absolute GitHub
 URLs in the source, because those would pin to a specific commit on GitHub.
 
 ## Local preview
-
-**Live reload** (skips link rewriting — links to `hw/` will 404 locally, but are rewritten to GitHub URLs in the full build):
-
-```sh
-nix run .#docs-serve
-# Open http://localhost:3000
-```
-
 **Full build** with link rewriting (output in `book/`):
 
 ```sh
