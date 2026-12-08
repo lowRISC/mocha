@@ -552,7 +552,8 @@
             when every access returns what was written and both traps return.
             '''
       stage: V1
-      tests: []
+      tests: ["cva6_smoke",
+              "cva6_smoke_cheri"]
     }
 
     ///////////////////////////////////////////////////////////////////////////
@@ -622,7 +623,8 @@
             passes when the testbench reports the failure before the test timeout.
             '''
       stage: V1
-      tests: []
+      tests: ["test_framework_fail",
+              "test_framework_fail_cheri"]
     }
     {
       name: chip_mem_bkdr_access
@@ -634,7 +636,7 @@
             AXI reads with the loaded image. The test passes when every read matches.
             '''
       stage: V1
-      tests: []
+      tests: ["mem_bkdr_access"]
     }
 
   ]
