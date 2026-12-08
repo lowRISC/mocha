@@ -19,7 +19,7 @@ The agents take the bus with `set_vif()`, or as `vif` from `uvm_config_db`.
 ## Configurations
 
 - AXI4, and AXI4-Lite (`set_lite`) at 32 and 64 bit data widths.
-- Data buses of 32 to 1024 bits, addresses of up to 64 bits, and IDs and USER signals up to each channel interface's maximum; `set_user_width()` gives every channel one USER width, and the channel interfaces' own setters give them different ones.
+- Data buses of 8 to 1024 bits, addresses of up to 64 bits, and IDs and USER signals up to each channel interface's maximum; `set_user_width()` gives every channel one USER width, and the channel interfaces' own setters give them different ones.
   H.c has a single USER_REQ_WIDTH for AWUSER and ARUSER (A8.3.1), so equal widths are the conformant setting.
 - INCR bursts of up to 256 transfers, WRAP and FIXED bursts of up to 16, narrow transfers and unaligned start addresses, with the strobes that the address and size give (A3.4).
 - Several transactions in flight on each side, responses out of order across IDs and read data interleaved across IDs, in order within an ID (A5.1).
@@ -179,9 +179,9 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 
 `dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
 
-`axi_agent_main_test` draws the knobs of the run once in `axi_agent_seq_cfg`, then runs `axi_agent_main_vseq`.
-The smoke test narrows the knobs.
-Both run on a bus with 64-bit data, 5-bit IDs, 32-bit addresses and 2-bit USER signals.
+`axi_agent_main_test` draws the knobs of the run once in `axi_agent_seq_cfg` and the bus widths in `axi_agent_env_cfg`, then runs `axi_agent_main_vseq`.
+The smoke test narrows the knobs and runs on a bus with 64-bit data, 5-bit IDs, 32-bit addresses and 2-bit USER signals.
+`+axi_data_width`, `+axi_id_width`, `+axi_addr_width` and `+axi_user_width` fix a width in any test.
 
 The sequences sit in `axi_agent_seq_pkg`, which depends on the environment.
 `axi_agent_main_vseq` runs workers that each send random transfers, and the 17- and 256-beat bursts, all at the same time on the manager agent's sequencer.
@@ -205,5 +205,5 @@ Each feature, the tests that exercise it and the checks that cover it:
 
 | Feature | Tests | Checks |
 | --- | --- | --- |
-| Bursts, sizes and strobes | `axi_agent_smoke`, `axi_agent_main` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
+| Bursts, sizes, strobes and bus widths | `axi_agent_smoke`, `axi_agent_main` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
 | INCR bursts of more than 16 beats, up to 256 | `axi_agent_smoke`, `axi_agent_main` | beat counts against AxLEN, scoreboard data and memory compares |
