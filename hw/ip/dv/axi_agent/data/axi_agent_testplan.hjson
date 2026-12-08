@@ -6,10 +6,11 @@
   testpoints: [
     {
       name: smoke
-      desc: '''Random single transfers and bursts of up to 16 beats from the manager agent to the
-            subordinate agent, one after the other, which the subordinate answers from the defaults
-            of its configuration: INCR, WRAP and FIXED bursts, narrow and unaligned transfers, and
-            INCR bursts that end on a 4KB boundary. The scoreboard checks beat counts, checks
+      desc: '''Random single transfers and bursts from four workers at the same time, from the
+            manager agent to the subordinate agent, which answers from the defaults of its
+            configuration: INCR, WRAP and FIXED bursts, narrow and unaligned transfers, INCR bursts
+            that end on a 4KB boundary, and INCR bursts of more than 16 beats, with a write and a
+            read of 17 and of 256 beats (H.c A3.4.1). The scoreboard checks beat counts, checks
             response codes and read data against the predictor, which keeps a reference memory of
             the bytes written, and compares the subordinate's memory with it at the end.'''
       stage: V1
@@ -17,9 +18,9 @@
     }
     {
       name: main
-      desc: '''The smoke traffic with the knobs drawn for each seed: number of transfers, write and
-            partial strobe percentages, burst types, and where the traffic window sits in the
-            address space. Checked as the smoke test.'''
+      desc: '''The smoke traffic with the knobs drawn for each seed: workers, transfers per worker,
+            write and partial strobe percentages, burst types and lengths, and where the traffic
+            window sits in the address space. Checked as the smoke test.'''
       stage: V1
       tests: ["axi_agent_main"]
     }

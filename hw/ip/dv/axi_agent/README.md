@@ -184,8 +184,9 @@ The smoke test narrows the knobs.
 Both run on a bus with 64-bit data, 5-bit IDs, 32-bit addresses and 2-bit USER signals.
 
 The sequences sit in `axi_agent_seq_pkg`, which depends on the environment.
-`axi_agent_main_vseq` sends random transfers of up to 16 beats on the manager agent's sequencer, one after the other.
-The first one writes and the last one reads, so that every run checks both.
+`axi_agent_main_vseq` runs workers that each send random transfers, and the 17- and 256-beat bursts, all at the same time on the manager agent's sequencer.
+Each transfer is an `axi_agent_transfer_seq`, an `axi_transfer_seq` that first reserves the bytes of its burst.
+Read data is predictable only if no write to the same bytes is in flight while a read is, since H.c does not order them (A6.1), and the reservation keeps to that.
 
 The predictor takes the acceptance records of the subordinate agent and the transactions that the subordinate's monitor sees complete.
 It keeps a reference memory of the bytes written and publishes the response and read data that each transaction should have returned, never taking read data from the bus.
@@ -204,4 +205,5 @@ Each feature, the tests that exercise it and the checks that cover it:
 
 | Feature | Tests | Checks |
 | --- | --- | --- |
-| Bursts of up to 16 beats, sizes and strobes | `axi_agent_smoke`, `axi_agent_main` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
+| Bursts, sizes and strobes | `axi_agent_smoke`, `axi_agent_main` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
+| INCR bursts of more than 16 beats, up to 256 | `axi_agent_smoke`, `axi_agent_main` | beat counts against AxLEN, scoreboard data and memory compares |
