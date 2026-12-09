@@ -347,14 +347,14 @@
     }
     {
       name: pwrmgr_smoke
-      uvm_test_seq: top_chip_dv_base_vseq
+      uvm_test_seq: top_chip_dv_pwrmgr_smoke_vseq
       sw_images: ["pwrmgr_smoketest_vanilla:5" "bootrom:5"]
       run_opts: ["+ChipMemDRAM_image_file={run_dir}/pwrmgr_smoketest_vanilla.vmem",
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
       name: pwrmgr_smoke_cheri
-      uvm_test_seq: top_chip_dv_base_vseq
+      uvm_test_seq: top_chip_dv_pwrmgr_smoke_vseq
       sw_images: ["pwrmgr_smoketest_cheri:5" "bootrom:5"]
       run_opts: ["+ChipMemDRAM_image_file={run_dir}/pwrmgr_smoketest_cheri.vmem",
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
