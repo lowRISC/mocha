@@ -15,6 +15,7 @@ filesets:
     depend:
       - lowrisc:mocha_dv:mailbox_test:0.1
       - lowrisc:mocha_dv:axi_vip
+      - lowrisc:mocha_dv:axi_agent_sva:0.1
       - lowrisc:dv:common_ifs
     files:
       - tb/tb.sv
