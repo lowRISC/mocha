@@ -1,0 +1,32 @@
+/* Copyright lowRISC and contributors (COSMIC project).
+ * Licensed under the Apache License, Version 2.0; see LICENSE for details.
+ * SPDX-License-Identifier: Apache-2.0 */
+
+`include "udp.rdl"
+
+addrmap top_port_interface {
+    external mem {
+        desc = "256-bit encryption key memory with a reset value of 0.
+                The key value will be exposed on the Mocha top.";
+        memwidth = 0x40;
+        mementries = 0x4;
+        sw = rw;
+    } KEY @ 0x0;
+
+    external mem {
+        desc = "80-bit rollback counter. The value is provided by a Mocha top port.
+                Writes to this window will be ignore and return OKAY response.";
+        memwidth = 0x40;
+        mementries = 0x2;
+        sw = r;
+    } ROLLBACK_COUNTER @ 0x20;
+
+    reg {
+        desc = "Placeholder register that should not be used. Without this register,
+                rdlgenerator does not generate a HAL header file.";
+        field {
+            sw = r;
+            hw = na;
+        } PLACEHOLDER[0:0];
+    } PLACEHOLDER;
+};
