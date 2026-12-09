@@ -121,6 +121,25 @@ bool machine_irq_test(entropy_src_t entropy_src, plic_t plic)
         return false;
     }
 
+    // A forced interrupt that is not enabled sets INTR_STATE but does not reach the PLIC
+    entropy_src_interrupt_force(entropy_src, entropy_src_intr_es_health_test_failed);
+
+    if (!entropy_src_interrupt_all_pending(entropy_src, entropy_src_intr_es_health_test_failed)) {
+        return false;
+    }
+
+    for (size_t i = 0; i < mip_read_retry_count; i++) {
+        if (hart_interrupt_any_pending(interrupt_machine_external)) {
+            return false;
+        }
+    }
+
+    entropy_src_interrupt_clear(entropy_src, entropy_src_intr_es_health_test_failed);
+
+    if (entropy_src_interrupt_any_pending(entropy_src, entropy_src_intr_es_health_test_failed)) {
+        return false;
+    }
+
     entropy_src_interrupt_force(entropy_src, entropy_src_intr_es_fatal_err);
 
     // Check that mip MEIP is set following the triggered interrupt
