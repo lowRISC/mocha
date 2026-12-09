@@ -13,7 +13,10 @@
 class top_chip_dv_tagctrl_smoke_vseq extends top_chip_dv_base_vseq;
   `uvm_object_utils(top_chip_dv_tagctrl_smoke_vseq)
 
-  // Doublewords that rapid_write_test writes from the start of DRAM
+  // Offset from the start of DRAM of the window that SW writes as scratch memory, past its image
+  localparam int unsigned ScratchOffset = 32'h0010_0000;
+
+  // Doublewords that rapid_write_test writes from the start of the scratch window
   localparam bit [63:0] RapidData[8] = '{64'hB037_47F3_59AB_BCFE, 64'h0A19_7F00_71E0_28A1,
                                          64'h2F8A_98EB_DE49_CBE5, 64'h4941_BC77_DFF9_5D5B,
                                          64'hF377_81A1_BC0B_12E5, 64'h5FA5_C302_A0F3_B761,
@@ -58,16 +61,17 @@ endtask : post_start
 
 function void top_chip_dv_tagctrl_smoke_vseq::check_dram_writes();
   // data_readback_test: a 32-bit write to the highest word, then an 8-bit write to its top byte.
-  // Its other writes are at the start of DRAM, where rapid_write_test overwrites them.
+  // sparse_write_test overwrites its write to the lowest address, and rapid_write_test its three
+  // writes to the scratch window.
   check_dram(32'h3F7F_FFFC, 4, 64'hA5AA_11EE);
-  // rapid_write_test, except the first doubleword, which sparse_write_test overwrites
-  for (int unsigned i = 1; i < $size(RapidData); i++) begin
-    check_dram(i * 8, 8, RapidData[i]);
+  // rapid_write_test
+  foreach (RapidData[i]) begin
+    check_dram(ScratchOffset + i * 8, 8, RapidData[i]);
   end
   // partial_write_test: a doubleword, then a 32-, 16- or 8-bit write into it
-  check_dram(104, 8, 64'hFFEE_55AA_3348_02BD);
-  check_dram(152, 8, 64'hF74A_1BA9_CDAE_55AA);
-  check_dram(416, 8, 64'hD2BE_40DE_A545_E33D);
+  check_dram(ScratchOffset + 104, 8, 64'hFFEE_55AA_3348_02BD);
+  check_dram(ScratchOffset + 152, 8, 64'hF74A_1BA9_CDAE_55AA);
+  check_dram(ScratchOffset + 416, 8, 64'hD2BE_40DE_A545_E33D);
   for (int unsigned i = 0; i < SparseWrites; i++) begin
     check_dram(i * SparseStride, 8, SparseData);
   end
