@@ -170,6 +170,12 @@ bool test_main()
 {
     void *dram = mocha_system_dram();
 
-    return data_readback_test(dram) && rapid_write_test() && partial_write_test(dram) &&
-           sparse_write_test(dram);
+    bool passed = data_readback_test(dram) && rapid_write_test() && partial_write_test(dram) &&
+                  sparse_write_test(dram);
+
+    // The 32 KiB write-back D-cache can hold every write above. Mocha configures CVA6 to write its
+    // dirty lines back on a fence (DcacheFlushOnFence), so that the writes reach DRAM through the
+    // tag controller, where top_chip_dv_tagctrl_smoke_vseq.svh checks them.
+    __asm__ volatile("fence rw, rw" ::: "memory");
+    return passed;
 }

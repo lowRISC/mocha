@@ -423,9 +423,10 @@
             SW writes and reads back DRAM through the tag controller: the lowest and highest
             addresses, every access size, back-to-back writes then reads, 32-, 16- and 8-bit partial
             writes into a doubleword, and sparse writes across the DRAM window. The DRAM is the
-            testbench memory model on the chip DRAM port. The test passes when every read returns
-            the value written. TODO: check in the vseq that the writes reach the DRAM port, since
-            the D-cache can hold them all.
+            testbench memory model on the chip DRAM port. SW checks that every read returns the
+            value written. It then runs a fence, on which the Mocha CVA6 configuration writes the
+            D-cache back, and the vseq checks through the DRAM backdoor that each location holds the
+            last value SW wrote.
             '''
       stage: V1
       tests: ["tagctrl_smoke",

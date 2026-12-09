@@ -447,14 +447,14 @@
     }
     {
       name: tagctrl_smoke
-      uvm_test_seq: top_chip_dv_base_vseq
+      uvm_test_seq: top_chip_dv_tagctrl_smoke_vseq
       sw_images: ["tag_controller_smoketest_vanilla:5" "bootrom:5"]
       run_opts: ["+ChipMemDRAM_image_file={run_dir}/tag_controller_smoketest_vanilla.vmem",
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
     }
     {
       name: tagctrl_smoke_cheri
-      uvm_test_seq: top_chip_dv_base_vseq
+      uvm_test_seq: top_chip_dv_tagctrl_smoke_vseq
       sw_images: ["tag_controller_smoketest_cheri:5" "bootrom:5"]
       run_opts: ["+ChipMemDRAM_image_file={run_dir}/tag_controller_smoketest_cheri.vmem",
                  "+ChipMemROM_image_file={run_dir}/bootrom_scrambled.vmem"]
