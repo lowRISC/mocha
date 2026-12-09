@@ -1,0 +1,16 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "testrig",
+  target_dir: "testrig",
+
+  upstream: {
+    url: "https://github.com/CTSRD-CHERI/TestRIG.git",
+    rev: "1809a14a108d52e3b30954a97a65dee9be66c0ec",
+  },
+
+  mapping: [
+    {from: "utils/scripts/runTestRIG.py", to: "testrig.py"},
+  ],
+}
