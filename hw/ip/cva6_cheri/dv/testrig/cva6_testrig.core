@@ -1,0 +1,66 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "cosmic::cva6_testrig"
+description: "CVA6-CHERI RVFI-DII TestRIG simulation testbench."
+
+filesets:
+  testrig_tb:
+    depend:
+      - cosmic::cva6cheri_rvfi
+      - cosmic::cva6cheri
+      - lowrisc:mocha:axi_sram
+      - pulp-platform.org::riscv_dbg
+      - pulp-platform.org::axi
+      - lowrisc:mocha_constants:top_pkg
+      - lowrisc:prim_generic:ram_1p
+      - lowrisc:prim:macros
+      - lowrisc:prim:assert
+      - lowrisc:dv:common_ifs
+      - lowrisc:dv:dv_macros
+      - lowrisc:dv:dv_utils
+    files:
+      # packages
+      - rvfi/cva6_rvfi_pkg.sv
+      - cva6_testrig_agent/cva6_testrig_agent_pkg.sv
+      - env/cva6_testrig_env_pkg.sv
+      - tests/cva6_testrig_test_pkg.sv
+
+      # DPI header
+      - cva6_testrig_agent/dpi/testrig_dpi.svh: {is_include_file: true}
+
+      # RVFI
+      - rvfi/cva6_rvfi_seq_item.svh: {is_include_file: true}
+      - rvfi/cva6_rvfi_monitor.svh: {is_include_file: true}
+      - rvfi/cva6_rvfi_if.sv
+      - rvfi/cva6_rvfi_serializer.sv
+
+      # DII
+      - cva6_testrig_agent/cva6_testrig_dii_driver.svh: {is_include_file: true}
+      - cva6_testrig_agent/cva6_testrig_agent.svh: {is_include_file: true}
+      - cva6_testrig_agent/cva6_dii_intf.sv
+      - rvfi_dii_generator.sv
+      - env/cva6_testrig_env.svh: {is_include_file: true}
+
+      - tests/cva6_testrig_test.svh: {is_include_file: true}
+      - cva6_testrig_tb_top.sv
+    file_type: systemVerilogSource
+
+  testrig_dpi:
+    files:
+      - cva6_testrig_agent/dpi/testrig.cc
+      - cva6_testrig_agent/dpi/testrig_dpi.cc
+      - cva6_testrig_agent/dpi/testrig.hh: {is_include_file: true}
+      - cva6_testrig_agent/dpi/testrig_dpi.h: {is_include_file: true}
+    file_type: cppSource
+
+targets:
+  sim:
+    toplevel: cva6_testrig_tb_top
+    filesets:
+      - testrig_tb
+      - testrig_dpi
+    # DVSim needs the VCS file list even when running Xcelium
+    default_tool: vcs
