@@ -1,0 +1,19 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "qcvengine",
+  target_dir: "qcvengine",
+
+  upstream: {
+    url: "https://github.com/CTSRD-CHERI/QuickCheckVEngine.git",
+    rev: "ad1da75817d7b34ef0c88de86ada804e153f8d5f",
+  },
+
+  // Only what nix/testrig.nix needs to build QCVEngine.
+  mapping: [
+    "LICENSE",
+    "QCVEngine.cabal",
+    "src",
+  ]
+}
