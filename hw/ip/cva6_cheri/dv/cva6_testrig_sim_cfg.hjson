@@ -1,0 +1,59 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  // CVA6-CHERI checked against the Sail CHERI RISC-V model with TestRIG. Each test runs
+  // testrig/testrig_run.py, which starts the simulation as an RVFI-DII server and lets
+  // QuickCheckVEngine drive it and the Sail model with the same instruction sequences.
+  name: cva6_testrig
+
+  dut: cva6
+
+  tb: cva6_testrig_tb_top
+
+  tool: xcelium
+
+  fusesoc_core: cosmic::cva6_testrig:0
+
+  import_cfgs: [
+    "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
+  ]
+
+  reseed: 1
+
+  uvm_test: cva6_testrig_test
+
+  overrides: [
+    // testrig_run.py starts the simulator itself, with the run options dvsim appends.
+    {
+      name: run_cmd
+      value: "{job_prefix} {proj_root}/hw/ip/cva6_cheri/dv/testrig/testrig_run.py xrun"
+    }
+    // The testbench reports its own checks, and testrig_run.py prints the second pattern once
+    // every requested suite has passed.
+    {
+      name: run_pass_patterns
+      value: ["^TEST PASSED (UVM_)?CHECKS$", "^TESTRIG PASSED$"]
+    }
+  ]
+
+  run_fail_patterns: ["^\\*\\*\\* Failed!.*$"]
+
+  // CVA6's instruction tracer writes these in every simulation. post_run_cmds only run after a
+  // successful simulation, so most failing runs keep them uncompressed.
+  post_run_cmds: ["gzip -f trace_hart_*.log"]
+
+  tests: [
+    {
+      name: cva6_testrig_arith_smoke
+      run_opts: ["+testrig_suites=arith", "+testrig_tests=20"]
+    }
+  ]
+
+  regressions: [
+    {
+      name: smoke
+      tests: ["cva6_testrig_arith_smoke"]
+    }
+  ]
+}
