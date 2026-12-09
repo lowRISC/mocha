@@ -20,6 +20,7 @@
 #include "hal/spi_device.h"
 #include "hal/spi_host.h"
 #include "hal/timer.h"
+#include "hal/top_port_interface.h"
 #include "hal/uart.h"
 
 /* System clock period in nanoseconds (20 ns) */
@@ -44,6 +45,7 @@ rom_t mocha_system_rom(void);
 void *mocha_system_sram(void);
 void *mocha_system_debug_module(void);
 mailbox_t mocha_system_mailbox(void);
+top_port_interface_t mocha_system_top_port_interface(void);
 ethernet_t mocha_system_ethernet(void);
 void *mocha_system_rest_of_chip(void);
 gpio_t mocha_system_gpio(void);
