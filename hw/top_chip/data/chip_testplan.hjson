@@ -178,8 +178,8 @@
               `CLK_HINTS.CLK_MAIN_HINT_HINT`.
 
             Both clocks drive nothing in Mocha, so these sub-tests only reach the registers.
-            TODO: enable the main and IO clock measurements against the AON clock and check that
-            `RECOV_ERR_CODE` records no measurement error.
+            Clock measurement cannot be enabled in Mocha: clkmgr ties `calib_rdy` off, so hardware
+            clears any `*_MEAS_CTRL_EN` that software sets.
             '''
       stage: V1
       tests: ["clkmgr_smoke",
