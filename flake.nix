@@ -74,8 +74,17 @@
       };
       ftditool-cli = inputs.ftditool.packages.${system}.default;
       cheri-toolchain = pkgs.callPackage ./nix/cheri_toolchain.nix {inherit llvm_cheri;};
+      testrig = import ./nix/testrig.nix {inherit pkgs;};
     in rec {
       formatter = pkgs.alejandra;
+
+      # Built on first use by hw/ip/cva6_cheri/dv/testrig/testrig_run.py, so the dev shell and CI
+      # do not build them.
+      packages.testrig-tools = pkgs.symlinkJoin {
+        name = "testrig-tools";
+        paths = [testrig.qcvengine testrig.sail-cheri-riscv-rvfi];
+      };
+
       devShells = rec {
         default = baremetal;
         # CHERI baremetal + EDA development shell, built on lowrisc-nix's generic
