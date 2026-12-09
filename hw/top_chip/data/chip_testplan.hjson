@@ -211,9 +211,10 @@
             - Status registers: confirms `WAKE_STATUS`, `RESET_STATUS`, `ESCALATE_RESET_STATUS`, and
               `WAKE_INFO` are all 0 at reset, then clears `WAKE_INFO` and confirms it stays 0.
 
-            Wakeups, reset requests and low power are tied off in top_chip_system.sv, so the chip
-            path is the boot. TODO: check in the vseq that pwrmgr only raises `fetch_en` after
-            rom_ctrl reports a good ROM check.
+            Wakeups, external reset requests and low power are tied off in top_chip_system.sv, and
+            the test requests no reset, so the chip path is the cold boot: the vseq checks that
+            pwrmgr holds `fetch_en` Off from the reset release and sets it On only after rom_ctrl
+            reports the ROM check done and good.
             '''
       stage: V1
       tests: ["pwrmgr_smoke",
