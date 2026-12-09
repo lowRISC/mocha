@@ -18,6 +18,8 @@
     "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
   ]
 
+  sim_tops: ["axi_mgr_protocol_bind", "axi_sub_protocol_bind"]
+
   // The mailbox registers are 64 bits wide
   overrides: [
     {
