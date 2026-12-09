@@ -1,0 +1,22 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha:top_port_interface"
+description: "IP block for exposing software read-writable registers for specific Mocha top ports."
+
+filesets:
+  files_rtl:
+    depend:
+      - lowrisc:mocha:top_port_interface_pkg
+      - lowrisc:prim:assert
+      - pulp-platform.org::axi
+    files:
+      - rtl/top_port_interface.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_rtl
