@@ -4,6 +4,7 @@
 
 # Build artefacts
 build
+!hw/vendor/dv/sail-cheri-riscv/sail-riscv/dependencies/softfloat/berkeley-softfloat-3/build/
 book
 scratch
 

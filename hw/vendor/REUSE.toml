@@ -97,6 +97,21 @@ SPDX-License-Identifier = "BSD-2-Clause"
 SPDX-FileCopyrightText = ["2018-2022 The QuickCheckVEngine authors, listed in dv/qcvengine/LICENSE."]
 
 [[annotations]]
+path = ["dv/sail-cheri-riscv/**"]
+SPDX-License-Identifier = "BSD-2-Clause"
+SPDX-FileCopyrightText = ["2017-2023 The Sail CHERI RISC-V model authors, listed in dv/sail-cheri-riscv/LICENCE."]
+
+[[annotations]]
+path = ["dv/sail-cheri-riscv/sail-riscv/**"]
+SPDX-License-Identifier = "BSD-2-Clause"
+SPDX-FileCopyrightText = ["2017-2025 The Sail RISC-V model authors, listed in dv/sail-cheri-riscv/sail-riscv/LICENCE."]
+
+[[annotations]]
+path = ["dv/sail-cheri-riscv/sail-riscv/dependencies/softfloat/**"]
+SPDX-License-Identifier = "BSD-3-Clause"
+SPDX-FileCopyrightText = ["2011-2018 The Regents of the University of California."]
+
+[[annotations]]
 path = ["patches/**"]
 SPDX-License-Identifier = "Apache-2.0"
 SPDX-FileCopyrightText = ["lowRISC and contributors (COSMIC project)."]

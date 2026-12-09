@@ -1,0 +1,127 @@
+/*=======================================================================================*/
+/*  This Sail RISC-V architecture model, comprising all files and                        */
+/*  directories except where otherwise noted is subject the BSD                          */
+/*  two-clause license in the LICENSE file.                                              */
+/*                                                                                       */
+/*  SPDX-License-Identifier: BSD-2-Clause                                                */
+/*=======================================================================================*/
+
+type log2_cap_size : Int = 3
+let  log2_cap_size = sizeof(log2_cap_size)
+
+// Software Defined Permissions
+type cap_sd_perms_width : Int = 2
+let  cap_sd_perms_width = sizeof(cap_sd_perms_width)
+
+// Width of reserved fields. Their values need to be preserved.
+type cap_reserved_1_width : Int = 1
+let  cap_reserved_1_width = sizeof(cap_reserved_1_width)
+type cap_reserved_0_width : Int = 2
+let  cap_reserved_0_width = sizeof(cap_reserved_0_width)
+
+// Width of the decoded B and T fields.
+type cap_mantissa_width : Int = 10
+let  cap_mantissa_width = sizeof(cap_mantissa_width)
+
+// Bits required for maximum exponent.
+// TODO: If Sail had clog2 support we could calculate this from cap_max_E.
+type cap_E_width : Int  = 5
+let  cap_E_width = sizeof(cap_E_width)
+
+// Bits required for Architectural Permissions and Mode
+type cap_AP_P_width : Int = 5
+let  cap_AP_P_width = sizeof(cap_AP_P_width)
+
+// Whether setbounds can use the LE bit for extra precision in the implied E=0 case.
+let cap_use_LE : bool = true
+
+// Capability format metadata completely compressed. Tag is out of band.
+bitfield EncMetadata : bits(32) = {
+  // Software Defined Permissions.
+  SDP        : 31 .. 30,
+  // Architectural Permissions and Mode (encoded together).
+  AP_P       : 29 .. 25,
+  // Capability Level
+  G          : 24,
+  // Upper reserved area doesn't exist but Sail's syntax doesn't allow zero width
+  // fields here, so just steal a bit from the other one.
+  reserved_1 : 23,
+  // Lower reserved area.
+  reserved_0 : 22 .. 21,
+  // Capability Type bit.
+  CT         : 20,
+  // Exponent Format.
+  EF         : 19,
+  // Either MSB of exponent or MSB of length depending on EF.
+  LE         : 18,
+  // Top bits, not including LE or TE.
+  Tm         : 17 .. 12,
+  // Lowest bits of T, that may be part of the exponent depending on EF.
+  TE         : 11 .. 10,
+  // Bottom bits, not including BE.
+  Bm         : 9 .. 2,
+  // Lowest bits of B, that may be part of the exponent depending on EF.
+  BE         : 1 .. 0,
+}
+
+type CapAP_P = bits(5)
+
+// 32-bit permission encoding/decoding, converting between the the encoded bits compressed into the capability
+// and the architectural fields.
+// Forwards match failures mean bit permissions have been directly changed e.g. with YHIW. These should be
+// checked for outside the function, and the null fields returned.
+// Backwards match failures occur when encoding an unrepresentable combination of fields: this should be
+// prevented by calling legalizeFields when changing the fields.
+mapping ap_p_encdec : bits(cap_AP_P_width) <-> (ArchPerms, Mode) = {
+  // Quadrant 0: Non-capability data read/write
+  0b00 @ 0b000     <-> (struct{ R=false, W=false, C=false, LM=false, EL=false, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  0b00 @ 0b001     <-> (struct{ R= true, W=false, C=false, LM=false, EL=false, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  0b00 @ 0b100     <-> (struct{ R=false, W= true, C=false, LM=false, EL=false, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  0b00 @ 0b101     <-> (struct{ R= true, W= true, C=false, LM=false, EL=false, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  // Quadrant 1: Executable capabilities
+  0b01 @ 0b00 @ p  <-> (struct{ R= true, W= true, C= true, LM= true, EL= true, SL= true, X= true, ASR= true }, pointer_mode_encdec(p)),
+  0b01 @ 0b01 @ p  <-> (struct{ R= true, W=false, C= true, LM= true, EL= true, SL= true, X= true, ASR=false }, pointer_mode_encdec(p)),
+  0b01 @ 0b10 @ p  <-> (struct{ R= true, W= true, C= true, LM= true, EL= true, SL= true, X= true, ASR=false }, pointer_mode_encdec(p)),
+  0b01 @ 0b11 @ p  <-> (struct{ R= true, W= true, C=false, LM=false, EL=false, SL=false, X= true, ASR=false }, pointer_mode_encdec(p)),
+  // Quadrant 2: Restricted capability data read/write
+  0b10 @ 0b011     <-> (struct{ R= true, W=false, C= true, LM=false, EL=false, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  0b10 @ 0b110     <-> (struct{ R= true, W= true, C= true, LM= true, EL=false, SL= true, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  0b10 @ 0b111     <-> (struct{ R= true, W= true, C= true, LM= true, EL=false, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  // Quadrant 3: Capability data read/write
+  0b11 @ 0b011     <-> (struct{ R= true, W=false, C= true, LM= true, EL= true, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  0b11 @ 0b110     <-> (struct{ R= true, W= true, C= true, LM= true, EL= true, SL= true, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+  0b11 @ 0b111     <-> (struct{ R= true, W= true, C= true, LM= true, EL= true, SL=false, X=false, ASR=false }, pointer_mode_encdec(0b0)),
+}
+
+// Ideally ap_p_encdec(({null,root}_perms, IntPtrMode)), but spurious incomplete match side-effect at toplevel
+let null_ap_p = 0b00000
+let root_ap_p = 0b01001
+
+// Perform the XLEN-specific YPERMC legalization.
+function legalizePermsAndMode(perms : ArchPerms, mode : PointerMode) -> (ArchPerms, PointerMode) = {
+  let perms = if perms.R & perms.W & perms.X & perms.ASR & perms.C & perms.LM & perms.EL & perms.SL then perms else {perms with ASR=false};
+  let perms = if perms.R | perms.W then perms else {perms with C=false};
+  let perms = if perms.R then perms else {perms with C=false};
+  let perms = if perms.R then perms else {perms with X=false};
+  let perms = if not(perms.C) | perms.LM then perms else {perms with W=false};
+  let perms = if perms.W | perms.C then perms else {perms with X=false};
+  let perms = if perms.C & perms.R then perms else {perms with EL=false};
+  let perms = if perms.LM then perms else {perms with EL=false};
+  let perms = if perms.C & perms.R then perms else {perms with LM=false};
+  let perms = if perms.W | perms.EL then perms else {perms with LM=false};
+  let perms = if perms.C then perms else {perms with SL=false};
+  let perms = if perms.LM & (perms.X | perms.W) then perms else {perms with SL=false};
+  let perms = if perms.C == perms.LM & perms.C == perms.EL & perms.C == perms.SL then perms else {perms with X=false};
+  let perms = if perms.X then perms else {perms with ASR=false};
+  let mode  = if perms.X then mode else pointer_mode_encdec(0b0);
+  (perms, mode)
+}
+
+// Needed because there's no LE in the RV64 version.
+function getMetadataLE(meta : EncMetadata) -> bits(1) = meta[LE]
+function setMetadataLE(meta : EncMetadata, LE : bits(1)) -> EncMetadata =
+  [ meta with LE=LE ]
+
+// Get the internal exponent. This is only meaningful if EF is "internal".
+function getMetadataInternalExponent(meta : EncMetadata) -> bits(cap_E_width) =
+  meta[LE] @ meta[TE] @ meta[BE]

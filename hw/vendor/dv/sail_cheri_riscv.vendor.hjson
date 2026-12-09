@@ -1,0 +1,20 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "sail_cheri_riscv",
+  target_dir: "sail-cheri-riscv",
+
+  upstream: {
+    url: "https://github.com/Capabilities-Limited/sail-cheri-riscv.git",
+    rev: "6ef9d6256eb7fd8e92d87fb592286ff74bfed2d0",
+  },
+
+  // Only what nix/testrig.nix needs to build the RVFI-DII model.
+  mapping: [
+    "LICENCE",
+    "Makefile",
+    "src",
+    "handwritten_support/c_emulator_fix.c",
+  ]
+}

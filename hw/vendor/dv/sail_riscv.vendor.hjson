@@ -1,0 +1,28 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "sail_riscv",
+  target_dir: "sail-cheri-riscv/sail-riscv",
+
+  upstream: {
+    url: "https://github.com/CTSRD-CHERI/sail-riscv.git",
+    rev: "b4fa20ae6280f73b4c6657916488b2b9182bf9b1",
+  },
+
+  // Only what nix/testrig.nix needs to build the RVFI-DII model.
+  mapping: [
+    "LICENCE",
+    "model",
+    "c_emulator",
+    "dependencies/softfloat/berkeley-softfloat-3/COPYING.txt",
+    "dependencies/softfloat/berkeley-softfloat-3/source",
+    "dependencies/softfloat/berkeley-softfloat-3/build/Linux-RISCV-GCC",
+  ]
+
+  // Specialisations for other targets.
+  exclude_from_upstream: [
+    "dependencies/softfloat/berkeley-softfloat-3/source/8086*",
+    "dependencies/softfloat/berkeley-softfloat-3/source/ARM-*",
+  ]
+}
