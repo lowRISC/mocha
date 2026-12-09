@@ -1,0 +1,91 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+class cva6_rvfi_monitor extends uvm_monitor;
+  protected virtual cva6_rvfi_if vif;
+
+  uvm_analysis_port#(cva6_rvfi_seq_item) item_collected_port;
+
+  `uvm_component_utils(cva6_rvfi_monitor)
+  `uvm_component_new
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+
+    item_collected_port = new("item_collected_port", this);
+
+    if(!uvm_config_db#(virtual cva6_rvfi_if)::get(this, "", "rvfi_if", vif)) begin
+      `uvm_fatal("NOVIF", {"virtual interface must be set for: ", get_full_name(), ".vif"});
+    end
+  endfunction: build_phase
+
+  virtual task run_phase(uvm_phase phase);
+    cva6_rvfi_seq_item trans_collected;
+
+    wait (vif.monitor_cb.reset === 1'b0);
+
+    forever begin
+      logic [63:0] mem_wmask_bits;
+      logic [63:0] mem_rmask_bits;
+
+      // Wait for a retired instruction
+      while(!vif.monitor_cb.valid) @(vif.monitor_cb);
+
+      // Read instruction details from RVFI interface
+      trans_collected           = cva6_rvfi_seq_item::type_id::create("trans_collected");
+      trans_collected.intr      = vif.monitor_cb.intr;
+      trans_collected.trap      = vif.monitor_cb.trap;
+
+      trans_collected.rd_addr   = vif.monitor_cb.rd_addr;
+      trans_collected.rs1_addr  = vif.monitor_cb.rs1_addr;
+      trans_collected.rs2_addr  = vif.monitor_cb.rs2_addr;
+
+      trans_collected.mem_wmask = vif.monitor_cb.mem_wmask;
+      trans_collected.mem_rmask = vif.monitor_cb.mem_rmask;
+
+      mem_wmask_bits = {{8{vif.monitor_cb.mem_wmask[7]}},
+                        {8{vif.monitor_cb.mem_wmask[6]}},
+                        {8{vif.monitor_cb.mem_wmask[5]}},
+                        {8{vif.monitor_cb.mem_wmask[4]}},
+                        {8{vif.monitor_cb.mem_wmask[3]}},
+                        {8{vif.monitor_cb.mem_wmask[2]}},
+                        {8{vif.monitor_cb.mem_wmask[1]}},
+                        {8{vif.monitor_cb.mem_wmask[0]}}};
+
+      mem_rmask_bits = {{8{vif.monitor_cb.mem_rmask[7]}},
+                        {8{vif.monitor_cb.mem_rmask[6]}},
+                        {8{vif.monitor_cb.mem_rmask[5]}},
+                        {8{vif.monitor_cb.mem_rmask[4]}},
+                        {8{vif.monitor_cb.mem_rmask[3]}},
+                        {8{vif.monitor_cb.mem_rmask[2]}},
+                        {8{vif.monitor_cb.mem_rmask[1]}},
+                        {8{vif.monitor_cb.mem_rmask[0]}}};
+
+      trans_collected.mem_wdata = vif.monitor_cb.mem_wdata & mem_wmask_bits;
+      trans_collected.mem_rdata = vif.monitor_cb.mem_rdata & mem_rmask_bits;
+      trans_collected.mem_addr  =
+        vif.monitor_cb.mem_wmask != 0 || vif.monitor_cb.mem_rmask != 0 ? vif.monitor_cb.mem_addr :
+                                                                         '0;
+
+      trans_collected.rd_wdata  = vif.monitor_cb.rd_wdata;
+      trans_collected.rs1_data = vif.monitor_cb.rs1_rdata;
+      trans_collected.rs2_data = vif.monitor_cb.rs2_rdata;
+
+      trans_collected.pc        = vif.monitor_cb.pc_rdata;
+      trans_collected.pc_wdata  = vif.monitor_cb.pc_wdata;
+      trans_collected.insn      = vif.monitor_cb.insn;
+
+      trans_collected.dii_id    = vif.monitor_cb.dii_id;
+      trans_collected.mip       = vif.monitor_cb.ext_mip;
+      trans_collected.mcycle    = vif.monitor_cb.ext_mcycle;
+
+      `uvm_info(get_full_name(), $sformatf("Seen instruction:\n%s", trans_collected.sprint()),
+        UVM_HIGH)
+
+      item_collected_port.write(trans_collected);
+
+      @(vif.monitor_cb);
+    end
+  endtask : run_phase
+endclass : cva6_rvfi_monitor
