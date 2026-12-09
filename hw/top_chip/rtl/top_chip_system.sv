@@ -91,7 +91,13 @@ module top_chip_system #(
   input  logic                  scan_clk_i,  // Clock used for test mode
   input  logic                  scan_rst_ni, // Reset used for test mode
   input  prim_mubi_pkg::mubi4_t scanmode_i,  // prim_mubi_pkg::MuBi4True for scan
-  input  logic                  mbist_en_i   // SPI device BIST enable
+  input  logic                  mbist_en_i,  // SPI device BIST enable
+
+  // Exposed encryption key
+  output logic [top_port_interface_pkg::KeyWidth-1:0] key_o,
+
+  // Rollback counter value
+  input  logic [top_port_interface_pkg::RollbackCounterWidth-1:0] rollback_counter_i
 );
 
   // Local parameters.
@@ -160,14 +166,15 @@ module top_chip_system #(
   // AXI crossbar address mapping
   axi_pkg::xbar_rule_64_t [xbar_cfg.NoAddrRules-1:0] addr_map;
   assign addr_map = '{
-    '{ idx: top_pkg::RomCtrlMem, start_addr: top_pkg::RomCtrlMemBase, end_addr: top_pkg::RomCtrlMemBase + top_pkg::RomCtrlMemLength },
-    '{ idx: top_pkg::SRAM,       start_addr: top_pkg::SRAMBase,       end_addr: top_pkg::SRAMBase       + top_pkg::SRAMLength       },
-    '{ idx: top_pkg::DM_DEV,     start_addr: top_pkg::DebugMemBase,   end_addr: top_pkg::DebugMemBase   + top_pkg::DebugMemLength   },
-    '{ idx: top_pkg::Mailbox,    start_addr: top_pkg::MailboxBase,    end_addr: top_pkg::MailboxBase    + top_pkg::MailboxLength    },
-    '{ idx: top_pkg::SwDvWindow, start_addr: top_pkg::SwDvWindowBase, end_addr: top_pkg::SwDvWindowBase + top_pkg::SwDvWindowLength },
-    '{ idx: top_pkg::RestOfChip, start_addr: top_pkg::RestOfChipBase, end_addr: top_pkg::RestOfChipBase + top_pkg::RestOfChipLength },
-    '{ idx: top_pkg::TlCrossbar, start_addr: top_pkg::TlCrossbarBase, end_addr: top_pkg::TlCrossbarBase + top_pkg::TlCrossbarLength },
-    '{ idx: top_pkg::DRAM,       start_addr: top_pkg::DRAMBase,       end_addr: top_pkg::DRAMBase       + top_pkg::DRAMUsableLength }
+    '{ idx: top_pkg::RomCtrlMem,       start_addr: top_pkg::RomCtrlMemBase,       end_addr: top_pkg::RomCtrlMemBase       + top_pkg::RomCtrlMemLength       },
+    '{ idx: top_pkg::SRAM,             start_addr: top_pkg::SRAMBase,             end_addr: top_pkg::SRAMBase             + top_pkg::SRAMLength             },
+    '{ idx: top_pkg::DM_DEV,           start_addr: top_pkg::DebugMemBase,         end_addr: top_pkg::DebugMemBase         + top_pkg::DebugMemLength         },
+    '{ idx: top_pkg::Mailbox,          start_addr: top_pkg::MailboxBase,          end_addr: top_pkg::MailboxBase          + top_pkg::MailboxLength          },
+    '{ idx: top_pkg::TopPortInterface, start_addr: top_pkg::TopPortInterfaceBase, end_addr: top_pkg::TopPortInterfaceBase + top_pkg::TopPortInterfaceLength },
+    '{ idx: top_pkg::SwDvWindow,       start_addr: top_pkg::SwDvWindowBase,       end_addr: top_pkg::SwDvWindowBase       + top_pkg::SwDvWindowLength       },
+    '{ idx: top_pkg::RestOfChip,       start_addr: top_pkg::RestOfChipBase,       end_addr: top_pkg::RestOfChipBase       + top_pkg::RestOfChipLength       },
+    '{ idx: top_pkg::TlCrossbar,       start_addr: top_pkg::TlCrossbarBase,       end_addr: top_pkg::TlCrossbarBase       + top_pkg::TlCrossbarLength       },
+    '{ idx: top_pkg::DRAM,             start_addr: top_pkg::DRAMBase,             end_addr: top_pkg::DRAMBase             + top_pkg::DRAMUsableLength       }
   };
 
   // TileLink signals.
@@ -491,6 +498,25 @@ module top_chip_system #(
     .slv_resps_o ( { mailbox_ext_resp,  mailbox_main_resp } ),
     .irq_o       ( { mailbox_ext_irq_o, mailbox_main_irq  } ),
     .base_addr_i ( { top_pkg::MailboxExtBaseAddr, top_pkg::MailboxBase } )
+  );
+
+  // Top port interface
+  top_port_interface #(
+    .axi_req_t    ( top_pkg::axi_dev_req_t  ),
+    .axi_resp_t   ( top_pkg::axi_dev_resp_t ),
+    .AxiAddrWidth ( top_pkg::AxiAddrWidth   ),
+    .AxiDataWidth ( top_pkg::AxiDataWidth   ),
+    .AxiIdWidth   ( top_pkg::AxiDevIdWidth  )
+  ) u_top_port_interface (
+    .clk_i  (clkmgr_clocks.clk_main_infra),
+    .rst_ni (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
+
+    .axi_req_i  (xbar_device_req[top_pkg::TopPortInterface]),
+    .axi_resp_o (xbar_device_resp[top_pkg::TopPortInterface]),
+
+    .key_o (key_o),
+
+    .rollback_counter_i (rollback_counter_i)
   );
 
   // AXI to TL-UL for TL-UL crossbar
