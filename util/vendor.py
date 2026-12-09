@@ -548,6 +548,14 @@ def clone_git_repo(repo_url, clone_dir, rev='main'):
     cmd += [repo_url, str(clone_dir)]
     subprocess.run(cmd, check=True)
 
+    # The clone only has commits reachable from a branch, so fetch a commit
+    # hash directly in case no branch contains it.
+    if re.fullmatch(r'[0-9a-f]{40}', rev):
+        fetch = subprocess.run(['git', '-C', str(clone_dir), 'fetch', 'origin', rev],
+                               check=False, capture_output=True, text=True)
+        if fetch.returncode != 0:
+            log.warning('Could not fetch %s: %s', rev, fetch.stderr.strip())
+
     # Check out exactly the revision requested
     cmd = ['git', '-C', str(clone_dir), 'checkout', '--force', rev]
     if not verbose:
