@@ -118,17 +118,18 @@ module tb;
     assign u_inst.axi_req  = `AXI_XBAR_HIER.mst_ports_req_o [dev];  \
     assign u_inst.axi_resp = `AXI_XBAR_HIER.mst_ports_resp_i[dev]
 
-  `AXI_MON_MGR(u_axi_mon_cva6,       top_pkg::CVA6,       "m_mgr_axi_CVA6");
-  `AXI_MON_MGR(u_axi_mon_dm_host,    top_pkg::DM_HOST,    "m_mgr_axi_DM_HOST");
-  `AXI_MON_SUB(u_axi_mon_romctrlmem, top_pkg::RomCtrlMem, "m_sub_axi_RomCtrlMem");
-  `AXI_MON_SUB(u_axi_mon_sram,       top_pkg::SRAM,       "m_sub_axi_SRAM");
-  `AXI_MON_SUB(u_axi_mon_dm_dev,     top_pkg::DM_DEV,     "m_sub_axi_DM_DEV");
-  `AXI_MON_SUB(u_axi_mon_mailbox,    top_pkg::Mailbox,    "m_sub_axi_Mailbox");
-  `AXI_MON_SUB(u_axi_mon_restofchip, top_pkg::RestOfChip, "m_sub_axi_RestOfChip");
-  `AXI_MON_SUB(u_axi_mon_tlcrossbar, top_pkg::TlCrossbar, "m_sub_axi_TlCrossbar");
-  `AXI_MON_SUB(u_axi_mon_dram,       top_pkg::DRAM,       "m_sub_axi_DRAM");
+  `AXI_MON_MGR(u_axi_mon_cva6,               top_pkg::CVA6,             "m_mgr_axi_CVA6");
+  `AXI_MON_MGR(u_axi_mon_dm_host,            top_pkg::DM_HOST,          "m_mgr_axi_DM_HOST");
+  `AXI_MON_SUB(u_axi_mon_romctrlmem,         top_pkg::RomCtrlMem,       "m_sub_axi_RomCtrlMem");
+  `AXI_MON_SUB(u_axi_mon_sram,               top_pkg::SRAM,             "m_sub_axi_SRAM");
+  `AXI_MON_SUB(u_axi_mon_dm_dev,             top_pkg::DM_DEV,           "m_sub_axi_DM_DEV");
+  `AXI_MON_SUB(u_axi_mon_mailbox,            top_pkg::Mailbox,          "m_sub_axi_Mailbox");
+  `AXI_MON_SUB(u_axi_mon_top_port_interface, top_pkg::TopPortInterface, "m_sub_axi_TopPortInterface");
+  `AXI_MON_SUB(u_axi_mon_restofchip,         top_pkg::RestOfChip,       "m_sub_axi_RestOfChip");
+  `AXI_MON_SUB(u_axi_mon_tlcrossbar,         top_pkg::TlCrossbar,       "m_sub_axi_TlCrossbar");
+  `AXI_MON_SUB(u_axi_mon_dram,               top_pkg::DRAM,             "m_sub_axi_DRAM");
   // No agent takes this tap, so only the AXI protocol assertions use it
-  `AXI_MON_SUB(u_axi_mon_swdvwindow, top_pkg::SwDvWindow, "m_sub_axi_SwDvWindow");
+  `AXI_MON_SUB(u_axi_mon_swdvwindow,         top_pkg::SwDvWindow,       "m_sub_axi_SwDvWindow");
 
   `undef AXI_MON_MGR
   `undef AXI_MON_SUB
@@ -267,7 +268,11 @@ module tb;
     .scan_clk_i           (1'b0             ),
     .scan_rst_ni          (1'b1             ),
     .scanmode_i           (MuBi4False       ),
-    .mbist_en_i           (1'b0             )
+    .mbist_en_i           (1'b0             ),
+    // Exposed encryption key.
+    .key_o                (                 ),
+    // Rollback counter value.
+    .rollback_counter_i   ('1               )
   );
 
   // Assignment to the GPIO pads. If dut_gpio_en_o[i] is disabled, then let the gpio_pad[i] float so

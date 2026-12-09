@@ -343,7 +343,13 @@ module chip_mocha_genesys2 #(
     .scan_clk_i  (1'b0),
     .scan_rst_ni (1'b1),
     .scanmode_i  (prim_mubi_pkg::MuBi4False),
-    .mbist_en_i  (1'b0)
+    .mbist_en_i  (1'b0),
+
+    // Exposed encryption key
+    .key_o ( ),
+
+    // Rollback counter value
+    .rollback_counter_i ('1)
   );
 
   // GPIO tri-state output drivers
