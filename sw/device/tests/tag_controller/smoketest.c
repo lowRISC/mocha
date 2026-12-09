@@ -7,7 +7,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-bool data_readback_test(void *dram)
+// Offset from the start of DRAM of the window that the tests write as scratch memory, past the SW
+// image at the start of DRAM
+#define SCRATCH_OFFSET (0x100000u)
+
+// End of the SW image, from the linker script
+extern char _program_end[];
+
+bool data_readback_test(void *dram, void *scratch)
 {
     // Lowest address
     DEV_WRITE(dram + 0, 0x55AA12EF);
@@ -27,18 +34,18 @@ bool data_readback_test(void *dram)
     }
 
     // Varying sizes
-    DEV_WRITE8(dram + 5, 0x5A);
-    if (DEV_READ8(dram + 5) != 0x5A) {
+    DEV_WRITE8(scratch + 5, 0x5A);
+    if (DEV_READ8(scratch + 5) != 0x5A) {
         return false;
     }
 
-    DEV_WRITE16(dram + 10, 0xF1A5);
-    if (DEV_READ16(dram + 10) != 0xF1A5) {
+    DEV_WRITE16(scratch + 10, 0xF1A5);
+    if (DEV_READ16(scratch + 10) != 0xF1A5) {
         return false;
     }
 
-    DEV_WRITE64(dram + 24, 0xF1A5FF4411AA5577);
-    if (DEV_READ64(dram + 24) != 0xF1A5FF4411AA5577) {
+    DEV_WRITE64(scratch + 24, 0xF1A5FF4411AA5577);
+    if (DEV_READ64(scratch + 24) != 0xF1A5FF4411AA5577) {
         return false;
     }
 
@@ -47,6 +54,8 @@ bool data_readback_test(void *dram)
 
 bool rapid_write_test()
 {
+    // NOLINTNEXTLINE(cheri-PtrToIntCast): Need a uint to load into register
+    uint64_t scratch_addr = (uint64_t)dram_base + SCRATCH_OFFSET;
     uint64_t d1 = 0xB03747F359ABBCFEUL, res1;
     uint64_t d2 = 0x0A197F0071E028A1UL, res2;
     uint64_t d3 = 0x2F8A98EBDE49CBE5UL, res3;
@@ -59,7 +68,7 @@ bool rapid_write_test()
     // Using inline assembly to keep writes and reads back-to-back
 #if defined(__CHERI_PURE_CAPABILITY__)
     __asm__ volatile(
-        // Get capability to dram in t0.
+        // Get capability to the scratch window in t0
         "auipc t0, 0\n\t"
         "yaddrw t0, t0, %16\n\t"
 
@@ -84,12 +93,11 @@ bool rapid_write_test()
         "ld %7, 56(t0)\n\t"
         : "=r"(res1), "=r"(res2), "=r"(res3), "=r"(res4), "=r"(res5), "=r"(res6), "=r"(res7),
           "=r"(res8)
-        : "r"(d1), "r"(d2), "r"(d3), "r"(d4), "r"(d5), "r"(d6), "r"(d7), "r"(d8),
-          "r"((uint64_t)dram_base) // NOLINT(cheri-PtrToIntCast): Need a uint to load into register
+        : "r"(d1), "r"(d2), "r"(d3), "r"(d4), "r"(d5), "r"(d6), "r"(d7), "r"(d8), "r"(scratch_addr)
         : "t0", "memory");
 #else /* !defined(__CHERI_PURE_CAPABILITY__) */
     __asm__ volatile(
-        // Get pointer to dram t0.
+        // Get pointer to the scratch window in t0
         "mv t0, %16\n\t"
 
         // Writes
@@ -113,8 +121,7 @@ bool rapid_write_test()
         "ld %7, 56(t0)\n\t"
         : "=r"(res1), "=r"(res2), "=r"(res3), "=r"(res4), "=r"(res5), "=r"(res6), "=r"(res7),
           "=r"(res8)
-        : "r"(d1), "r"(d2), "r"(d3), "r"(d4), "r"(d5), "r"(d6), "r"(d7), "r"(d8),
-          "r"((uint64_t)dram_base) // NOLINT(cheri-PtrToIntCast): Need a uint to load into register
+        : "r"(d1), "r"(d2), "r"(d3), "r"(d4), "r"(d5), "r"(d6), "r"(d7), "r"(d8), "r"(scratch_addr)
         : "t0", "memory");
 #endif /* defined(__CHERI_PURE_CAPABILITY__) */
 
@@ -126,26 +133,26 @@ bool rapid_write_test()
     return true;
 }
 
-bool partial_write_test(void *dram)
+bool partial_write_test(void *scratch)
 {
     // 32-bit partial write
-    DEV_WRITE64(dram + 104, 0xAB29E436334802BDUL);
-    DEV_WRITE(dram + 108, 0xFFEE55AA);
-    if (DEV_READ64(dram + 104) != 0xFFEE55AA334802BD) {
+    DEV_WRITE64(scratch + 104, 0xAB29E436334802BDUL);
+    DEV_WRITE(scratch + 108, 0xFFEE55AA);
+    if (DEV_READ64(scratch + 104) != 0xFFEE55AA334802BD) {
         return false;
     }
 
     // 16-bit partial write
-    DEV_WRITE64(dram + 152, 0xF74A1BA9CDAE7BC4UL);
-    DEV_WRITE16(dram + 152, 0x55AA);
-    if (DEV_READ64(dram + 152) != 0xF74A1BA9CDAE55AA) {
+    DEV_WRITE64(scratch + 152, 0xF74A1BA9CDAE7BC4UL);
+    DEV_WRITE16(scratch + 152, 0x55AA);
+    if (DEV_READ64(scratch + 152) != 0xF74A1BA9CDAE55AA) {
         return false;
     }
 
     // 8-bit partial write
-    DEV_WRITE64(dram + 416, 0xD2BE40DEAE45E33DUL);
-    DEV_WRITE8(dram + 419, 0xA5);
-    if (DEV_READ64(dram + 416) != 0xD2BE40DEA545E33DUL) {
+    DEV_WRITE64(scratch + 416, 0xD2BE40DEAE45E33DUL);
+    DEV_WRITE8(scratch + 419, 0xA5);
+    if (DEV_READ64(scratch + 416) != 0xD2BE40DEA545E33DUL) {
         return false;
     }
 
@@ -169,9 +176,14 @@ bool sparse_write_test(void *dram)
 bool test_main()
 {
     void *dram = mocha_system_dram();
+    void *scratch = dram + SCRATCH_OFFSET;
 
-    bool passed = data_readback_test(dram) && rapid_write_test() && partial_write_test(dram) &&
-                  sparse_write_test(dram);
+    if ((uintptr_t)scratch < (uintptr_t)_program_end) {
+        return false;
+    }
+
+    bool passed = data_readback_test(dram, scratch) && rapid_write_test() &&
+                  partial_write_test(scratch) && sparse_write_test(dram);
 
     // The 32 KiB write-back D-cache can hold every write above. Mocha configures CVA6 to write its
     // dirty lines back on a fence (DcacheFlushOnFence), so that the writes reach DRAM through the
