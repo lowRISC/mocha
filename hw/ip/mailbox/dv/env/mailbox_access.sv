@@ -27,6 +27,9 @@ class mailbox_access;
   // Set on a write with any byte strobe low
   bit partial_strb;
 
+  // Set when the scoreboard has reported the access as outside the V1 model
+  bit unmodelled;
+
   // Set if an access on the other port was in flight between this request and response
   bit overlapped;
 
