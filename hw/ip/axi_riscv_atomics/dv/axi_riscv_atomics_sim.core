@@ -1,0 +1,33 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:axi_riscv_atomics_sim:0.1"
+description: "AXI RISC-V atomics block-level DV sim target"
+
+filesets:
+  files_rtl:
+    depend:
+      - cosmic:pulp:axi_riscv_atomics
+      - pulp-platform.org::axi
+      - lowrisc:mocha_constants:top_pkg
+
+  files_dv:
+    depend:
+      - lowrisc:mocha_dv:axi_riscv_atomics_test:0.1
+      - lowrisc:mocha_dv:axi_vip
+      - lowrisc:mocha_dv:axi_agent_sva:0.1
+      - lowrisc:dv:common_ifs
+    files:
+      - tb/tb.sv
+    file_type: systemVerilogSource
+
+targets:
+  sim:
+    toplevel: tb
+    filesets:
+      - files_rtl
+      - files_dv
+    # DVSim needs the VCS file list even when running Xcelium
+    default_tool: vcs

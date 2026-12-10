@@ -1,0 +1,26 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:axi_riscv_atomics_seq:0.1"
+description: "AXI RISC-V atomics block-level UVM sequences"
+
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:mocha_dv:axi_riscv_atomics_env:0.1
+    files:
+      - axi_riscv_atomics_seq_pkg.sv
+      - axi_riscv_atomics_seq_cfg.svh: {is_include_file: true}
+      - axi_riscv_atomics_vseq_list.svh: {is_include_file: true}
+      - axi_riscv_atomics_seq_item.svh: {is_include_file: true}
+      - axi_riscv_atomics_access_seq.svh: {is_include_file: true}
+      - axi_riscv_atomics_base_vseq.svh: {is_include_file: true}
+      - axi_riscv_atomics_main_vseq.svh: {is_include_file: true}
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
