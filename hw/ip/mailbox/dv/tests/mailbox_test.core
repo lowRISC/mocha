@@ -12,7 +12,12 @@ filesets:
       - lowrisc:mocha_dv:mailbox_seq:0.1
     files:
       - mailbox_test_pkg.sv
-      - mailbox_base_test.sv: {is_include_file: true}
+      - mailbox_base_test.svh: {is_include_file: true}
+      - mailbox_smoke_test.svh: {is_include_file: true}
+      - mailbox_csr_hw_reset_test.svh: {is_include_file: true}
+      - mailbox_csr_rw_test.svh: {is_include_file: true}
+      - mailbox_csr_bit_bash_test.svh: {is_include_file: true}
+      - mailbox_csr_aliasing_test.svh: {is_include_file: true}
     file_type: systemVerilogSource
 
 targets:

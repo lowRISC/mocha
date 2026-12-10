@@ -78,6 +78,5 @@ package mailbox_env_pkg;
   `include "mailbox_state.sv"
   `include "mailbox_env_cov.sv"
   `include "mailbox_scoreboard.sv"
-  `include "mailbox_virtual_sequencer.sv"
   `include "mailbox_env.sv"
 endpackage : mailbox_env_pkg

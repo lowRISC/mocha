@@ -2,7 +2,8 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Build the environment and run the virtual sequence that +UVM_TEST_SEQ names
+// Build the environment. This class must be extended: each derived test starts its virtual
+// sequence in its own run_phase.
 class mailbox_base_test extends uvm_test;
   `uvm_component_utils(mailbox_base_test)
 
@@ -16,7 +17,12 @@ class mailbox_base_test extends uvm_test;
   extern function new(string name, uvm_component parent);
   extern function void build_phase(uvm_phase phase);
   extern function void end_of_elaboration_phase(uvm_phase phase);
+  // Stops the run: a test extends this class and replaces run_phase
   extern task run_phase(uvm_phase phase);
+
+  // Class specific methods
+  // Give a virtual sequence its handles into the environment, before it is randomized and started
+  extern function void init_vseq(mailbox_base_vseq vseq);
 endclass : mailbox_base_test
 
 
@@ -50,20 +56,9 @@ function void mailbox_base_test::end_of_elaboration_phase(uvm_phase phase);
 endfunction : end_of_elaboration_phase
 
 task mailbox_base_test::run_phase(uvm_phase phase);
-  string       test_seq_name;
-  uvm_sequence test_seq;
-
-  if (!$value$plusargs("UVM_TEST_SEQ=%0s", test_seq_name)) begin
-    `uvm_fatal(`gfn, "no sequence given with +UVM_TEST_SEQ")
-  end
-  test_seq = create_seq_by_name(test_seq_name);
-  // Let constraints access the configuration during randomization
-  test_seq.set_sequencer(env.m_vsqr);
-  `DV_CHECK_RANDOMIZE_FATAL(test_seq)
-
-  phase.raise_objection(this);
-  `uvm_info(`gfn, {"Starting test sequence ", test_seq_name}, UVM_MEDIUM)
-  test_seq.start(env.m_vsqr);
-  `uvm_info(`gfn, {"Finished test sequence ", test_seq_name}, UVM_MEDIUM)
-  phase.drop_objection(this);
+  `uvm_fatal(`gfn, "mailbox_base_test must be extended by a test that starts a virtual sequence")
 endtask : run_phase
+
+function void mailbox_base_test::init_vseq(mailbox_base_vseq vseq);
+  vseq.cfg = cfg;
+endfunction : init_vseq

@@ -4,8 +4,8 @@
 
 class mailbox_base_vseq extends uvm_sequence;
   `uvm_object_utils(mailbox_base_vseq)
-  `uvm_declare_p_sequencer(mailbox_virtual_sequencer)
 
+  // Started on the null sequencer: the test sets this handle with init_vseq() before randomizing
   mailbox_env_cfg cfg;
 
   // Standard SV/UVM methods
@@ -37,7 +37,9 @@ endfunction : new
 
 task mailbox_base_vseq::pre_start();
   super.pre_start();
-  cfg = p_sequencer.cfg;
+  if (cfg == null) begin
+    `uvm_fatal(`gfn, "cfg is null: the test must call init_vseq() before start()")
+  end
   dut_init();
 endtask : pre_start
 
