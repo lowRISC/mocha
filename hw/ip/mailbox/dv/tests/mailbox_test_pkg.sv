@@ -11,5 +11,10 @@ package mailbox_test_pkg;
   `include "uvm_macros.svh"
   `include "dv_macros.svh"
 
-  `include "mailbox_base_test.sv"
+  `include "mailbox_base_test.svh"
+  `include "mailbox_smoke_test.svh"
+  `include "mailbox_csr_hw_reset_test.svh"
+  `include "mailbox_csr_rw_test.svh"
+  `include "mailbox_csr_bit_bash_test.svh"
+  `include "mailbox_csr_aliasing_test.svh"
 endpackage : mailbox_test_pkg

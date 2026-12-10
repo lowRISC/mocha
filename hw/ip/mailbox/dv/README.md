@@ -82,8 +82,8 @@ The components come from four sources:
 
 | Component | Origin | Location |
 | :---- | :---- | :---- |
-| `mailbox_base_test` | Build | `tests/` |
-| `mailbox_env`, `mailbox_env_cfg`, `mailbox_virtual_sequencer` | Build | `env/` |
+| `mailbox_base_test` and one test class per test | Build | `tests/` |
+| `mailbox_env` and `mailbox_env_cfg` | Build | `env/` |
 | `mailbox_scoreboard`, with its models `mailbox_access` and `mailbox_state` | Build | `env/` |
 | `mailbox_reg_predictor`, one per port | Build | `env/` |
 | `mailbox_env_cov`, the functional coverage model | Build | `env/` |
@@ -129,7 +129,7 @@ Each port has one [`axi_mgr_agent`][axi agent].
 On AXI4-Lite the adapter sends full-width transfers with the register's strobes.
 Each agent's monitor feeds its port's predictor and the scoreboard.
 
-`m_vsqr` also holds each agent's `axi_mgr_sequencer`.
+`mailbox_base_vseq` also holds each agent's `axi_mgr_sequencer`, which the test sets with `init_vseq()`.
 A vseq sends single transfers on it with `axi_single_write_seq` and `axi_single_read_seq` for the accesses the register model cannot express: partial strobes, addresses with no register, and reads and writes against a register's access type.
 
 Channel timing is random on all five channels of both ports:
@@ -185,8 +185,9 @@ There is no firmware at block level.
 
 The sequences live in `seq_lib/`, next to `env/` and `tests/`, in the package `mailbox_seq_pkg`.
 That package depends on the environment and not the other way round, so a testbench that only reuses the environment compiles no sequence.
-`mailbox_base_test` runs the virtual sequence that `+UVM_TEST_SEQ` names on `m_vsqr`, after randomising it.
-It also installs `dv_report_server`, which DVSim reads for the verdict, and sets a 10 ms watchdog that `+test_timeout_ns` overrides.
+`mailbox_base_test` builds the environment, installs `dv_report_server`, which DVSim reads for the verdict, and sets a 10 ms watchdog that `+test_timeout_ns` overrides.
+Each test is a class in `tests/`, derived from `mailbox_base_test`, which stops with a fatal error if a test entry runs it on its own.
+The `run_phase()` of each test creates its virtual sequence, gives it its handles into the environment with `init_vseq()`, randomises it and starts it on the null sequencer, so the environment has no virtual sequencer.
 
 `mailbox_base_vseq` resets the DUT and both register models in `pre_start()`, unless `do_dut_init` is cleared by a vseq that runs it inside another.
 It gives the tests helpers that leave every check to the scoreboard:
@@ -418,7 +419,7 @@ hw/ip/mailbox/
     doc/                      Block diagram.
     cov/                      Code coverage exclusions, each with its justification.
     tb/                       Testbench top: DUT, clock and reset, interfaces.
-    tests/                    Base test.
+    tests/                    Test classes.
     env/                      Environment, configuration, scoreboard and its model, predictors, coverage.
     seq_lib/                  Virtual sequences, in mailbox_seq_pkg.
 ```

@@ -7,7 +7,7 @@
   Mailbox block-level DV testbench, companion to hw/ip/mailbox/dv/README.md. The origin tags
   match the verification component table in that document.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 830" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="ar" markerWidth="10" markerHeight="8" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L8,3 L0,6 Z" fill="#555"/>
@@ -17,20 +17,28 @@
     </marker>
   </defs>
 
-  <rect x="0" y="0" width="1000" height="760" fill="#ffffff"/>
+  <rect x="0" y="0" width="1000" height="830" fill="#ffffff"/>
 
   <text x="500" y="30" font-size="20" font-weight="bold" text-anchor="middle" fill="#222">Mailbox block-level DV testbench</text>
   <text x="500" y="50" font-size="12" text-anchor="middle" fill="#666">Plain UVM environment, one AXI4-Lite manager agent per port</text>
 
   <!-- testbench outline -->
-  <rect x="20" y="64" width="960" height="654" rx="10" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="20" y="64" width="960" height="724" rx="10" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5,4"/>
   <text x="36" y="84" font-size="12.5" font-weight="bold" fill="#333">tb (tb/tb.sv)</text>
 
   <!-- test -->
-  <rect x="40" y="94" width="920" height="404" rx="8" fill="none" stroke="#b5504d" stroke-width="1.2"/>
-  <text x="56" y="114" font-size="12" fill="#6d2b29"><tspan font-weight="bold">mailbox_base_test</tspan>: fills mailbox_env_cfg and starts the vseq named by +UVM_TEST_SEQ</text>
+  <rect x="40" y="94" width="920" height="474" rx="8" fill="none" stroke="#b5504d" stroke-width="1.2"/>
+  <text x="56" y="114" font-size="12" fill="#6d2b29"><tspan font-weight="bold">mailbox_base_test</tspan>: fills mailbox_env_cfg, and each test starts its vseq on the null sequencer</text>
   <text x="944" y="114" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
 
+  <!-- test vseq, created by the test, outside the environment -->
+  <rect x="390" y="124" width="220" height="56" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="404" y="143" font-size="12" font-weight="bold" fill="#6d2b29">test vseq</text>
+  <text x="404" y="159" font-size="10.5" fill="#6d2b29">mailbox_seq_pkg, started on null</text>
+  <text x="404" y="173" font-size="10.5" fill="#6d2b29">cfg and both AXI sequencers</text>
+  <text x="596" y="143" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
+
+  <g transform="translate(0,70)">
   <!-- environment -->
   <rect x="60" y="124" width="880" height="362" rx="8" fill="#fdf6f6" stroke="#b5504d"/>
   <text x="76" y="144" font-size="12" font-weight="bold" fill="#6d2b29">mailbox_env</text>
@@ -66,17 +74,6 @@
   <text x="296" y="226" font-size="9.5" fill="#555">mirror</text>
 
   <!-- middle column -->
-  <rect x="390" y="156" width="220" height="56" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
-  <text x="404" y="175" font-size="12" font-weight="bold" fill="#6d2b29">m_vsqr</text>
-  <text x="404" y="191" font-size="10.5" fill="#6d2b29">mailbox_virtual_sequencer</text>
-  <text x="404" y="205" font-size="10.5" fill="#6d2b29">cfg and both AXI sequencers</text>
-  <text x="596" y="175" font-size="10" text-anchor="end" fill="#b5504d">Build</text>
-
-  <line x1="390" y1="184" x2="320" y2="184" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="355" y="178" font-size="9.5" text-anchor="middle" fill="#555">RAL</text>
-  <line x1="610" y1="184" x2="680" y2="184" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
-  <text x="645" y="178" font-size="9.5" text-anchor="middle" fill="#555">RAL</text>
-
   <rect x="390" y="244" width="220" height="156" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
   <text x="404" y="264" font-size="12" font-weight="bold" fill="#6d2b29">m_scoreboard</text>
   <text x="404" y="280" font-size="10.5" fill="#6d2b29">mailbox_scoreboard</text>
@@ -200,4 +197,11 @@
   <text x="390" y="744" font-size="11" fill="#333">Generated</text>
   <rect x="466" y="733" width="14" height="14" rx="2" fill="#eeeeee" stroke="#555"/>
   <text x="486" y="744" font-size="11" fill="#333">DUT</text>
+  </g>
+
+  <!-- test vseq to both register models, drawn over the environment -->
+  <polyline points="390,152 200,152 200,226" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="295" y="146" font-size="9.5" text-anchor="middle" fill="#555">RAL</text>
+  <polyline points="610,152 800,152 800,226" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#ar)"/>
+  <text x="705" y="146" font-size="9.5" text-anchor="middle" fill="#555">RAL</text>
 </svg>

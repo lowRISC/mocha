@@ -35,29 +35,29 @@
   reseed: 1
 
   uvm_test: mailbox_base_test
-  uvm_test_seq: mailbox_base_vseq
+  uvm_test_seq: ""
 
   tests: [
     {
       name: mailbox_smoke
-      uvm_test_seq: mailbox_smoke_vseq
+      uvm_test: mailbox_smoke_test
       reseed: 5
     }
     {
       name: mailbox_csr_hw_reset
-      uvm_test_seq: mailbox_csr_hw_reset_vseq
+      uvm_test: mailbox_csr_hw_reset_test
     }
     {
       name: mailbox_csr_rw
-      uvm_test_seq: mailbox_csr_rw_vseq
+      uvm_test: mailbox_csr_rw_test
     }
     {
       name: mailbox_csr_bit_bash
-      uvm_test_seq: mailbox_csr_bit_bash_vseq
+      uvm_test: mailbox_csr_bit_bash_test
     }
     {
       name: mailbox_csr_aliasing
-      uvm_test_seq: mailbox_csr_aliasing_vseq
+      uvm_test: mailbox_csr_aliasing_test
     }
   ]
 
