@@ -28,6 +28,7 @@ steps = [
 # buildsystem has to exist before them.
 [jobs.lint]
 steps = [
+  { run = "sh util/env_probe.sh" },
   { run = "reuse lint" },
   { run = "util/artefacts.py --check" },
   { run = "ruff check" },
