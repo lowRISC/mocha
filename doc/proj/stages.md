@@ -33,6 +33,7 @@ This table shows the current design and verification stage for each block in Moc
 | [Tag controller][]    | D1               | V0                     |
 | [TileLink crossbar][] | D1               | V1                     |
 | [Timer][]             | D1               | V1                     |
+| Top port interface    | D0               | V0                     |
 | [UART][]              | D1               | V0                     |
 |                       |                  |                        |
 | Top chip              | N/A*             | V0                     |
@@ -147,8 +148,47 @@ The two key documents governing chip-level verification are:
 Both documents must be kept consistent as milestones progress.
 
 Two standing constraints apply throughout all chip-level milestones:
-- **IP floor:** all integrated IP blocks must have reached the corresponding IP verification stage (V1 for chip V1, and so on). Blocks below the floor require a written waiver signed off by the DV lead.
+- **IP floor:** all integrated IP blocks must have reached the corresponding IP verification stage (V1 for chip V1, and so on). Blocks below the floor require a written waiver signed off by the DV lead, listed in [IP floor waivers](#ip-floor-waivers).
 - **Dual firmware mode:** both vanilla (non-CHERI) and CHERI firmware images must pass all applicable tests. A milestone is not met if only one mode passes.
+
+### IP floor waivers
+
+The DV lead waives the IP floor for chip V1 on the blocks below.
+Each waiver lists what verifies the block at chip V1, what its block-level V1 waits on, and the issues that track it.
+
+| **Block** | **Verified at chip V1 by** | **Block-level V1 waits on** | **Tracked in** |
+|-----------|----------------------------|-----------------------------|----------------|
+| [AXI crossbar][] | `axi_xbar_smoke` reaches the SRAM, ROM, mailbox, SW-DV window and rest-of-chip ports. The debug module, top port interface, TileLink crossbar and DRAM smoke tests reach the other four subordinate ports. Every chip test runs through the CPU manager port. No chip V1 test uses the debug module manager port (SBA) or sends atomic operations. | A dedicated block-level testbench will be built later. | [#663][], [#653][] |
+| AXI RISC-V atomics | Every DRAM access goes through it, including those of `tagctrl_smoke`. No chip V1 test sends atomic operations: testpoint `chip_axi_riscv_atomics` is V2 ([#870][]). | Its V1 sign-off ([#931][]), on the testbench, DV document and testplan of [#929][] and [#930][]. | [#788][] |
+| AXI to TileLink | `tl_xbar_smoke` reaches a register of each TileLink device through `u_xbar_axi_to_tlul`, from the AXI driver in place of CVA6. Every SW chip test fetches the boot ROM through `u_rom_axi_to_tlul`. | Its DV document and testplan ([#950][]), then its V1 sign-off, on the block-level testbench of [#949][]. | [#964][], [#946][] |
+| [CVA6-CHERI][] | Every SW chip test runs on it in both firmware modes, and `cva6_smoke` checks its fetches, memory accesses and traps. | Its V1 sign-off ([#903][]). | [#662][], [#155][] |
+| [Debug module][] | `rv_dm_smoke` reads the debug ROM and data registers from the CPU. `rv_dm_jtag` and `rv_dm_jtag_cheri` halt the hart over JTAG, read and write one of its registers and resume it. Mocha vendors the Capabilities-Limited fork of the PULP debug module, whose CHERI changes to the debug ROM and debug memory the OpenTitan `rv_dm` verification does not cover. | A block-level testbench. | [#170][], [#157][] |
+| [Tag controller][] | `tagctrl_smoke` writes and reads DRAM through it, and its vseq checks that the writes reach the DRAM port. | The block-level testbench of [#956][]. | [#67][], [#156][] |
+| Top port interface | `top_port_interface_smoke` and `top_port_interface_smoke_cheri` write and read back the key register, check each key on `key_o` and read the rollback counter driven on `rollback_counter_i`. | A block-level testbench. | [#937][] |
+| [UART][] | `uart_smoke` and `uart_tx_rx` drive the UART 16550 through its register map, the second over the chip pins with the UART agent. The OpenTitan UART core inside it has the V1 sign-off of the [UART][] page. The `lowRISC/uart-16550` repository checks the register translator with a directed testbench. | A block-level testbench for the supported 16550 register subset, proposed in [#951][]. | [#789][] |
+
+[#67]: https://github.com/lowRISC/mocha/issues/67
+[#155]: https://github.com/lowRISC/mocha/issues/155
+[#156]: https://github.com/lowRISC/mocha/issues/156
+[#157]: https://github.com/lowRISC/mocha/issues/157
+[#170]: https://github.com/lowRISC/mocha/issues/170
+[#653]: https://github.com/lowRISC/mocha/issues/653
+[#662]: https://github.com/lowRISC/mocha/issues/662
+[#663]: https://github.com/lowRISC/mocha/issues/663
+[#788]: https://github.com/lowRISC/mocha/issues/788
+[#789]: https://github.com/lowRISC/mocha/issues/789
+[#870]: https://github.com/lowRISC/mocha/issues/870
+[#903]: https://github.com/lowRISC/mocha/pull/903
+[#937]: https://github.com/lowRISC/mocha/issues/937
+[#929]: https://github.com/lowRISC/mocha/pull/929
+[#930]: https://github.com/lowRISC/mocha/pull/930
+[#931]: https://github.com/lowRISC/mocha/pull/931
+[#946]: https://github.com/lowRISC/mocha/issues/946
+[#949]: https://github.com/lowRISC/mocha/pull/949
+[#950]: https://github.com/lowRISC/mocha/pull/950
+[#951]: https://github.com/lowRISC/mocha/pull/951
+[#956]: https://github.com/lowRISC/mocha/pull/956
+[#964]: https://github.com/lowRISC/mocha/issues/964
 
 ### What top-level tests cover
 
