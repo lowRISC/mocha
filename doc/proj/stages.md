@@ -13,6 +13,7 @@ This table shows the current design and verification stage for each block in Moc
 | **Module name**       | **Design stage** | **Verification stage** |
 |-----------------------|------------------|------------------------|
 | [AXI crossbar][]      | D1               | V0                     |
+| AXI RISC-V atomics    | D0               | V0                     |
 | [Clock manager][]     | D1               | V0                     |
 | [CVA6-CHERI][]        | D1               | V0                     |
 | [Debug module][]      | D1               | V0                     |
@@ -32,6 +33,7 @@ This table shows the current design and verification stage for each block in Moc
 | [TileLink crossbar][] | D1               | V1                     |
 | [Timer][]             | D1               | V1                     |
 | [UART][]              | D1               | V1                     |
+| UART 16550            | D0               | V0                     |
 |                       |                  |                        |
 | Top chip              | N/A*             | V0                     |
 
@@ -145,8 +147,35 @@ The two key documents governing chip-level verification are:
 Both documents must be kept consistent as milestones progress.
 
 Two standing constraints apply throughout all chip-level milestones:
-- **IP floor:** all integrated IP blocks must have reached the corresponding IP verification stage (V1 for chip V1, and so on). Blocks below the floor require a written waiver signed off by the DV lead.
+- **IP floor:** all integrated IP blocks must have reached the corresponding IP verification stage (V1 for chip V1, and so on). Blocks below the floor require a written waiver signed off by the DV lead, listed in [IP floor waivers](#ip-floor-waivers).
 - **Dual firmware mode:** both vanilla (non-CHERI) and CHERI firmware images must pass all applicable tests. A milestone is not met if only one mode passes.
+
+### IP floor waivers
+
+It has been decided to waive the IP floor for chip V1 on the blocks below.
+Each waiver lists what verifies the block at chip V1, what its block-level V1 waits on, and the issues that track it.
+
+| **Block** | **Verified at chip V1 by** | **Block-level V1 waits on** | **Tracked in** |
+|-----------|----------------------------|-----------------------------|----------------|
+| [AXI crossbar][] | `axi_xbar_smoke` reaches the SRAM, ROM, mailbox, SW-DV window and rest-of-chip ports. The debug module, TileLink crossbar and DRAM smoke tests reach the other three subordinate ports. Every chip test runs through the CPU manager port. | A dedicated block-level testbench will be built later. | [#663][], [#653][] |
+| AXI RISC-V atomics | Every DRAM access goes through it, including those of `tagctrl_smoke`. No chip V1 test sends atomic operations: the crossbar is built without atomics support ([#897][]) and testpoint `chip_axi_riscv_atomics` is V2 ([#870][]). | A block-level testbench, which needs AWATOP in the AXI agent ([#898][]). | [#788][] |
+| [Debug module][] | `rv_dm_smoke` reads the debug ROM and data registers from the CPU. `rv_dm_jtag` halts the hart over JTAG, reads and writes one of its registers and resumes it. OpenTitan verifies the same PULP `dm_top` inside `rv_dm`, at another revision. | A block-level testbench. The capability-aware changes to the debug ROM and memory planned since D1 are still to come. | [#170][], [#157][] |
+| [Tag controller][] | `tagctrl_smoke` writes and reads DRAM through it, and its vseq checks that the writes reach the DRAM port. | The block-level testbench in [#831][] and its vPlan in [#793][], once the tag controller version that [#831][] targets is vendored. | [#67][], [#156][] |
+| UART 16550 | `uart_smoke` and `uart_tx_rx` drive it through the 16550 register map, the second over the chip pins with the UART agent. The OpenTitan UART core inside it is at V1 (see [UART][]). The `lowRISC/uart-16550` repository checks the register translator with a directed testbench. | A block-level testbench for the supported 16550 register subset. | [#789][] |
+
+[#67]: https://github.com/lowRISC/mocha/issues/67
+[#156]: https://github.com/lowRISC/mocha/issues/156
+[#157]: https://github.com/lowRISC/mocha/issues/157
+[#170]: https://github.com/lowRISC/mocha/issues/170
+[#653]: https://github.com/lowRISC/mocha/issues/653
+[#663]: https://github.com/lowRISC/mocha/issues/663
+[#788]: https://github.com/lowRISC/mocha/issues/788
+[#789]: https://github.com/lowRISC/mocha/issues/789
+[#793]: https://github.com/lowRISC/mocha/pull/793
+[#831]: https://github.com/lowRISC/mocha/pull/831
+[#870]: https://github.com/lowRISC/mocha/issues/870
+[#897]: https://github.com/lowRISC/mocha/issues/897
+[#898]: https://github.com/lowRISC/mocha/issues/898
 
 ### What top-level tests cover
 
