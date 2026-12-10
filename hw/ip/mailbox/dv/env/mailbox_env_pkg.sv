@@ -80,5 +80,4 @@ package mailbox_env_pkg;
   `include "mailbox_scoreboard.sv"
   `include "mailbox_virtual_sequencer.sv"
   `include "mailbox_env.sv"
-  `include "mailbox_vseq_list.sv"
 endpackage : mailbox_env_pkg

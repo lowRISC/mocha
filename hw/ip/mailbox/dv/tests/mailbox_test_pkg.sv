@@ -6,6 +6,7 @@ package mailbox_test_pkg;
   import uvm_pkg::*;
   import dv_utils_pkg::*;
   import mailbox_env_pkg::*;
+  import mailbox_seq_pkg::*;
 
   `include "uvm_macros.svh"
   `include "dv_macros.svh"

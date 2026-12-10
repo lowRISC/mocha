@@ -1,0 +1,28 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:mailbox_seq:0.1"
+description: "Mailbox block-level UVM sequences"
+
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:mocha_dv:mailbox_env:0.1
+    files:
+      - mailbox_seq_pkg.sv
+      - mailbox_vseq_list.svh: {is_include_file: true}
+      - mailbox_base_vseq.svh: {is_include_file: true}
+      - mailbox_smoke_vseq.svh: {is_include_file: true}
+      - mailbox_csr_base_vseq.svh: {is_include_file: true}
+      - mailbox_csr_hw_reset_vseq.svh: {is_include_file: true}
+      - mailbox_csr_rw_vseq.svh: {is_include_file: true}
+      - mailbox_csr_bit_bash_vseq.svh: {is_include_file: true}
+      - mailbox_csr_aliasing_vseq.svh: {is_include_file: true}
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
