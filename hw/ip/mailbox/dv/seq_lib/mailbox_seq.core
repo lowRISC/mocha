@@ -13,6 +13,10 @@ filesets:
     files:
       - mailbox_seq_pkg.sv
       - mailbox_vseq_list.svh: {is_include_file: true}
+      - mailbox_base_seq.svh: {is_include_file: true}
+      - mailbox_write_seq.svh: {is_include_file: true}
+      - mailbox_read_seq.svh: {is_include_file: true}
+      - mailbox_status_seq.svh: {is_include_file: true}
       - mailbox_base_vseq.svh: {is_include_file: true}
       - mailbox_smoke_vseq.svh: {is_include_file: true}
       - mailbox_csr_base_vseq.svh: {is_include_file: true}
