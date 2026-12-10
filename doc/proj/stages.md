@@ -159,15 +159,18 @@ Each waiver lists what verifies the block at chip V1, what its block-level V1 wa
 |-----------|----------------------------|-----------------------------|----------------|
 | [AXI crossbar][] | `axi_xbar_smoke` reaches the SRAM, ROM, mailbox, SW-DV window and rest-of-chip ports. The debug module, TileLink crossbar and DRAM smoke tests reach the other three subordinate ports. Every chip test runs through the CPU manager port. | A dedicated block-level testbench will be built later. | [#663][], [#653][] |
 | AXI RISC-V atomics | Every DRAM access goes through it, including those of `tagctrl_smoke`. No chip V1 test sends atomic operations: the crossbar is built without atomics support ([#897][]) and testpoint `chip_axi_riscv_atomics` is V2 ([#870][]). | A block-level testbench, which needs AWATOP in the AXI agent ([#898][]). | [#788][] |
+| [CVA6-CHERI][] | Every SW chip test runs on it in both firmware modes, and `cva6_smoke` checks its fetches, memory accesses and traps. | Its V1 sign-off ([#903][]). | [#662][], [#155][] |
 | [Debug module][] | `rv_dm_smoke` reads the debug ROM and data registers from the CPU. `rv_dm_jtag` halts the hart over JTAG, reads and writes one of its registers and resumes it. OpenTitan verifies the same PULP `dm_top` inside `rv_dm`, at another revision. | A block-level testbench. The capability-aware changes to the debug ROM and memory planned since D1 are still to come. | [#170][], [#157][] |
 | [Tag controller][] | `tagctrl_smoke` writes and reads DRAM through it, and its vseq checks that the writes reach the DRAM port. | The block-level testbench in [#831][] and its vPlan in [#793][], once the tag controller version that [#831][] targets is vendored. | [#67][], [#156][] |
 | UART 16550 | `uart_smoke` and `uart_tx_rx` drive it through the 16550 register map, the second over the chip pins with the UART agent. The OpenTitan UART core inside it is at V1 (see [UART][]). The `lowRISC/uart-16550` repository checks the register translator with a directed testbench. | A block-level testbench for the supported 16550 register subset. | [#789][] |
 
 [#67]: https://github.com/lowRISC/mocha/issues/67
+[#155]: https://github.com/lowRISC/mocha/issues/155
 [#156]: https://github.com/lowRISC/mocha/issues/156
 [#157]: https://github.com/lowRISC/mocha/issues/157
 [#170]: https://github.com/lowRISC/mocha/issues/170
 [#653]: https://github.com/lowRISC/mocha/issues/653
+[#662]: https://github.com/lowRISC/mocha/issues/662
 [#663]: https://github.com/lowRISC/mocha/issues/663
 [#788]: https://github.com/lowRISC/mocha/issues/788
 [#789]: https://github.com/lowRISC/mocha/issues/789
@@ -176,6 +179,7 @@ Each waiver lists what verifies the block at chip V1, what its block-level V1 wa
 [#870]: https://github.com/lowRISC/mocha/issues/870
 [#897]: https://github.com/lowRISC/mocha/issues/897
 [#898]: https://github.com/lowRISC/mocha/issues/898
+[#903]: https://github.com/lowRISC/mocha/pull/903
 
 ### What top-level tests cover
 
