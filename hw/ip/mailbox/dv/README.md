@@ -189,19 +189,27 @@ That package depends on the environment and not the other way round, so a testbe
 Each test is a class in `tests/`, derived from `mailbox_base_test`, which stops with a fatal error if a test entry runs it on its own.
 The `run_phase()` of each test creates its virtual sequence, gives it its handles into the environment with `init_vseq()`, randomises it and starts it on the null sequencer, so the environment has no virtual sequencer.
 
-`mailbox_base_vseq` resets the DUT and both register models in `pre_start()`, unless `do_dut_init` is cleared by a vseq that runs it inside another.
-It gives the tests helpers that leave every check to the scoreboard:
+`mailbox_base_vseq` resets the DUT and both register models in `pre_start()`.
 
-- `write_mboxw()`, `read_mboxr()`, `read_status()` and `read_error()`.
-- `fill()` and `drain()`, which move a number of words through one direction.
-- `set_thresholds()`, `set_irqen()` and `ack_irqs()`.
-- `flush()`, which writes CTRL.
-- `raw_write()` and `raw_read()`, single transfers with any address and strobes.
+The stimulus comes in layers:
 
-`mailbox_smoke_vseq` sends 2 to 6 batches of random words, each from a random port and drained by the other before the next, and at least one batch fills the FIFO.
-It then writes on both ports at once and drains both at once.
-STATUS is read after each write batch, before each MBOXR read, and after each drain.
-It never writes a full FIFO or reads an empty one.
+- **Steps**: one sequence per function of the [Mocha mailbox driver][mailbox driver], on one port through that port's register block only.
+  `mailbox_write_seq` writes a word to MBOXW, as `mailbox_write()` does, and `mailbox_read_seq` reads one from MBOXR, as `mailbox_read()` does.
+  `mailbox_status_seq` reads STATUS once and returns EMPTY and FULL, which `mailbox_empty()` and `mailbox_full()` each read.
+  The steps of the other driver functions come with the tests that use them.
+- **Messages**: `mailbox_sender_seq` writes a message on one port, reading STATUS before each word until FULL is clear.
+  `mailbox_receiver_seq` reads it on the other port, reading STATUS before each word until EMPTY is clear.
+- **Main sequence**: each round of `mailbox_main_vseq` sends one message, or one each way at the same time.
+  It runs the sender and the receiver of a message at the same time, so that they only meet through the mailbox, and reads STATUS on both ports after each round.
+  In some rounds the receiver starts late, once its sender has found the FIFO full or sent the whole message.
+
+None of these sequences checks anything: the scoreboard does.
+`mailbox_seq_cfg` holds the knobs of a run: the number of rounds, the share of rounds both ways, with late receivers and from each port, and the message lengths.
+`mailbox_main_test` creates it through the factory, randomizes it once and hands it to `mailbox_main_vseq`, which randomizes each message, a `mailbox_seq_item`, from it.
+`mailbox_main_test` has the sequence plan every message before it starts, and makes the scoreboard check every planned word from each port.
+`mailbox_smoke_test` derives from `mailbox_main_test` and narrows the knobs with `mailbox_smoke_seq_cfg`: a few rounds of messages of two words or more, some of them both ways, and late receivers in both kinds of rounds, whose messages fill the FIFO.
+The CSR tests run their own sequences and have no knob class.
+No message writes a full FIFO or reads an empty one.
 
 `mailbox_csr_base_vseq` picks the registers each CSR test may access, by field access type and by exclusion tag.
 The four CSR tests extend it:
@@ -216,15 +224,11 @@ The four CSR tests extend it:
 - `mailbox_csr_aliasing_vseq` writes one R/W register at a time in random order and reads back every readable register on both ports after each write.
 
 The four are built on `uvm_reg` and `uvm_reg_single_bit_bash_seq`, which keeps `csr_utils_pkg` and its global state out of the environment.
+Unlike the other sequences, they compare what they read with the register model.
 
-Every other testpoint has a vseq of the same name, `mailbox_<testpoint>_vseq`, built from the helpers above.
-Three of them have a structure of their own:
-
-- `mailbox_access_errors_vseq`, `mailbox_unmapped_access_vseq` and `mailbox_partial_writes_vseq` use `raw_write()` and `raw_read()`, since the register model cannot produce those accesses.
-- `mailbox_stress_vseq` runs randomly chosen functional vseqs on both ports at once, with `do_dut_init` cleared, and random accesses to every register in between.
-  It runs once more with `zero_delays`, so back-to-back transfers reach the DUT on every channel.
-- `mailbox_stress_with_rand_reset_vseq` starts `mailbox_stress_vseq`, asserts reset at a random clock cycle, and stops it.
-  It then checks the reset value of every register as `mailbox_csr_hw_reset_vseq` does, and sends a batch of words each way.
+Every other functional testpoint runs `mailbox_main_vseq` too, with a knob class of its own that narrows some knobs to reach a corner more often, or widens one, such as the number of rounds.
+The stress-all test runs the functional sequences back to back, each with the knob class of a functional test picked at random, and its random-reset variant adds resets.
+Every sequence stops cleanly at a reset and its caller starts it again, so the resets can land anywhere.
 
 ### Test list strategy
 
@@ -441,6 +445,7 @@ It also gives the stage of each feature.
 [verification stages]: ../../../../doc/proj/stages.md#hardware-ip-block-verification-stages
 [specification]: ../../../vendor/pulp_axi/doc/axi_lite_mailbox.md
 [mailbox page]: ../../../../doc/proj/mailbox.md
+[mailbox driver]: ../../../../sw/device/lib/hal/mailbox.h
 [mailbox.hjson]: ../data/mailbox.hjson
 [#755]: https://github.com/lowRISC/mocha/issues/755
 [axi agent]: ../../dv/axi_agent/README.md

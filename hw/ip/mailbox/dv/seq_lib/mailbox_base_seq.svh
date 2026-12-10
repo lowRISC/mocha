@@ -25,6 +25,9 @@ class mailbox_base_seq extends uvm_sequence;
   // Class specific methods
   // Start seq as a child of this sequence, with the register block and the clock of this one
   extern protected task start_child(mailbox_base_seq seq);
+
+  // Wait a few clock cycles between two reads of STATUS
+  extern protected task poll_gap();
 endclass : mailbox_base_seq
 
 
@@ -37,3 +40,7 @@ task mailbox_base_seq::start_child(mailbox_base_seq seq);
   seq.m_clk_rst_vif = m_clk_rst_vif;
   seq.start(null, this);
 endtask : start_child
+
+task mailbox_base_seq::poll_gap();
+  m_clk_rst_vif.wait_clks($urandom_range(1, 4));
+endtask : poll_gap

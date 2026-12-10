@@ -134,8 +134,6 @@ task mailbox_scoreboard::run_phase(uvm_phase phase);
 endtask : run_phase
 
 function void mailbox_scoreboard::check_phase(uvm_phase phase);
-  int unsigned num_words = 0;
-
   check_responses(.flush(1'b1));
   foreach (m_wr_pending[port]) begin
     if (m_wr_pending[port].size() > 0 || m_rd_pending[port].size() > 0) begin
@@ -151,11 +149,11 @@ function void mailbox_scoreboard::check_phase(uvm_phase phase);
                  $sformatf("%0d MBOXR words read on port %0s match no completed MBOXW write on %0s",
                            m_parked[fifo].size(), PortName[1 - fifo], PortName[fifo]))
     end
-    num_words += m_num_words[fifo];
-  end
-  if (num_words < cfg.min_checked_words) begin
-    `uvm_error("END_OF_TEST", $sformatf("%0d MBOXR words checked, the test expects at least %0d",
-                                        num_words, cfg.min_checked_words))
+    if (m_num_words[fifo] < cfg.min_checked_words[fifo]) begin
+      `uvm_error("END_OF_TEST",
+                 $sformatf("%0d MBOXR words from port %0s checked, the test expects at least %0d",
+                           m_num_words[fifo], PortName[fifo], cfg.min_checked_words[fifo]))
+    end
   end
 endfunction : check_phase
 
