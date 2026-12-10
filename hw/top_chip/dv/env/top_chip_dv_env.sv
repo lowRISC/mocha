@@ -85,6 +85,20 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     `uvm_fatal(`gfn, "Failed to retrieve power_main_vif from uvm_config_db")
   end
 
+  // Get the key VIF handle
+  if (!uvm_config_db#(
+    virtual pins_if #(top_port_interface_pkg::KeyWidth)
+  )::get(this, "", "key_vif", cfg.key_vif)) begin
+    `uvm_fatal(`gfn, "Failed to retrieve key_vif from uvm_config_db")
+  end
+
+  // Get the rollback counter VIF handle
+  if (!uvm_config_db#(
+    virtual pins_if #(top_port_interface_pkg::RollbackCounterWidth)
+  )::get(this, "", "rollback_counter_vif", cfg.rollback_counter_vif)) begin
+    `uvm_fatal(`gfn, "Failed to retrieve rollback_counter_vif from uvm_config_db")
+  end
+
   // Initialize the sw logger interface.
   foreach (cfg.mem_image_files[i]) begin
     if (i inside {ChipMemSRAM, ChipMemDRAM}) begin

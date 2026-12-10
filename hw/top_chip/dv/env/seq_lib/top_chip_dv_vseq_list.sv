@@ -22,3 +22,4 @@
 `include "top_chip_dv_rv_dm_jtag_vseq.svh"
 `include "top_chip_dv_tagctrl_smoke_vseq.svh"
 `include "top_chip_dv_pwrmgr_smoke_vseq.svh"
+`include "top_chip_dv_top_port_interface_smoke_vseq.svh"
