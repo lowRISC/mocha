@@ -13,6 +13,8 @@ filesets:
     files:
       - mailbox_test_pkg.sv
       - mailbox_base_test.svh: {is_include_file: true}
+      - mailbox_main_test.svh: {is_include_file: true}
+      - mailbox_smoke_seq_cfg.svh: {is_include_file: true}
       - mailbox_smoke_test.svh: {is_include_file: true}
       - mailbox_csr_hw_reset_test.svh: {is_include_file: true}
       - mailbox_csr_rw_test.svh: {is_include_file: true}

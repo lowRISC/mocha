@@ -18,16 +18,6 @@ class mailbox_base_vseq extends uvm_sequence;
   // Class specific methods
   // Reset the DUT and both register models
   extern task dut_init();
-
-  // The helpers below omit the parent so the map creates one per access. UVM 1.2 takes the parent's
-  // first response, so sharing a parent across concurrent port accesses can swap responses.
-  extern task write_mboxw(mailbox_port_e port, uvm_reg_data_t data);
-
-  // Read MBOXR for the scoreboard to check
-  extern task read_mboxr(mailbox_port_e port);
-
-  // Read STATUS for the scoreboard to check
-  extern task read_status(mailbox_port_e port);
 endclass : mailbox_base_vseq
 
 
@@ -55,23 +45,3 @@ task mailbox_base_vseq::dut_init();
     cfg.ral[i].reset();
   end
 endtask : dut_init
-
-task mailbox_base_vseq::write_mboxw(mailbox_port_e port, uvm_reg_data_t data);
-  uvm_status_e status;
-
-  cfg.ral[port].mboxw.write(status, data);
-endtask : write_mboxw
-
-task mailbox_base_vseq::read_mboxr(mailbox_port_e port);
-  uvm_status_e   status;
-  uvm_reg_data_t data;
-
-  cfg.ral[port].mboxr.read(status, data);
-endtask : read_mboxr
-
-task mailbox_base_vseq::read_status(mailbox_port_e port);
-  uvm_status_e   status;
-  uvm_reg_data_t data;
-
-  cfg.ral[port].status.read(status, data);
-endtask : read_status

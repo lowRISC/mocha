@@ -12,6 +12,8 @@ package mailbox_test_pkg;
   `include "dv_macros.svh"
 
   `include "mailbox_base_test.svh"
+  `include "mailbox_main_test.svh"
+  `include "mailbox_smoke_seq_cfg.svh"
   `include "mailbox_smoke_test.svh"
   `include "mailbox_csr_hw_reset_test.svh"
   `include "mailbox_csr_rw_test.svh"
