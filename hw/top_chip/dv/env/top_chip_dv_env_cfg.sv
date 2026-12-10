@@ -15,6 +15,12 @@ class top_chip_dv_env_cfg extends uvm_object;
   // Power good indication interface
   virtual pins_if #(1) power_main_vif;
 
+  // Key pads interface
+  virtual pins_if #(top_port_interface_pkg::KeyWidth) key_vif;
+
+  // Rollback counter pads interface
+  virtual pins_if #(top_port_interface_pkg::RollbackCounterWidth) rollback_counter_vif;
+
   // Software logging & status interfaces
   virtual sw_logger_if      sw_logger_vif;
   virtual sw_test_status_if sw_test_status_vif;
