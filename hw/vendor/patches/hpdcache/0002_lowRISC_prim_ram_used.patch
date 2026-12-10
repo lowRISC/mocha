@@ -1,0 +1,145 @@
+diff --git a/rtl/src/common/hpdcache_sram.sv b/rtl/src/common/hpdcache_sram.sv
+index 9e737e90..0a6f47a6 100644
+--- a/rtl/src/common/hpdcache_sram.sv
++++ b/rtl/src/common/hpdcache_sram.sv
+@@ -54,19 +54,21 @@ module hpdcache_sram
+     end else begin : gen_sram
+         logic _unused_err_inj;
+ 
+-        hpdcache_sram_1rw #(
+-            .ADDR_SIZE(ADDR_SIZE),
+-            .DATA_SIZE(DATA_SIZE),
+-            .DEPTH(DEPTH),
+-            .NDATA(NDATA)
+-        ) i_sram(
+-            .clk,
+-            .rst_n,
+-            .cs,
+-            .we,
+-            .addr,
+-            .wdata,
+-            .rdata
++        prim_ram_1p #(
++            .Width           ( DATA_SIZE * NDATA ),
++            .Depth           ( DEPTH             ),
++            .DataBitsPerMask ( DATA_SIZE * NDATA )
++        ) i_sram (
++            .clk_i     (clk),
++            .rst_ni    (rst_n),
++            .req_i     (cs),
++            .write_i   (we),
++            .wmask_i   ('1),
++            .wdata_i   (wdata),
++            .addr_i    (addr),
++            .rdata_o   (rdata),
++            .cfg_i     ('0),
++            .cfg_rsp_o ( )
+         );
+ 
+         assign _unused_err_inj = 1'b0 && (err_inj_i & |err_inj_msk_i);
+diff --git a/rtl/src/common/hpdcache_sram_watomenable.sv b/rtl/src/common/hpdcache_sram_watomenable.sv
+index 4adc06b4..ca259cc6 100644
+--- a/rtl/src/common/hpdcache_sram_watomenable.sv
++++ b/rtl/src/common/hpdcache_sram_watomenable.sv
+@@ -20,20 +20,32 @@ module hpdcache_sram_watomenable
+     output logic [DATA_SIZE-1:0]                         rdata
+ );
+ 
+-    hpdcache_sram_watomenable_1rw #(
+-        .ADDR_SIZE(ADDR_SIZE),
+-        .DATA_SIZE(DATA_SIZE),
+-        .DEPTH(DEPTH),
+-        .ATOM_SIZE(ATOM_SIZE)
++    // Bit write mask
++    // This may be wider than DATA_SIZE if it is not divisible by ATOM_SIZE
++    logic [$bits(watomenable)*ATOM_SIZE-1:0] wmask;
++
++    // Convert atom write enable to bit write enable
++    always_comb begin
++        for (int i = 0; i < $bits(watomenable); ++i) begin
++            wmask[i*ATOM_SIZE +: ATOM_SIZE] = {ATOM_SIZE{watomenable[i]}};
++        end
++    end
++
++    prim_ram_1p #(
++        .Width           ( DATA_SIZE ),
++        .Depth           ( DEPTH     ),
++        .DataBitsPerMask ( ATOM_SIZE )
+     ) ram_i (
+-        .clk,
+-        .rst_n,
+-        .cs,
+-        .we,
+-        .addr,
+-        .wdata,
+-        .watomenable,
+-        .rdata
++        .clk_i     (clk),
++        .rst_ni    (rst_n),
++        .req_i     (cs),
++        .write_i   (we),
++        .wmask_i   (wmask),
++        .wdata_i   (wdata),
++        .addr_i    (addr),
++        .rdata_o   (rdata),
++        .cfg_i     ('0),
++        .cfg_rsp_o ( )
+     );
+ 
+ endmodule : hpdcache_sram_watomenable
+diff --git a/rtl/src/common/hpdcache_sram_wbyteenable.sv b/rtl/src/common/hpdcache_sram_wbyteenable.sv
+index 1cff1b36..ac570c25 100644
+--- a/rtl/src/common/hpdcache_sram_wbyteenable.sv
++++ b/rtl/src/common/hpdcache_sram_wbyteenable.sv
+@@ -59,22 +59,35 @@ module hpdcache_sram_wbyteenable
+     end else begin : gen_sram
+         logic _unused_err_inj;
+ 
+-        hpdcache_sram_wbyteenable_1rw #(
+-            .ADDR_SIZE(ADDR_SIZE),
+-            .DATA_SIZE(DATA_SIZE),
+-            .DEPTH(DEPTH),
+-            .ATOM_SIZE(ATOM_SIZE),
+-            .NDATA(NDATA)
+-        ) ram_i(
+-            .clk,
+-            .rst_n,
+-            .cs,
+-            .we,
+-            .addr,
+-            .wdata,
+-            .wbyteenable,
+-            .rdata
+-        );
++        for (genvar i = 0; i < NDATA; ++i) begin : gen_n_ram
++            // Bit write mask
++            // This may be wider than DATA_SIZE if it is not divisible by ATOM_SIZE
++            logic [$bits(wbyteenable[i])*ATOM_SIZE-1:0] wmask;
++
++            // Convert atom write enable to bit write enable
++            always_comb begin
++                for (int j = 0; j < $bits(wbyteenable[i]); ++j) begin
++                    wmask[j*ATOM_SIZE +: ATOM_SIZE] = {ATOM_SIZE{wbyteenable[i][j]}};
++                end
++            end
++
++            prim_ram_1p #(
++                .Width           ( DATA_SIZE ),
++                .Depth           ( DEPTH     ),
++                .DataBitsPerMask ( ATOM_SIZE )
++            ) ram_i (
++                .clk_i     (clk),
++                .rst_ni    (rst_n),
++                .req_i     (cs),
++                .write_i   (we),
++                .wmask_i   (wmask),
++                .wdata_i   (wdata[i]),
++                .addr_i    (addr),
++                .rdata_o   (rdata[i]),
++                .cfg_i     ('0),
++                .cfg_rsp_o ( )
++            );
++        end
+ 
+         assign _unused_err_inj = 1'b0 && (err_inj_i & |err_inj_msk_i);
+         assign err_cor_o = {NDATA{1'b0}};

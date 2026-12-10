@@ -54,19 +54,21 @@ module hpdcache_sram
     end else begin : gen_sram
         logic _unused_err_inj;
 
-        hpdcache_sram_1rw #(
-            .ADDR_SIZE(ADDR_SIZE),
-            .DATA_SIZE(DATA_SIZE),
-            .DEPTH(DEPTH),
-            .NDATA(NDATA)
-        ) i_sram(
-            .clk,
-            .rst_n,
-            .cs,
-            .we,
-            .addr,
-            .wdata,
-            .rdata
+        prim_ram_1p #(
+            .Width           ( DATA_SIZE * NDATA ),
+            .Depth           ( DEPTH             ),
+            .DataBitsPerMask ( DATA_SIZE * NDATA )
+        ) i_sram (
+            .clk_i     (clk),
+            .rst_ni    (rst_n),
+            .req_i     (cs),
+            .write_i   (we),
+            .wmask_i   ('1),
+            .wdata_i   (wdata),
+            .addr_i    (addr),
+            .rdata_o   (rdata),
+            .cfg_i     ('0),
+            .cfg_rsp_o ( )
         );
 
         assign _unused_err_inj = 1'b0 && (err_inj_i & |err_inj_msk_i);

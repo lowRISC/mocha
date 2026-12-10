@@ -11,6 +11,7 @@ filesets:
     depend:
       - pulp-platform.org::axi
       - lowrisc:common_cells:all
+      - lowrisc:prim:ram_1p
     files:
       # Includes.
       - hpdcache/rtl/include/hpdcache_typedef.svh: {is_include_file: true, include_path: hpdcache/rtl/include}
@@ -39,13 +40,8 @@ filesets:
       - hpdcache/rtl/src/common/hpdcache_sram.sv
       - hpdcache/rtl/src/common/hpdcache_sram_wbyteenable.sv
       - hpdcache/rtl/src/common/hpdcache_sram_watomenable.sv
-      - hpdcache/rtl/src/common/hpdcache_sram_wmask.sv
       - hpdcache/rtl/src/common/hpdcache_regbank_wbyteenable_1rw.sv
       - hpdcache/rtl/src/common/hpdcache_regbank_wmask_1rw.sv
-      - hpdcache/rtl/src/common/macros/behav/hpdcache_sram_1rw.sv
-      - hpdcache/rtl/src/common/macros/behav/hpdcache_sram_wbyteenable_1rw.sv
-      - hpdcache/rtl/src/common/macros/behav/hpdcache_sram_watomenable_1rw.sv
-      - hpdcache/rtl/src/common/macros/behav/hpdcache_sram_wmask_1rw.sv
       - hpdcache/rtl/src/hwpf_stride/hwpf_stride_pkg.sv
       - hpdcache/rtl/src/hwpf_stride/hwpf_stride.sv
       - hpdcache/rtl/src/hwpf_stride/hwpf_stride_arb.sv

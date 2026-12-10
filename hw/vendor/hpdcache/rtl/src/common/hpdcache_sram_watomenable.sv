@@ -20,20 +20,32 @@ module hpdcache_sram_watomenable
     output logic [DATA_SIZE-1:0]                         rdata
 );
 
-    hpdcache_sram_watomenable_1rw #(
-        .ADDR_SIZE(ADDR_SIZE),
-        .DATA_SIZE(DATA_SIZE),
-        .DEPTH(DEPTH),
-        .ATOM_SIZE(ATOM_SIZE)
+    // Bit write mask
+    // This may be wider than DATA_SIZE if it is not divisible by ATOM_SIZE
+    logic [$bits(watomenable)*ATOM_SIZE-1:0] wmask;
+
+    // Convert atom write enable to bit write enable
+    always_comb begin
+        for (int i = 0; i < $bits(watomenable); ++i) begin
+            wmask[i*ATOM_SIZE +: ATOM_SIZE] = {ATOM_SIZE{watomenable[i]}};
+        end
+    end
+
+    prim_ram_1p #(
+        .Width           ( DATA_SIZE ),
+        .Depth           ( DEPTH     ),
+        .DataBitsPerMask ( ATOM_SIZE )
     ) ram_i (
-        .clk,
-        .rst_n,
-        .cs,
-        .we,
-        .addr,
-        .wdata,
-        .watomenable,
-        .rdata
+        .clk_i     (clk),
+        .rst_ni    (rst_n),
+        .req_i     (cs),
+        .write_i   (we),
+        .wmask_i   (wmask),
+        .wdata_i   (wdata),
+        .addr_i    (addr),
+        .rdata_o   (rdata),
+        .cfg_i     ('0),
+        .cfg_rsp_o ( )
     );
 
 endmodule : hpdcache_sram_watomenable
