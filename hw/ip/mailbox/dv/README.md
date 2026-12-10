@@ -87,7 +87,7 @@ The components come from four sources:
 | `mailbox_scoreboard`, with its models `mailbox_access` and `mailbox_state` | Build | `env/` |
 | `mailbox_reg_predictor`, one per port | Build | `env/` |
 | `mailbox_env_cov`, the functional coverage model | Build | `env/` |
-| Virtual sequences | Build | `env/seq_lib/` |
+| Virtual sequences, in `mailbox_seq_pkg` | Build | `seq_lib/` |
 | `axi_mgr_agent`, one per port | Reuse and extend | [`hw/ip/dv/axi_agent`][axi agent] |
 | `axi_mgr_protocol_sva_if` and `axi_sub_protocol_sva_if`, bound to every `axi_if` | Reuse and extend | `hw/ip/dv/axi_agent/sva` |
 | `axi_vip_if`, one per port | Reuse | `hw/ip/dv/axi_agent/axi_vip` |
@@ -183,7 +183,8 @@ There is no firmware at block level.
 
 ### Test sequences
 
-The sequences live in `env/seq_lib`.
+The sequences live in `seq_lib/`, next to `env/` and `tests/`, in the package `mailbox_seq_pkg`.
+That package depends on the environment and not the other way round, so a testbench that only reuses the environment compiles no sequence.
 `mailbox_base_test` runs the virtual sequence that `+UVM_TEST_SEQ` names on `m_vsqr`, after randomising it.
 It also installs `dv_report_server`, which DVSim reads for the verdict, and sets a 10 ms watchdog that `+test_timeout_ns` overrides.
 
@@ -419,7 +420,7 @@ hw/ip/mailbox/
     tb/                       Testbench top: DUT, clock and reset, interfaces.
     tests/                    Base test.
     env/                      Environment, configuration, scoreboard and its model, predictors, coverage.
-      seq_lib/                Virtual sequences.
+    seq_lib/                  Virtual sequences, in mailbox_seq_pkg.
 ```
 
 ## Testplan
