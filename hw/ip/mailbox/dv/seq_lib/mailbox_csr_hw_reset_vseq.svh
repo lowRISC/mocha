@@ -37,7 +37,6 @@ task mailbox_csr_hw_reset_vseq::body();
       uvm_status_e status;
 
       regs[j].mirror(status, UVM_CHECK, .parent(this));
-      check_status(status, regs[j], "Reset read of");
     end
 
     // Restore compare settings because V1 does not predict volatile fields during activity

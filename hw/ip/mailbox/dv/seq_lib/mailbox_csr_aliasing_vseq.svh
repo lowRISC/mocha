@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Check for register aliasing across both ports by changing one register at a time in random order
-// and comparing all readable registers after each write. The scoreboard also checks each STATUS
-// read.
+// and comparing all readable registers after each write. The scoreboard checks the response of each
+// access and each STATUS read.
 class mailbox_csr_aliasing_vseq extends mailbox_csr_base_vseq;
   `uvm_object_utils(mailbox_csr_aliasing_vseq)
 
@@ -40,10 +40,8 @@ task mailbox_csr_aliasing_vseq::body();
     uvm_status_e status;
 
     targets[i].write(status, pick_new_value(targets[i]), .parent(this));
-    check_status(status, targets[i], "Write to");
     foreach (readable[j]) begin
       readable[j].mirror(status, UVM_CHECK, .parent(this));
-      check_status(status, readable[j], "Read of");
     end
   end
 endtask : body

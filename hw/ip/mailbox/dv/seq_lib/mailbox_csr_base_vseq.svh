@@ -23,9 +23,6 @@ class mailbox_csr_base_vseq extends mailbox_base_vseq;
 
   // Return a mask of rg's defined fields
   extern function uvm_reg_data_t get_field_mask(uvm_reg rg);
-
-  // Report a failed RAL access
-  extern function void check_status(uvm_status_e status, uvm_reg rg, string what);
 endclass : mailbox_csr_base_vseq
 
 
@@ -85,9 +82,3 @@ function uvm_reg_data_t mailbox_csr_base_vseq::get_field_mask(uvm_reg rg);
   end
   return mask;
 endfunction : get_field_mask
-
-function void mailbox_csr_base_vseq::check_status(uvm_status_e status, uvm_reg rg, string what);
-  if (status != UVM_IS_OK) begin
-    `uvm_error(`gfn, $sformatf("%0s %0s returned %0s", what, rg.get_full_name(), status.name()))
-  end
-endfunction : check_status

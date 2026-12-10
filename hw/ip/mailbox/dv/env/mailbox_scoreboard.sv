@@ -8,7 +8,7 @@
 `uvm_analysis_imp_decl(_ext_txn)
 `uvm_analysis_imp_decl(_reset)
 
-// Check MBOXR data and order, MBOXW/MBOXR responses and every STATUS read against
+// Check MBOXR data and order, every STATUS read and the response of every access against
 // doc/proj/mailbox.md. FIFO f holds MBOXW words from port f for MBOXR on port 1 - f.
 //
 // Keep all states reachable by ordering accesses within their windows (see mailbox_access) that
@@ -202,6 +202,7 @@ function void mailbox_scoreboard::record_request(mailbox_port_e port, axi_mon_it
   acc.id = m_num_accesses;
   m_num_accesses++;
   if (rg == null) begin
+    acc.unmodelled = 1'b1;
     `uvm_error("UNMODELLED",
                $sformatf({"%0s at 0x%0h: the response to an address with no register is open ",
                           "(lowRISC/mocha#755 item 9)"}, acc.convert2string(), item.get_addr()))
@@ -214,8 +215,10 @@ function void mailbox_scoreboard::record_request(mailbox_port_e port, axi_mon_it
     end else if (rg == ral.rirqt) begin
       acc.kind = AccessRIrqT;
     end else if (rg == ral.ctrl) begin
+      acc.unmodelled = 1'b1;
       `uvm_error("UNMODELLED", {acc.convert2string(), ": FIFO flushes are not modelled in V1"})
     end else if (rg != ral.irqs && rg != ral.irqen) begin
+      acc.unmodelled = 1'b1;
       `uvm_error("UNMODELLED", {acc.convert2string(), ": writes to read-only registers are not ",
                                 "modelled in V1 (lowRISC/mocha#755 item 8)"})
     end
@@ -225,6 +228,7 @@ function void mailbox_scoreboard::record_request(mailbox_port_e port, axi_mon_it
     end else if (rg == ral.status) begin
       acc.kind = AccessStatus;
     end else if (rg == ral.mboxw || rg == ral.ctrl) begin
+      acc.unmodelled = 1'b1;
       `uvm_error("UNMODELLED", {acc.convert2string(), ": reads of write-only registers are not ",
                                 "modelled in V1 (lowRISC/mocha#755 items 1, 2 and 8)"})
     end
@@ -256,6 +260,7 @@ function void mailbox_scoreboard::record_response(mailbox_port_e port, axi_mon_i
     acc.data         = uvm_reg_data_t'(wr_item.m_wdata[0]);
     acc.partial_strb = (wr_item.m_wstrb[0] !== 'hff);
     if (acc.partial_strb) begin
+      acc.unmodelled = 1'b1;
       `uvm_error("UNMODELLED",
                  $sformatf({"%0s with strobes 0x%0h: the effect of a partial write is open ",
                             "(lowRISC/mocha#755 item 10)"}, acc.convert2string(),
@@ -325,6 +330,12 @@ function void mailbox_scoreboard::check_responses(bit flush = 1'b0);
         end
       end
       default: begin
+        // The specification lists the accesses that answer SLVERR. Any other access to a register
+        // is a normal access, which answers OKAY.
+        if (!acc.unmodelled && !acc.ok) begin
+          `uvm_error("RESPONSE", $sformatf("%0s: %0s, expected OKAY", acc.convert2string(),
+                                           result2string(acc, '{resp: acc.resp, data: '0})))
+        end
       end
     endcase
     if (cfg.en_cov) begin

@@ -93,7 +93,5 @@ task mailbox_csr_rw_vseq::write_and_check(uvm_reg rg, uvm_reg_data_t value);
   uvm_status_e status;
 
   rg.write(status, value, .parent(this));
-  check_status(status, rg, "Write to");
   rg.mirror(status, UVM_CHECK, .parent(this));
-  check_status(status, rg, "Read of");
 endtask : write_and_check
