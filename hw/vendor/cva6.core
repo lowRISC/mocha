@@ -89,7 +89,6 @@ filesets:
       # HPDCache
       - cva6_cheri/common/local/util/sram.sv
       - cva6_cheri/common/local/util/sram_cache.sv
-      - cva6_cheri/common/local/util/tc_sram_wrapper.sv
       - cva6_cheri/core/cache_subsystem/cva6_hpdcache_subsystem.sv
       - cva6_cheri/core/cache_subsystem/cva6_icache.sv
       - cva6_cheri/core/cache_subsystem/cva6_hpdcache_subsystem_axi_arbiter.sv

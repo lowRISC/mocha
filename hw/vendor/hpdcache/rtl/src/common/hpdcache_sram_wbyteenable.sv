@@ -59,22 +59,35 @@ module hpdcache_sram_wbyteenable
     end else begin : gen_sram
         logic _unused_err_inj;
 
-        hpdcache_sram_wbyteenable_1rw #(
-            .ADDR_SIZE(ADDR_SIZE),
-            .DATA_SIZE(DATA_SIZE),
-            .DEPTH(DEPTH),
-            .ATOM_SIZE(ATOM_SIZE),
-            .NDATA(NDATA)
-        ) ram_i(
-            .clk,
-            .rst_n,
-            .cs,
-            .we,
-            .addr,
-            .wdata,
-            .wbyteenable,
-            .rdata
-        );
+        for (genvar i = 0; i < NDATA; ++i) begin : gen_n_ram
+            // Bit write mask
+            // This may be wider than DATA_SIZE if it is not divisible by ATOM_SIZE
+            logic [$bits(wbyteenable[i])*ATOM_SIZE-1:0] wmask;
+
+            // Convert atom write enable to bit write enable
+            always_comb begin
+                for (int j = 0; j < $bits(wbyteenable[i]); ++j) begin
+                    wmask[j*ATOM_SIZE +: ATOM_SIZE] = {ATOM_SIZE{wbyteenable[i][j]}};
+                end
+            end
+
+            prim_ram_1p #(
+                .Width           ( DATA_SIZE ),
+                .Depth           ( DEPTH     ),
+                .DataBitsPerMask ( ATOM_SIZE )
+            ) ram_i (
+                .clk_i     (clk),
+                .rst_ni    (rst_n),
+                .req_i     (cs),
+                .write_i   (we),
+                .wmask_i   (wmask),
+                .wdata_i   (wdata[i]),
+                .addr_i    (addr),
+                .rdata_o   (rdata[i]),
+                .cfg_i     ('0),
+                .cfg_rsp_o ( )
+            );
+        end
 
         assign _unused_err_inj = 1'b0 && (err_inj_i & |err_inj_msk_i);
         assign err_cor_o = {NDATA{1'b0}};
