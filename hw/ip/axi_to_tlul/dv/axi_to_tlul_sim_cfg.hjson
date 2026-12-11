@@ -12,6 +12,8 @@
 
   fusesoc_core: lowrisc:mocha_dv:axi_to_tlul_sim:0.1
 
+  testplan: "{self_dir}/../data/axi_to_tlul_testplan.hjson"
+
   import_cfgs: [
     "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
   ]
