@@ -120,6 +120,7 @@ A request goes out on `m_request_port` at its AW or AR handshake.
 `m_response_port` carries the transaction so far at each B handshake and each R beat.
 `m_transaction_port` carries each completed transaction, write or read.
 A transaction that is still in flight when reset is asserted is dropped.
+At the end of the test the monitor reports a W burst that no AW followed (A3.3) and a W burst that never reached WLAST (A3.4.1), so a test lets its writes finish before it ends.
 The monitor counts a handshake only when VALID and READY are both 1, and reports X only on the byte lanes that carry data: the strobed lanes of a W beat, and the lanes of an R beat answered OKAY or EXOKAY.
 
 ## Register adapter
