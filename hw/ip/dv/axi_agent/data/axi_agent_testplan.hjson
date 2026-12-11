@@ -1,0 +1,31 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "axi_agent"
+  testpoints: [
+    {
+      name: smoke
+      desc: '''Random single transfers and bursts from four workers at the same time, from the
+            manager agent to the subordinate agent, which answers from the defaults of its
+            configuration: INCR, WRAP and FIXED bursts, narrow and unaligned transfers, INCR bursts
+            that end on a 4KB boundary, and INCR bursts of more than 16 beats, with a write and a
+            read of 17 and of 256 beats (H.c A3.4.1). The scoreboard checks beat counts, checks
+            response codes and read data against the predictor, which keeps a reference memory of
+            the bytes written, and compares the subordinate's memory with it at the end.'''
+      stage: V1
+      tests: ["axi_agent_smoke"]
+    }
+    {
+      name: main
+      desc: '''The smoke traffic with the knobs and the bus widths drawn for each seed: workers,
+            transfers per worker, write and partial strobe percentages, burst types and lengths,
+            the data, ID, address and USER widths, and where the traffic window sits in the
+            address space. The widths have enough weight on their extremes that a few seeds reach
+            them: 8 and 1024-bit data, no ID, a 12-bit address and no USER. Checked as the smoke
+            test.'''
+      stage: V1
+      tests: ["axi_agent_main"]
+    }
+  ]
+}
