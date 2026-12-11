@@ -4,7 +4,7 @@ The AXI crossbar is vendored from the PULP platform [`axi` repository][pulp axi]
 [`0001_Primitives_from_lowRISC_used.patch`][prim patch] modifies `axi_demux.sv`, `axi_demux_simple.sv`, `axi_mux.sv`, `axi_xbar.sv` and `axi_xbar_unmuxed.sv`, and is where the lowRISC prim modules in the CLKRST_CONNECTED row come from.
 The documentation for the hardware IP block is located [in the vendored HW directory tree][block doc].
 It is a fully connected AXI4 crossbar.
-Mocha instantiates it in [`top_chip_system.sv`][instantiation] connecting two hosts to eight devices, with atomics passed through but not handled, and the address map that routes the ROM, SRAM, debug memory, mailbox, software-DV window, TileLink crossbar, DRAM and the rest of the chip.
+Mocha instantiates it in [`top_chip_system.sv`][instantiation] connecting two hosts to eight devices, with atomics supported and passed through, and the address map that routes the ROM, SRAM, debug memory, mailbox, software-DV window, TileLink crossbar, DRAM and the rest of the chip.
 D1 scope is this instance. [`chip_mocha_genesys2.sv`][genesys2 instantiation] also instantiates a one-host, one-device crossbar for Ethernet, which is not covered here.
 
 The rest of this document contains the design checklist for the AXI crossbar hardware IP block for the CHERI Mocha top.
