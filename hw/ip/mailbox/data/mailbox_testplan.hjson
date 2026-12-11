@@ -2,33 +2,12 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Mailbox block-level testplan.
-//
-// The block is the vendored PULP axi_lite_mailbox, specified by
-// hw/vendor/pulp_axi/doc/axi_lite_mailbox.md and verified as instantiated in Mocha: AxiDataWidth
-// 64, MailboxDepth 3, level-sensitive active-high interrupts (doc/proj/mailbox.md).
-//
-// The vPlan (mailbox_vplan.hjson) holds the features to verify and the coverage that proves them.
-// This file holds the testpoints, meaning the tests that produce that evidence. Expected results
-// come from the specification only. Where it leaves a result open, the vPlan says so and the
-// testpoint here only names the stimulus.
-//
-// Naming
-// ------
-// Every testpoint and test is `mailbox_<what>`. The list is sorted by stage, then by dependency.
-// A testpoint lists its tests once they exist in mailbox_sim_cfg.hjson; until then `tests` is
-// empty and dvsim reports the testpoint as not run.
-//
-// Descriptions
-// ------------
-// Descriptions stay on the surface: a title, how the testpoint is driven, and what decides the
-// verdict. Procedure and rationale belong in the header of the sequence that implements it.
-//
-// Standard test categories
-// ------------------------
-// STD_TEST_CATEGORIES_PLANNED asks for error scenarios, power, performance, debug and stress.
-// Error scenarios and stress have V2 testpoints below. The block has no power management, no
-// performance requirement and no debug feature, so those three have none.
+// Mailbox block-level testplan: the PULP axi_lite_mailbox as Mocha instantiates it
+// (doc/proj/mailbox.md), with expected results from hw/vendor/pulp_axi/doc/axi_lite_mailbox.md.
+// The vPlan (mailbox_vplan.hjson) holds the features and their coverage. A testpoint lists its
+// tests once they exist in mailbox_sim_cfg.hjson.
+// Of the categories of STD_TEST_CATEGORIES_PLANNED, error scenarios and stress have testpoints.
+// The block has no power management, performance requirement or debug feature.
 {
   name: "mailbox"
 
@@ -92,128 +71,246 @@
     ///////////////////////////////////////////////////////////////////////////
     {
       name: mailbox_fifo_full
-      desc: '''Writes to a full mailbox are refused.
+      desc: '''
+            Write to a full FIFO.
 
-            Fill one port's write FIFO, then write once more. The extra write answers SLVERR and is
-            never delivered, ERROR.WRITE_ERR and IRQS.EIRQ are set, and STATUS.FULL stays set until
-            the other port reads a word.
+            - `mailbox_main_vseq` holds a receiver back until its sender, writing without waiting
+              for room, has written to the full FIFO, on each port.
+            - The scoreboard checks that a write to a full FIFO answers SLVERR and is never
+              delivered, that it sets ERROR.WRITE_ERR and IRQS.EIRQ on the writing port, and that
+              STATUS.FULL stays set until the other port reads a word.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_fifo_empty
-      desc: '''Reads from an empty mailbox are refused.
+      desc: '''
+            Read from an empty FIFO.
 
-            Read MBOXR with nothing to collect. The read answers SLVERR, ERROR.READ_ERR and
-            IRQS.EIRQ are set, and a later word is still delivered.
+            - `mailbox_main_vseq` reads MBOXR on a port whose FIFO is empty, on each port, between
+              messages and while a sender is about to write.
+            - The scoreboard checks that a read from an empty FIFO answers SLVERR and sets
+              ERROR.READ_ERR and IRQS.EIRQ on the reading port, and that the next word written is
+              still delivered.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_error_clear_on_read
-      desc: '''ERROR reports each error once.
+      desc: '''
+            Read ERROR while read and write errors happen on both ports.
 
-            Raise read and write errors on both ports, then read ERROR. It returns the flags raised
-            since the last read and reads back zero after that.
+            - `mailbox_main_vseq` reads ERROR on either port at random points, between and during
+              the errors of the `mailbox_fifo_full` and `mailbox_fifo_empty` testpoints, and reads
+              it again with no error in between.
+            - The scoreboard checks that each read returns the errors raised on its port since the
+              last read, and that it clears them.
+
+            TODO(#755 item 7): the specification does not say what a read of ERROR returns when an
+            error is raised in the same cycle, and the predictor follows the RTL there.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_threshold_irq
-      desc: '''Fill-level thresholds and their interrupt status.
+      desc: '''
+            Move the FIFO levels across every threshold.
 
-            For every WIRQT and RIRQT value, including those clamped to MailboxDepth - 1, move the
-            FIFO levels across the threshold. STATUS.WFIFOL and STATUS.RFIFOL follow the levels,
-            and IRQS.WTIRQ and IRQS.RTIRQ set on the crossing and clear only on a write of 1.
+            - `mailbox_main_vseq` sets WIRQT and RIRQT to every value, including values that clamp
+              to `MailboxDepth - 1`, changes them while messages are in flight, and acknowledges
+              IRQS.WTIRQ and IRQS.RTIRQ while the level is still above the threshold.
+            - `mailbox_receiver_seq` waits for words on the read threshold interrupt, with the
+              levels of the two FIFOs different.
+            - The scoreboard checks STATUS.WFIFOL and STATUS.RFIFOL against the FIFO levels, and
+              that IRQS.WTIRQ and IRQS.RTIRQ set when a level goes above its threshold and clear
+              only on a write of 1.
+
+            TODO(#755 item 6): the specification does not say whether a bit acknowledged while the
+            level is still above the threshold is set again, and the predictor follows the RTL
+            there.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_irq
-      desc: '''Interrupt enable, pending and output.
+      desc: '''
+            Raise each interrupt source on each port with every enable setting.
 
-            Raise each interrupt source on each port under every IRQEN setting. IRQP equals IRQS
-            AND IRQEN, and the port's interrupt output is high exactly while IRQP is non-zero.
+            - `mailbox_main_vseq` changes IRQEN on both ports at random points, while the messages
+              raise the threshold and error sources of IRQS, and reads IRQS on each port, also with
+              the sources disabled.
+            - `mailbox_receiver_seq` waits on `irq_o` or polls IRQP, and acknowledges each interrupt
+              at a random point, or not at all.
+            - The scoreboard checks that IRQS sets whether or not IRQEN enables the source, that
+              IRQS.EIRQ stays set across a read of ERROR, that IRQP equals IRQS AND IRQEN, and that
+              the `irq_o` bit of each port is high exactly while its IRQP is not zero, within the
+              latency limit of the testbench.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_request_response
-      desc: '''A request and its answer exchanged on interrupts.
+      desc: '''
+            Exchange requests and responses on interrupts.
 
-            Both ports enable the read threshold interrupt, with RIRQT below the request length.
-            One port writes a request of several words, the other collects it once its interrupt
-            rises and writes an answer, and the first collects the answer on its own interrupt.
-            Data, order and both interrupt outputs match the scoreboard.
+            - Both ports enable the read threshold interrupt, each with RIRQT below the length of
+              the messages it receives.
+            - `mailbox_sender_seq` writes a request of several words. `mailbox_receiver_seq` on the
+              other port reads it once `irq_o` rises, and that port answers with a response, which
+              the first port reads on its own interrupt. Each receiver polls STATUS for the last
+              words, which cannot take the FIFO above its threshold.
+            - The scoreboard checks each word and its order, and both interrupt outputs.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_flush
-      desc: '''FIFO flush from either port.
+      desc: '''
+            Flush the FIFOs from either port.
 
-            With words in both FIFOs, write each CTRL bit from each port. The named FIFO empties
-            whichever port asked, and the status flags of both ports follow.
+            - `mailbox_main_vseq` stops the sender and the receiver of a FIFO and writes CTRL from
+              either port, with one or both bits set, with words in one or both FIFOs, with their
+              last access sometimes still in flight, and with messages in flight in the other
+              direction. It then sends the next message through the flushed FIFO.
+            - The scoreboard checks that each FIFO named in the write empties, whichever port wrote
+              CTRL, that a FIFO not named keeps its words, the status flags of both ports, and the
+              words of the next message.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_access_errors
-      desc: '''Accesses the access type does not allow.
+      desc: '''
+            Access registers against their access type.
 
-            Write each R register and read each W register on both ports. No state changes, and the
-            response is checked against the vPlan, where the expected result for some registers is
-            still an open question.
+            - `mailbox_main_vseq` writes MBOXR, STATUS, ERROR and IRQP and reads MBOXW and CTRL on
+              both ports, between messages and during them, as single transfers on the AXI agent of
+              the port.
+            - The scoreboard checks that the writes and the reads of MBOXW answer SLVERR, as the
+              specification says, and that no register or FIFO changes.
+
+            TODO(#755 item 1): the RTL answers a read of MBOXW with OKAY, so the test fails until
+            the point is decided.
+            TODO(#755 items 2 and 8): the specification contradicts itself on whether CTRL can be
+            read, and does not say whether these accesses set ERROR or IRQS.EIRQ. The predictor
+            follows the RTL for these two points.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_unmapped_access
-      desc: '''Addresses that map to no register.
+      desc: '''
+            Access addresses that map to no register.
 
-            Access each port past CTRL and below its base address. No state changes. The expected
-            response is an open question in the vPlan.
+            - `mailbox_main_vseq` reads and writes each port above CTRL and below its base address,
+              as single transfers on the AXI agent of the port.
+            - The scoreboard checks the response and that no register or FIFO changes.
+
+            TODO(#755 item 9): the specification does not give the response, and the predictor
+            follows the RTL.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_partial_writes
-      desc: '''Writes with only some byte strobes set.
+      desc: '''
+            Write with only some byte strobes set.
 
-            Partial writes to MBOXW and to the R/W registers. The expected result is an open
-            question in the vPlan.
+            - `mailbox_main_vseq` writes MBOXW, WIRQT, RIRQT, IRQS, IRQEN and CTRL with partial
+              strobes, during messages, as single transfers on the AXI agent of the port.
+            - The scoreboard checks the response, the words delivered and the register values.
+
+            TODO(#755 item 10): the specification does not say what a partial write does, and the
+            predictor follows the RTL.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: mailbox_reset_during_traffic
+      desc: '''
+            Reset the mailbox in the middle of traffic.
+
+            - `mailbox_main_vseq` resets the DUT at a random point, with accesses in flight on both
+              ports and words in one or both FIFOs. Every sequence stops at the reset.
+            - Once reset ends, it reads every register on both ports apart from MBOXR, then sends a
+              message each way.
+            - The scoreboard checks the register values after the reset, that no word written
+              before the reset is delivered, and the words of the new messages.
             '''
       stage: V2
       tests: []
     }
     {
       name: mailbox_stress
-      desc: '''Both ports busy at once.
+      desc: '''
+            Send messages both ways at once with every event of the other testpoints mixed in.
 
-            Random accesses to every register on both ports at the same time, with random channel
-            timing and back-pressure on all five AXI4-Lite channels, and once with zero delays. The
-            scoreboard checks data, responses, flags and interrupt outputs throughout.
+            - `mailbox_main_vseq` runs a sender and a receiver on each port at the same time, with
+              the errors, threshold and enable changes, flushes, resets and access errors of the
+              testpoints above at random points.
+            - It also makes several reads on one port while RREADY stays low, so that a read waits
+              for the R channel before its address handshake.
+            - `mailbox_main` runs it with the default knobs, `mailbox_stress` with more messages,
+              and `mailbox_stress_zero_delays` with every AXI delay at zero, so that back-to-back
+              transfers reach the DUT on every channel.
+            - The scoreboard checks every response, every value read and `irq_o` throughout, and
+              the protocol checkers check both ports.
             '''
       stage: V2
       tests: []
     }
     {
-      name: mailbox_stress_with_rand_reset
-      desc: '''Reset in the middle of traffic.
+      name: mailbox_stress_all
+      desc: '''
+            Run the functional tests back to back.
 
-            Run mailbox_stress and assert reset at a random point. Every register returns to its
-            reset value and the next transfer is delivered intact.
+            - `mailbox_stress_all_vseq` runs `mailbox_main_vseq` several times without a reset in
+              between, each time with the knobs of a functional test picked at random.
+            - The scoreboard checks every response, every value read and `irq_o` throughout.
             '''
       stage: V2
+      tests: []
+    }
+    {
+      name: mailbox_passive_env
+      desc: '''
+            Run the environment passive, on the interface that the top-level testbench uses.
+
+            - `mailbox_smoke_shadow` runs `mailbox_smoke` with a second, passive `mailbox_env` on
+              the `mailbox_if` inside `mailbox_bound_if`, next to the active one.
+            - The passive scoreboard reports no error, and checks as many accesses and MBOXR words
+              on each port as the active one.
+            '''
+      stage: V2
+      tests: []
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // V3                                                                    //
+    ///////////////////////////////////////////////////////////////////////////
+    {
+      name: mailbox_stress_all_with_rand_reset
+      desc: '''
+            Reset the mailbox at random points of the functional tests run back to back.
+
+            - `mailbox_stress_all_vseq` runs as in the `mailbox_stress_all` testpoint, and reset
+              hits at a random clock cycle. Every sequence stops at the reset.
+            - Once reset ends, the test reads every register on both ports apart from MBOXR, sends
+              a message each way, and starts `mailbox_stress_all_vseq` again.
+            - The scoreboard checks the register values after the reset, that no word written
+              before the reset is delivered, and every access after it.
+            '''
+      stage: V3
       tests: []
     }
   ]
