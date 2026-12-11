@@ -37,7 +37,25 @@ This sign-off is based on commit [`73fd5c8`][d1-commit].
 
 ### V1
 
-*Not yet started - see [stages.md][verification stages].*
+This sign-off is based on commit [`c2e5142a`][v1-commit-mocha].
+
+| Type          | Item                               | Status      | Note/Collaterals |
+|---------------|------------------------------------|-------------|------------------|
+| Documentation | DV_DOC_DRAFT_COMPLETED             |             |
+| Documentation | TESTPLAN_COMPLETED                 |             |
+| Testbench     | TB_TOP_CREATED                     | Done        | The tag controller is instantiated in `hw/top_chip/dv/tb/tb.sv` via `top_chip_system`.
+| Testbench     | PRELIMINARY_ASSERTION_CHECKS_ADDED |             |
+| Integration   | PRE_VERIFIED_SUB_MODULES_V1        |             |
+| Review        | DESIGN_SPEC_REVIEWED               |             |
+| Review        | TESTPLAN_REVIEWED                  |             |
+| Review        | STD_TEST_CATEGORIES_PLANNED        |             |
+| Simulation    | SIM_TB_ENV_CREATED                 |             |
+| Tests         | SIM_SMOKE_TEST_PASSING             | Done        | Tests were produced in a dedicated [repository][axi_cheri_tagcontroller_tests] and are passing
+| Regression    | SIM_SMOKE_REGRESSION_SETUP         | Done        | The tests in the [repository][axi_cheri_tagcontroller_tests] serve as regression tests
+| Regression    | SIM_NIGHTLY_REGRESSION_SETUP       | Done        | The [tests][axi_cheri_tagcontroller_tests] are ran routinely as part of the [tag controller][axi_cheri_tagcontroller] github CI
+| Coverage      | SIM_COVERAGE_MODEL_ADDED           |             |
+| Tests         | FPV_MAIN_ASSERTIONS_PROVEN         |             |
+| Regression    | FPV_REGRESSION_SETUP               |             |
 
 ### V2
 
@@ -48,6 +66,8 @@ This sign-off is based on commit [`73fd5c8`][d1-commit].
 *Checklist to be defined - see [stages.md][verification stages].*
 
 [axi_cheri_tagcontroller]: https://github.com/Capabilities-Limited/axi_cheri_tagcontroller
+[axi_cheri_tagcontroller_tests]: https://github.com/Capabilities-Limited/axi_cheri_tagcontroller_tests
+[v1-commit-mocha]: https://github.com/lowRISC/mocha/commit/c2e5142a45ac512cbaa3cf276622d44895c3fde2
 [d1-commit]: https://github.com/lowRISC/mocha/commit/73fd5c8214f536fd7349ba1ff7da3c53eace842e
 [instantiation]: ../../hw/top_chip/rtl/top_chip_system.sv#L1301-L1302
 [conf tie-off]: ../../hw/top_chip/rtl/top_chip_system.sv#L1308
