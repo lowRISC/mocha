@@ -174,3 +174,34 @@ The time window on output changes and the knownness checks go beyond H.c, which 
 - Whether AxPROT, AxQOS, AxREGION and the USER signals are known.
 - Which of several same-ID requests a response belongs to: the assertions pair responses with requests in order within an ID (A5.1), and only a check of the data, such as a scoreboard, sees a subordinate that answers them out of order.
 - Whether AxCACHE takes an exclusive access to the subordinate monitoring it (A7.2.4).
+
+## Self-test
+
+`dv/` checks the manager and subordinate agents against each other, with the protocol assertions on every interface.
+
+`axi_agent_main_test` draws the knobs of the run once in `axi_agent_seq_cfg`, then runs `axi_agent_main_vseq`.
+The smoke test narrows the knobs.
+Both run on a bus with 64-bit data, 5-bit IDs, 32-bit addresses and 2-bit USER signals.
+
+The sequences sit in `axi_agent_seq_pkg`, which depends on the environment.
+`axi_agent_main_vseq` sends random transfers of up to 16 beats on the manager agent's sequencer, one after the other.
+The first one writes and the last one reads, so that every run checks both.
+
+The predictor takes the acceptance records of the subordinate agent and the transactions that the subordinate's monitor sees complete.
+It keeps a reference memory of the bytes written and publishes the response and read data that each transaction should have returned, never taking read data from the bus.
+The scoreboard compares each completed transaction with that expectation, checks its beat count against AxLEN, and compares the subordinate's memory with the predictor's at the end of the test.
+It fails the test on a transaction or an expectation left unpaired, on a transaction that the subordinate accepted and never completed, and when a test did no write or no read.
+With `+en_scb=0` the predictor keeps its memory up to date and only the comparisons stop.
+
+Run it with:
+
+```console
+dvsim hw/ip/dv/axi_agent/dv/axi_agent_sim_cfg.hjson -i all -t xcelium
+```
+
+The tests are listed in `data/axi_agent_testplan.hjson`.
+Each feature, the tests that exercise it and the checks that cover it:
+
+| Feature | Tests | Checks |
+| --- | --- | --- |
+| Bursts of up to 16 beats, sizes and strobes | `axi_agent_smoke`, `axi_agent_main` | request legality, strobe and last-beat assertions, beat counts against AxLEN, scoreboard data and memory compares |
