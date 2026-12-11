@@ -391,7 +391,7 @@ module top_chip_system #(
   // Primary AXI crossbar
   axi_xbar #(
     .Cfg          ( xbar_cfg                   ),
-    .ATOPs        ( 1'b0                       ),
+    .ATOPs        ( 1'b1                       ),
     .slv_aw_chan_t( top_pkg::axi_aw_chan_t     ),
     .mst_aw_chan_t( top_pkg::axi_dev_aw_chan_t ),
     .w_chan_t     ( top_pkg::axi_w_chan_t      ),
