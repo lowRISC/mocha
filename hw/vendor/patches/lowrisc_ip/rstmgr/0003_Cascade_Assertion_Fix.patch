@@ -2,7 +2,7 @@ diff --git a/dv/sva/rstmgr_cascading_sva_if.sv.tpl b/dv/sva/rstmgr_cascading_sva
 index 143d0ed5..f8853b04 100644
 --- a/dv/sva/rstmgr_cascading_sva_if.sv.tpl
 +++ b/dv/sva/rstmgr_cascading_sva_if.sv.tpl
-@@ -184,16 +184,22 @@ interface rstmgr_cascading_sva_if (
+@@ -184,16 +184,26 @@ interface rstmgr_cascading_sva_if (
  % endfor
  
    // Controlled by rst_lc_src_n.
@@ -12,6 +12,10 @@ index 143d0ed5..f8853b04 100644
 -                    resets_o.rst_lc_n[rstmgr_pkg::DomainMainSel], SysCycles, clk_main_i)
 +  `CASCADED_ASSERTS(CascadeLcToAon, rst_lc_src_n[rstmgr_pkg::DomainAonSel],
 +                    resets_o.rst_aon_n[rstmgr_pkg::DomainAonSel], SysCycles, clk_aon_i)
++  `CASCADED_ASSERTS(CascadeLcToMainAon, rst_lc_src_n[rstmgr_pkg::DomainAonSel],
++                    resets_o.rst_main_n[rstmgr_pkg::DomainAonSel], SysCycles, clk_main_i)
++  `CASCADED_ASSERTS(CascadeLcToIoAon, rst_lc_src_n[rstmgr_pkg::DomainAonSel],
++                    resets_o.rst_io_n[rstmgr_pkg::DomainAonSel], SysCycles, clk_io_i)
 +  `CASCADED_ASSERTS(CascadeLcToMain, rst_lc_src_n[rstmgr_pkg::DomainMainSel],
 +                    resets_o.rst_main_n[rstmgr_pkg::DomainMainSel], SysCycles, clk_main_i)
 +  `CASCADED_ASSERTS(CascadeLcToIo, rst_lc_src_n[rstmgr_pkg::DomainMainSel],

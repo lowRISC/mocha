@@ -161,6 +161,10 @@ interface rstmgr_cascading_sva_if (
   // Controlled by rst_lc_src_n.
   `CASCADED_ASSERTS(CascadeLcToAon, rst_lc_src_n[rstmgr_pkg::DomainAonSel],
                     resets_o.rst_aon_n[rstmgr_pkg::DomainAonSel], SysCycles, clk_aon_i)
+  `CASCADED_ASSERTS(CascadeLcToMainAon, rst_lc_src_n[rstmgr_pkg::DomainAonSel],
+                    resets_o.rst_main_n[rstmgr_pkg::DomainAonSel], SysCycles, clk_main_i)
+  `CASCADED_ASSERTS(CascadeLcToIoAon, rst_lc_src_n[rstmgr_pkg::DomainAonSel],
+                    resets_o.rst_io_n[rstmgr_pkg::DomainAonSel], SysCycles, clk_io_i)
   `CASCADED_ASSERTS(CascadeLcToMain, rst_lc_src_n[rstmgr_pkg::DomainMainSel],
                     resets_o.rst_main_n[rstmgr_pkg::DomainMainSel], SysCycles, clk_main_i)
   `CASCADED_ASSERTS(CascadeLcToIo, rst_lc_src_n[rstmgr_pkg::DomainMainSel],
