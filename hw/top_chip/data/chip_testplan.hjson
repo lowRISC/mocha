@@ -382,6 +382,26 @@
     }
 
     ///////////////////////////////////////////////////////////////////////////
+    // Top Port Interface                                                    //
+    ///////////////////////////////////////////////////////////////////////////
+
+    {
+      name: chip_top_port_interface_smoke
+      desc: '''Verify that the key and rollback counter chip ports reach the registers of the top
+            port interface at the chip level.
+
+            The vseq drives a random value on `rollback_counter_i` and checks that `key_o` is 0
+            after reset. SW checks that `KEY` reads 0, then writes a 0x55 pattern, a 0xAA pattern
+            and a random key that the vseq passes to it, and reads each one back. The vseq waits
+            for each key on `key_o`. SW checks that `ROLLBACK_COUNTER` reads the driven value before
+            and after the key writes.
+            '''
+      stage: V1
+      tests: ["top_port_interface_smoke",
+              "top_port_interface_smoke_cheri"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
     // Entropy Source and KMAC                                               //
     ///////////////////////////////////////////////////////////////////////////
 
