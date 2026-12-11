@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright lowRISC and contributors (COSMIC project).
+  Licensed under the Apache License, Version 2.0, see LICENSE for details.
+  SPDX-License-Identifier: Apache-2.0
+
+  AXI RISC-V atomics block-level DV testbench, companion to hw/ip/axi_riscv_atomics/dv/README.md
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ar" markerWidth="10" markerHeight="8" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#555"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="640" fill="#ffffff"/>
+
+  <text x="500" y="30" font-size="20" font-weight="bold" text-anchor="middle" fill="#222">AXI RISC-V atomics block-level DV testbench</text>
+  <text x="500" y="50" font-size="12" text-anchor="middle" fill="#666">Plain UVM environment, an AXI manager agent and an AXI subordinate agent around the DUT</text>
+
+  <!-- testbench outline -->
+  <rect x="20" y="64" width="960" height="560" rx="10" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="36" y="84" font-size="12.5" font-weight="bold" fill="#333">tb (tb/tb.sv)</text>
+
+  <!-- test -->
+  <rect x="40" y="94" width="920" height="370" rx="8" fill="none" stroke="#b5504d" stroke-width="1.2"/>
+  <text x="56" y="114" font-size="12" fill="#6d2b29"><tspan font-weight="bold">test</tspan>: randomizes axi_riscv_atomics_seq_cfg once and starts its vseq on the null sequencer</text>
+
+  <!-- vseq -->
+  <rect x="60" y="128" width="250" height="74" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="74" y="147" font-size="12" font-weight="bold" fill="#6d2b29">axi_riscv_atomics_main_vseq</text>
+  <text x="74" y="164" font-size="10.5" fill="#6d2b29">plans every access from the knobs</text>
+  <text x="74" y="179" font-size="10.5" fill="#6d2b29">runs axi_riscv_atomics_access_seq:</text>
+  <text x="74" y="194" font-size="10.5" fill="#6d2b29">load, store, LR, SC, AMO of one hart</text>
+
+  <!-- environment -->
+  <rect x="50" y="216" width="900" height="238" rx="8" fill="none" stroke="#3f6fa8" stroke-width="1.2"/>
+  <text x="934" y="236" font-size="12" text-anchor="end" fill="#23466f"><tspan font-weight="bold">axi_riscv_atomics_env</tspan> with axi_riscv_atomics_env_cfg</text>
+
+  <!-- manager agent -->
+  <rect x="60" y="250" width="250" height="90" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="74" y="269" font-size="12" font-weight="bold" fill="#23466f">m_mgr_agent (axi_mgr_agent)</text>
+  <text x="74" y="286" font-size="10.5" fill="#23466f">sequencer and channel drivers</text>
+  <text x="74" y="301" font-size="10.5" fill="#23466f">monitor: requests and completed</text>
+  <text x="74" y="316" font-size="10.5" fill="#23466f">accesses on the subordinate port</text>
+
+  <!-- subordinate agent -->
+  <rect x="690" y="250" width="250" height="90" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="704" y="269" font-size="12" font-weight="bold" fill="#23466f">m_sub_agent (axi_sub_agent)</text>
+  <text x="704" y="286" font-size="10.5" fill="#23466f">answers from its memory</text>
+  <text x="704" y="301" font-size="10.5" fill="#23466f">monitor: requests and completed</text>
+  <text x="704" y="316" font-size="10.5" fill="#23466f">transactions on the manager port</text>
+
+  <!-- predictor -->
+  <rect x="340" y="250" width="320" height="56" rx="6" fill="#e6f2e3" stroke="#4d8a45"/>
+  <text x="354" y="269" font-size="12" font-weight="bold" fill="#2c5627">axi_riscv_atomics_predictor</text>
+  <text x="354" y="286" font-size="10.5" fill="#2c5627">byte memory, exclusive monitor per ID, AMOs</text>
+  <text x="354" y="299" font-size="10.5" fill="#2c5627">publishes responses and manager port accesses</text>
+
+  <!-- scoreboard -->
+  <rect x="340" y="326" width="320" height="56" rx="6" fill="#e6f2e3" stroke="#4d8a45"/>
+  <text x="354" y="345" font-size="12" font-weight="bold" fill="#2c5627">axi_riscv_atomics_scoreboard</text>
+  <text x="354" y="362" font-size="10.5" fill="#2c5627">responses and read data of every access</text>
+  <text x="354" y="375" font-size="10.5" fill="#2c5627">manager port transaction of each access</text>
+
+  <!-- coverage -->
+  <rect x="340" y="396" width="320" height="44" rx="6" fill="#f3ecdc" stroke="#9a7a32"/>
+  <text x="354" y="415" font-size="12" font-weight="bold" fill="#5e4a1c">axi_riscv_atomics_env_cov</text>
+  <text x="354" y="431" font-size="10.5" fill="#5e4a1c">covergroups of the coverage plan, +en_cov=1</text>
+
+  <!-- analysis connections -->
+  <path d="M310,278 L338,278" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <path d="M310,330 L338,350" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <path d="M500,306 L500,324" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <path d="M310,334 L326,334 L326,418 L338,418" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <path d="M690,336 L674,336 L674,418 L662,418" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <path d="M690,330 L662,350" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <path d="M185,202 L185,248" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+
+  <!-- DUT row -->
+  <rect x="60" y="490" width="250" height="56" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="74" y="509" font-size="12" font-weight="bold" fill="#333">u_slv_axi_vip_if (Manager)</text>
+  <text x="74" y="526" font-size="10.5" fill="#333">axi_if, protocol assertions bound</text>
+
+  <rect x="380" y="480" width="240" height="76" rx="6" fill="#fff4d6" stroke="#b08a2e" stroke-width="1.4"/>
+  <text x="500" y="502" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#5e4a1c">dut</text>
+  <text x="500" y="519" font-size="10.5" text-anchor="middle" fill="#5e4a1c">axi_riscv_atomics_wrap</text>
+  <text x="500" y="534" font-size="10.5" text-anchor="middle" fill="#5e4a1c">top_chip_system.sv parameters</text>
+  <text x="392" y="549" font-size="10" fill="#5e4a1c">slv</text>
+  <text x="608" y="549" font-size="10" text-anchor="end" fill="#5e4a1c">mst</text>
+
+  <rect x="690" y="490" width="250" height="56" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="704" y="509" font-size="12" font-weight="bold" fill="#333">u_mst_axi_vip_if (Subordinate)</text>
+  <text x="704" y="526" font-size="10.5" fill="#333">axi_if, protocol assertions bound</text>
+
+  <path d="M310,518 L378,518" stroke="#555" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+  <path d="M620,518 L688,518" stroke="#555" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+  <path d="M185,340 L185,488" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <path d="M815,340 L815,488" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+
+  <text x="40" y="580" font-size="11" fill="#444">clk_rst_if drives the clock and reset of the DUT and of both interfaces.</text>
+  <text x="40" y="598" font-size="11" fill="#444">axi_mgr_protocol_bind and axi_sub_protocol_bind check both roles on every axi_if, knownness of DUT outputs included.</text>
+</svg>
