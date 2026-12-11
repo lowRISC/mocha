@@ -6,9 +6,7 @@
   target_dir: "axi_riscv_atomics",
 
   upstream: {
-    // Eventually move to upstream:
-    // https://github.com/pulp-platform/axi_riscv_atomics.git
-    url: "https://github.com/marnovandermaas/axi_riscv_atomics.git",
+    url: "https://github.com/lowRISC/axi_riscv_atomics.git",
     rev: "fix/cheri-cap-supp",
   },
 }
