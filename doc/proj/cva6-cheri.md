@@ -31,7 +31,26 @@ This signoff is based on commit [0c7b3ad][cva6-cheri-commit].
 
 ### V1
 
-*Not yet started — see [stages.md][verification stages].*
+This sign-off is based on commit [`c2e5142a`][v1-commit-mocha].
+This uses commit [`c1eda9b5`][v1-commit-cva6] of CVA6-CHERI.
+
+| Type          | Item                               | Status      | Note/Collaterals |
+|---------------|------------------------------------|-------------|------------------|
+| Documentation | DV_DOC_DRAFT_COMPLETED             | Done        | The [TestRIG DV document][testrig-dv] describes TestRIG and justifies why and how it is used to verify the core.
+| Documentation | TESTPLAN_COMPLETED                 | In Progress | !warning! An initial test plan Google Sheet is in progress. It lists all the target instructions to verify. It just needs updating for the renamed RVY instructions and checking for any other changes before converting to hjson. Peter to do this
+| Testbench     | TB_TOP_CREATED                     | Done        | !warning! I believe this has been done on the lowRISC side. Is this something I have access to?
+| Testbench     | PRELIMINARY_ASSERTION_CHECKS_ADDED | Not Started | !warning! Peter to review
+| Integration   | PRE_VERIFIED_SUB_MODULES_V1        | Not Started | The HPDCache is being verified as part of CVA6-CHERI, so does not need a separate V1 sign-off. Common cells that are swapped out for lowRISC components are V1 or higher. !warning! Peter to review.
+| Review        | DESIGN_SPEC_REVIEWED               | Done        | The design specification was reviewed as part of the D1 sign-off.
+| Review        | TESTPLAN_REVIEWED                  | Not Started | !warning! To complete once testplan complete
+| Review        | STD_TEST_CATEGORIES_PLANNED        | Not Started | !warning! @Marno to deicde approach sufficient for V1.
+| Simulation    | SIM_TB_ENV_CREATED                 | Done        | This is created according to the DV document in a private lowRISC repository, instantiating TestRIG and a UVM testharness for the DUT.
+| Tests         | SIM_SMOKE_TEST_PASSING             | Done        | This is done in a private lowRISC repository. !warning! I believe this is to be opened soon.
+| Regression    | SIM_SMOKE_REGRESSION_SETUP         | In Progress | !warning! @Marno to decide approach here
+| Regression    | SIM_NIGHTLY_REGRESSION_SETUP       | In Progress | !warning! @Marno to decide approach here
+| Coverage      | SIM_COVERAGE_MODEL_ADDED           | Done        | A coverage model is bound into the design, with initial covergroups and coverpoints defined to cover instructions run architecturally. Further covergroups and coverpoints will be defined to cover microarchitectural behaviours as part of V2. !warning! I believe these are still not open?
+| Tests         | FPV_MAIN_ASSERTIONS_PROVEN         | N/A         | Simulation-only (though note Sail equivalence proof)
+| Regression    | FPV_REGRESSION_SETUP               | N/A         | Simulation-only (though note Sail equivalence proof)
 
 ### V2
 
@@ -53,3 +72,6 @@ This signoff is based on commit [0c7b3ad][cva6-cheri-commit].
 [verification stages]: stages.md#verification-stages
 [cva6-cheri-commit]: https://github.com/lowRISC/cva6-cheri/commit/0c7b3adf3458012210a0612efba72058c1dbd84b
 [cva6-cheri-rvfi-x-issue]: https://github.com/Capabilities-Limited/cheri-cva6/issues/152
+[testrig-dv]: ../ref/testrig_dv.md
+[v1-commit-mocha]: https://github.com/lowRISC/mocha/commit/c2e5142a45ac512cbaa3cf276622d44895c3fde2
+[v1-commit-cva6]: https://github.com/lowRISC/cva6-cheri/commit/c1eda9b54e7684c2c39926118405f5b1b93e4f17
