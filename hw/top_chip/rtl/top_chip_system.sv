@@ -717,7 +717,9 @@ module top_chip_system #(
   );
 
   // Instantiate SPI device
-  spi_device u_spi_device (
+  spi_device #(
+    .SramType (spi_device_pkg::SramType1r1w)
+  ) u_spi_device (
     .clk_i  (clkmgr_clocks.clk_io_infra),
     .rst_ni (rstmgr_resets.rst_spi_device_n[rstmgr_pkg::DomainMainSel]),
 
