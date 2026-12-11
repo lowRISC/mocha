@@ -1,0 +1,33 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:axi_to_tlul_sim:0.1"
+description: "AXI to TL-UL converter block-level DV sim target"
+
+filesets:
+  files_rtl:
+    depend:
+      - lowrisc:mocha:axi_to_tlul
+      - lowrisc:mocha_constants:top_pkg
+
+  files_dv:
+    depend:
+      - lowrisc:mocha_dv:axi_to_tlul_test:0.1
+      - lowrisc:mocha_dv:axi_to_tlul_sva:0.1
+      - lowrisc:mocha_dv:axi_vip
+      - lowrisc:mocha_dv:axi_agent_sva:0.1
+      - lowrisc:dv:common_ifs
+    files:
+      - tb/tb.sv
+    file_type: systemVerilogSource
+
+targets:
+  sim:
+    toplevel: tb
+    filesets:
+      - files_rtl
+      - files_dv
+    # DVSim needs the VCS file list even when running Xcelium
+    default_tool: vcs

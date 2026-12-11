@@ -1,0 +1,20 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:axi_to_tlul_sva:0.1"
+description: "AXI to TL-UL converter assertion binds"
+
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:tlul:common:0.1
+    files:
+      - axi_to_tlul_bind.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv

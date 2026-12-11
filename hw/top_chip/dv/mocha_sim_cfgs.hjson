@@ -31,6 +31,7 @@
     "{proj_root}/hw/vendor/lowrisc_ip/ip/i2c/dv/i2c_sim_cfg.hjson",
     "{proj_root}/hw/vendor/lowrisc_ip/ip/kmac/dv/kmac_unmasked_sim_cfg.hjson",
     "{proj_root}/hw/ip/axi_riscv_atomics/dv/axi_riscv_atomics_sim_cfg.hjson",
+    "{proj_root}/hw/ip/axi_to_tlul/dv/axi_to_tlul_sim_cfg.hjson",
     "{proj_root}/hw/ip/mailbox/dv/mailbox_sim_cfg.hjson",
     "{proj_root}/hw/top_chip/ip/xbar_peri/dv/autogen/xbar_peri_sim_cfg.hjson",
     "{proj_root}/hw/top_chip/ip_autogen/clkmgr/dv/clkmgr_sim_cfg.hjson",
