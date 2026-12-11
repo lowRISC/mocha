@@ -153,4 +153,33 @@ Tags should be stored in a separate block of memory from the data, this is to al
 
 The initial value of the SRAM including the tags is undefined at start-up.<!-- hqbiau -->
 
+## AXI to TL-UL converter specification
+
+The AXI to TL-UL converter (`axi_to_tlul`) connects a 64-bit AXI4 subordinate port to a 32-bit TL-UL host port.
+Mocha has two of them: one from the main crossbar to the TL-UL crossbar of the peripherals, and one in front of the ROM.
+
+The converter takes the beats of an AXI4 transaction in order.
+It turns each beat into one TL-UL access per 32-bit word that holds bytes of the beat, in address order.
+A 64-bit beat with bytes in both of its words therefore becomes two accesses, and any other beat becomes one.
+Every access has `a_size` 2 and the address of its word:
+- A read beat reads its words with `Get`, with every bit of `a_mask` set.
+- A write beat writes the bytes whose `WSTRB` bit is set, with `a_mask` equal to the strobes of the word: `PutFullData` when all four are set, `PutPartialData` otherwise.
+  A word with no strobe set may get a `PutPartialData` with an empty mask, or no access.
+  Strobes that are not contiguous within a word give an `a_mask` that is not contiguous either, which some TL-UL devices answer with `d_error`.
+
+The converter never accesses a word that holds no byte of the transaction.
+It returns the read data of a beat, and the write response of a transaction, only once their TL-UL accesses have completed.
+It needs its TL-UL responses in the order of its requests, which the TL-UL crossbar and the ROM of Mocha keep.
+A TL-UL error response (`d_error`) must give SLVERR on that read beat, or on the write response of the transaction, which [#829] tracks.
+Every access carries `instr_type_i` in `a_user.instr_type`, and the TL-UL command and data integrity in `a_user`.
+The ROM converter sets `instr_type_i` to `MuBi4True` and the peripheral one to `MuBi4False`.
+
+The converter supports INCR bursts of any length and FIXED bursts of one beat.
+It answers WRAP bursts, and FIXED bursts of more than one beat, with SLVERR and no TL-UL access.
+It does not support exclusive accesses: it ignores `AxLOCK` and answers as for a normal access, never with EXOKAY, as AMBA AXI H.c A7.2.3 requires.
+Atomic transactions are not supported and must get SLVERR with no TL-UL access, which [#935] tracks.
+The address bits above bit 31 must be zero, since TL-UL addresses are 32 bits wide.
+
 [cva6-cheri-spec]: ./cva6-cheri.md
+[#829]: https://github.com/lowRISC/mocha/issues/829
+[#935]: https://github.com/lowRISC/mocha/issues/935
