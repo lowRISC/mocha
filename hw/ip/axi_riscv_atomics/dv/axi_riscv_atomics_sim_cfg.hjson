@@ -1,0 +1,42 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: axi_riscv_atomics
+
+  dut: axi_riscv_atomics_wrap
+
+  tb: tb
+
+  tool: xcelium
+
+  fusesoc_core: lowrisc:mocha_dv:axi_riscv_atomics_sim:0.1
+
+  testplan: "{self_dir}/../data/axi_riscv_atomics_testplan.hjson"
+
+  import_cfgs: [
+    "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
+  ]
+
+  sim_tops: ["axi_mgr_protocol_bind", "axi_sub_protocol_bind"]
+
+  reseed: 1
+
+  uvm_test: axi_riscv_atomics_base_test
+  uvm_test_seq: ""
+
+  tests: [
+    {
+      name: axi_riscv_atomics_smoke
+      uvm_test: axi_riscv_atomics_smoke_test
+      reseed: 5
+    }
+  ]
+
+  regressions: [
+    {
+      name: smoke
+      tests: ["axi_riscv_atomics_smoke"]
+    }
+  ]
+}

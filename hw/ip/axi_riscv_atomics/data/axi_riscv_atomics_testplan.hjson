@@ -1,0 +1,135 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// AXI RISC-V atomics block-level testplan, for the vendored PULP axi_riscv_atomics_wrap with the
+// parameters of top_chip_system.sv. Expected results come from AMBA AXI H.c, the RISC-V A
+// extension, the CHERI capability AMOs and the PULP documentation (see dv/README.md).
+//
+// Error scenarios and stress have V2 testpoints. The adapter has no power management, no
+// performance requirement and no debug feature.
+{
+  name: "axi_riscv_atomics"
+
+  testpoints: [
+    {
+      name: axi_riscv_atomics_smoke
+      desc: '''Loads, stores and LR/SC pairs of a few harts.
+
+            One access at a time on the subordinate port, from two to four AXI IDs. Some stores
+            write the word of an LR before its SC, and some SCs come with no LR. The scoreboard
+            checks every response and read data, and that the manager port carries the same read
+            or write for each access, and nothing for a failed SC.
+
+            Sign-off item: `SIM_SMOKE_TEST_PASSING`.
+            '''
+      stage: V1
+      tests: ["axi_riscv_atomics_smoke"]
+    }
+    {
+      name: axi_riscv_atomics_amo
+      desc: '''Every AMO of the A extension on words and doublewords.
+
+            AMOSWAP as AtomicSwap and the other AMOs as AtomicLoad with their opcode, with operands
+            on the signed and unsigned boundaries. Each AMO returns the old value and memory holds
+            the result, with no atomic transaction on the manager port.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_riscv_atomics_cap
+      desc: '''Capability LR, SC and AMOSWAP of CHERI.
+
+            16-byte LR.C, SC.C and AMOSWAP.C next to word accesses on the same blocks. They follow
+            the rules of their word forms on the 16 bytes.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_riscv_atomics_reservation
+      desc: '''Which writes end a reservation.
+
+            Stores to part of a reserved word, bursts that cover it, SCs and AMOs of other harts on
+            it, and writes within 128 bytes of it. A write to a byte of the word ends the
+            reservation, a write next to it may.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_riscv_atomics_concurrency
+      desc: '''Harts with accesses in flight at the same time.
+
+            Several AXI IDs, each with reads and writes in flight, LR/SC and AMOs on shared words.
+            The scoreboard accepts every order that AXI and RVWMO allow.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_riscv_atomics_errors
+      desc: '''Error responses from the manager port.
+
+            The subordinate agent answers some reads and writes with SLVERR or DECERR. Loads,
+            stores, LR, SC and AMOs return the error, and a failed write leaves memory unchanged.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_riscv_atomics_stress_all
+      desc: '''Long runs of every access kind with random READY and response latency on both ports.
+
+            The main sequence with its widest knobs. Same checks as the other testpoints.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_riscv_atomics_reset
+      desc: '''Reset with accesses in flight.
+
+            Reset between and during accesses, then traffic again. The accesses after the reset
+            pass the same checks.
+            '''
+      stage: V2
+      tests: []
+    }
+  ]
+
+  covergroups: [
+    {
+      name: access_cg
+      desc: '''Each access kind (load, store, LR, SC, AMO) with its size, and whether each SC
+            succeeds.
+            '''
+    }
+    {
+      name: amo_cg
+      desc: '''Each AMO opcode with each size, crossed with operand relations: equal, old value
+            smaller and larger, signed and unsigned boundaries.
+            '''
+    }
+    {
+      name: reservation_cg
+      desc: '''What ends each reservation: its SC, a store to its word, an SC or AMO of another
+            hart, a new LR of its hart. Reset with a reservation outstanding. Number of harts
+            holding the same word.
+            '''
+    }
+    {
+      name: error_cg
+      desc: '''SLVERR and DECERR on each access kind, on the read and on the write of an AMO.
+            '''
+    }
+    {
+      name: concurrency_cg
+      desc: '''Number of reads and writes in flight on each port, and the same-ID and cross-ID
+            pairs that AXI allows, with no atomic transaction in flight beside another transaction
+            of its ID (H.c E1.1.4).
+            '''
+    }
+  ]
+}
