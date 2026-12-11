@@ -49,8 +49,9 @@ class axi_monitor extends uvm_monitor;
 
   extern task run_phase(uvm_phase phase);
 
-  // Report W data left at the end of the test: W bursts that no AW followed (AMBA AXI H.c A3.3)
-  // and a W burst that never reached WLAST (A3.4.1)
+  // Report writes left unfinished at the end of the test (AMBA AXI H.c A3.3, A3.4.1): AW requests
+  // with no complete W burst, W bursts that no AW followed, a W burst that never reached WLAST and
+  // writes with no B response
   extern function void check_phase(uvm_phase phase);
 
   // Drop every partially-observed transaction. Called by run_phase once a reset has stopped the
@@ -147,6 +148,11 @@ endtask : run_phase
 
 function void axi_monitor::check_phase(uvm_phase phase);
   super.check_phase(phase);
+  if (aw_pending_q.size() > 0) begin
+    `uvm_error("MON_W",
+               $sformatf("%0d AW(s) with no complete W burst, the first with ID %0h address %0h",
+                         aw_pending_q.size(), aw_pending_q[0].m_awid, aw_pending_q[0].m_awaddr))
+  end
   if (w_pending_q.size() > 0) begin
     `uvm_error("MON_W",
                $sformatf("%0d W burst(s) never followed by an AW, the first of %0d beat(s)",
@@ -156,6 +162,13 @@ function void axi_monitor::check_phase(uvm_phase phase);
     `uvm_error("MON_W",
                $sformatf("W burst never ended by WLAST, after %0d beat(s)",
                          w_burst.m_wdata.size()))
+  end
+  foreach (write_q_by_id[id]) begin
+    if (write_q_by_id[id].size() > 0) begin
+      `uvm_error("MON_B",
+                 $sformatf("%0d write(s) with ID %0h never answered by B, the first at address %0h",
+                           write_q_by_id[id].size(), id, write_q_by_id[id][0].m_awaddr))
+    end
   end
 endfunction : check_phase
 
