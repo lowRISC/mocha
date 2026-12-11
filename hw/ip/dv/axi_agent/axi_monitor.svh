@@ -29,6 +29,9 @@ class axi_monitor extends uvm_monitor;
   protected axi_mon_write_item aw_pending_q[$];
   protected axi_mon_write_item w_pending_q[$];
 
+  // W burst being collected, from its first beat to WLAST
+  protected axi_mon_write_item w_burst;
+
   // Outstanding (merged) requests awaiting their response, keyed by AXI ID.
   protected axi_mon_write_item write_q_by_id [axi_id_t][$];
   protected axi_mon_read_item  read_q_by_id  [axi_id_t][$];
@@ -45,6 +48,11 @@ class axi_monitor extends uvm_monitor;
                                       virtual clk_rst_if            clk_rst_vif);
 
   extern task run_phase(uvm_phase phase);
+
+  // Report writes left unfinished at the end of the test (AMBA AXI H.c A3.3, A3.4.1): AW requests
+  // with no complete W burst, W bursts that no AW followed, a W burst that never reached WLAST and
+  // writes with no B response
+  extern function void check_phase(uvm_phase phase);
 
   // Drop every partially-observed transaction. Called by run_phase once a reset has stopped the
   // collectors.
@@ -138,9 +146,36 @@ task axi_monitor::run_phase(uvm_phase phase);
   end
 endtask : run_phase
 
+function void axi_monitor::check_phase(uvm_phase phase);
+  super.check_phase(phase);
+  if (aw_pending_q.size() > 0) begin
+    `uvm_error("MON_W",
+               $sformatf("%0d AW(s) with no complete W burst, the first with ID %0h address %0h",
+                         aw_pending_q.size(), aw_pending_q[0].m_awid, aw_pending_q[0].m_awaddr))
+  end
+  if (w_pending_q.size() > 0) begin
+    `uvm_error("MON_W",
+               $sformatf("%0d W burst(s) never followed by an AW, the first of %0d beat(s)",
+                         w_pending_q.size(), w_pending_q[0].m_wdata.size()))
+  end
+  if (w_burst != null) begin
+    `uvm_error("MON_W",
+               $sformatf("W burst never ended by WLAST, after %0d beat(s)",
+                         w_burst.m_wdata.size()))
+  end
+  foreach (write_q_by_id[id]) begin
+    if (write_q_by_id[id].size() > 0) begin
+      `uvm_error("MON_B",
+                 $sformatf("%0d write(s) with ID %0h never answered by B, the first at address %0h",
+                           write_q_by_id[id].size(), id, write_q_by_id[id][0].m_awaddr))
+    end
+  end
+endfunction : check_phase
+
 function void axi_monitor::cleanup_queues();
   aw_pending_q.delete();
   w_pending_q.delete();
+  w_burst = null;
   write_q_by_id.delete();
   read_q_by_id.delete();
 endfunction : cleanup_queues
@@ -188,7 +223,6 @@ task axi_monitor::collect_aw_channel();
 endtask : collect_aw_channel
 
 task axi_monitor::collect_w_channel();
-  axi_mon_write_item          w_burst;
   axi_mon_write_item          aw_tr;
   logic [AxiMaxStrbWidth-1:0] wstrb;
 
