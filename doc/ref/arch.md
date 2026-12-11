@@ -68,30 +68,31 @@ CVA6-CHERI reports nothing when it stops executing either, so low power cannot b
 This is the current memory map for Mocha, where the base and top addresses are inclusive, and reserved is the amount of memory reserved for this function:<!-- mcbp27_x -->
 
 <!-- BEGIN generated memory map -->
-| Base address | Top address | Reserved   | Function      |
-|--------------|-------------|------------|---------------|
-| 0x00080000   | 0x00087fff  | 32.0 kiB   | ROM           |<!-- tm13gh_x -->
-| 0x10000000   | 0x1001ffff  | 128.0 kiB  | SRAM          |<!-- lhfz6r -->
-| 0x20000000   | 0x2000ffff  | 64.0 kiB   | DEBUG_MODULE  |<!-- sgfpp0_x -->
-| 0x20010000   | 0x2001ffff  | 64.0 kiB   | MAILBOX       |<!-- z1bwrt_x -->
-| 0x20020000   | 0x2002ffff  | 64.0 kiB   | DV_SW_IFC     |<!-- u122px_x -->
-| 0x30000000   | 0x3000ffff  | 64.0 kiB   | ETHERNET      |<!-- 2z3zns_x -->
-| 0x40000000   | 0x4000ffff  | 64.0 kiB   | GPIO          |<!-- l5wm3d_x -->
-| 0x40020000   | 0x4002ffff  | 64.0 kiB   | CLKMGR        |<!-- zuyj1v_x -->
-| 0x40030000   | 0x4003ffff  | 64.0 kiB   | RSTMGR        |<!-- n2dywn_x -->
-| 0x40040000   | 0x4004ffff  | 64.0 kiB   | POWER_MANAGER |<!-- vtnnyw_x -->
-| 0x40050000   | 0x4005ffff  | 64.0 kiB   | ROM_CTRL      |<!-- ov4jpa_x -->
-| 0x40060000   | 0x4006ffff  | 64.0 kiB   | ENTROPY_SRC   |<!-- s8gkf4_x -->
-| 0x41000000   | 0x4100ffff  | 64.0 kiB   | UART          |<!-- heoi9y_x -->
-| 0x42000000   | 0x4200ffff  | 64.0 kiB   | I2C           |<!-- 94u3qu_x -->
-| 0x43000000   | 0x4300ffff  | 64.0 kiB   | SPI_DEVICE    |<!-- vniczf_x -->
-| 0x44000000   | 0x4400ffff  | 64.0 kiB   | TIMER         |<!-- gjk3vu_x -->
-| 0x45000000   | 0x4500ffff  | 64.0 kiB   | SPI_HOST      |<!-- jkyz51_x -->
-| 0x48000000   | 0x4fffffff  | 128.0 MiB  | PLIC          |<!-- pfftm1_x -->
-| 0x80000000   | 0xbf7fffff  | 1016.0 MiB | DRAM          |<!-- 04smz7_x -->
+| Base address | Top address | Reserved   | Function           |
+|--------------|-------------|------------|--------------------|
+| 0x00080000   | 0x00087fff  | 32.0 kiB   | ROM                |<!-- tm13gh_x -->
+| 0x10000000   | 0x1001ffff  | 128.0 kiB  | SRAM               |<!-- lhfz6r -->
+| 0x20000000   | 0x2000ffff  | 64.0 kiB   | DEBUG_MODULE       |<!-- sgfpp0_x -->
+| 0x20010000   | 0x2001ffff  | 64.0 kiB   | MAILBOX            |<!-- z1bwrt_x -->
+| 0x20020000   | 0x2002ffff  | 64.0 kiB   | DV_SW_IFC          |<!-- u122px_x -->
+| 0x20030000   | 0x2003ffff  | 64.0 kiB   | TOP_PORT_INTERFACE |
+| 0x30000000   | 0x3000ffff  | 64.0 kiB   | ETHERNET           |<!-- 2z3zns_x -->
+| 0x40000000   | 0x4000ffff  | 64.0 kiB   | GPIO               |<!-- l5wm3d_x -->
+| 0x40020000   | 0x4002ffff  | 64.0 kiB   | CLKMGR             |<!-- zuyj1v_x -->
+| 0x40030000   | 0x4003ffff  | 64.0 kiB   | RSTMGR             |<!-- n2dywn_x -->
+| 0x40040000   | 0x4004ffff  | 64.0 kiB   | POWER_MANAGER      |<!-- vtnnyw_x -->
+| 0x40050000   | 0x4005ffff  | 64.0 kiB   | ROM_CTRL           |<!-- ov4jpa_x -->
+| 0x40060000   | 0x4006ffff  | 64.0 kiB   | ENTROPY_SRC        |<!-- s8gkf4_x -->
+| 0x41000000   | 0x4100ffff  | 64.0 kiB   | UART               |<!-- heoi9y_x -->
+| 0x42000000   | 0x4200ffff  | 64.0 kiB   | I2C                |<!-- 94u3qu_x -->
+| 0x43000000   | 0x4300ffff  | 64.0 kiB   | SPI_DEVICE         |<!-- vniczf_x -->
+| 0x44000000   | 0x4400ffff  | 64.0 kiB   | TIMER              |<!-- gjk3vu_x -->
+| 0x45000000   | 0x4500ffff  | 64.0 kiB   | SPI_HOST           |<!-- jkyz51_x -->
+| 0x48000000   | 0x4fffffff  | 128.0 MiB  | PLIC               |<!-- pfftm1_x -->
+| 0x80000000   | 0xbf7fffff  | 1016.0 MiB | DRAM               |<!-- 04smz7_x -->
 <!-- END generated memory map -->
 
-The main crossbar decodes only the first 4 kiB of DEBUG_MODULE, the first 256 bytes of DV_SW_IFC and the first 32 kiB of ETHERNET.<!-- l54ys8_x -->
+The main crossbar decodes only the first 4 kiB of DEBUG_MODULE, the first 256 bytes of DV_SW_IFC, the first 48 bytes of TOP_PORT_INTERFACE and the first 32 kiB of ETHERNET.<!-- l54ys8_x -->
 It answers an access to the rest of these ranges with a decode error (DECERR).<!-- 3hvmn2_x -->
 
 ## Top-level interface

@@ -85,6 +85,20 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
     `uvm_fatal(`gfn, "Failed to retrieve power_main_vif from uvm_config_db")
   end
 
+  // Get the key VIF handle
+  if (!uvm_config_db#(
+    virtual pins_if #(top_port_interface_pkg::KeyWidth)
+  )::get(this, "", "key_vif", cfg.key_vif)) begin
+    `uvm_fatal(`gfn, "Failed to retrieve key_vif from uvm_config_db")
+  end
+
+  // Get the rollback counter VIF handle
+  if (!uvm_config_db#(
+    virtual pins_if #(top_port_interface_pkg::RollbackCounterWidth)
+  )::get(this, "", "rollback_counter_vif", cfg.rollback_counter_vif)) begin
+    `uvm_fatal(`gfn, "Failed to retrieve rollback_counter_vif from uvm_config_db")
+  end
+
   // Initialize the sw logger interface.
   foreach (cfg.mem_image_files[i]) begin
     if (i inside {ChipMemSRAM, ChipMemDRAM}) begin
@@ -144,13 +158,14 @@ function void top_chip_dv_env::build_phase(uvm_phase phase);
   m_mgr_axi[top_pkg::DM_HOST] = axi_agent::type_id::create("m_mgr_axi_DM_HOST", this);
 
   m_sub_axi = new[top_pkg::AxiXbarDevices];
-  m_sub_axi[top_pkg::RomCtrlMem] = axi_agent::type_id::create("m_sub_axi_RomCtrlMem", this);
-  m_sub_axi[top_pkg::SRAM]       = axi_agent::type_id::create("m_sub_axi_SRAM", this);
-  m_sub_axi[top_pkg::DM_DEV]     = axi_agent::type_id::create("m_sub_axi_DM_DEV", this);
-  m_sub_axi[top_pkg::Mailbox]    = axi_agent::type_id::create("m_sub_axi_Mailbox", this);
-  m_sub_axi[top_pkg::RestOfChip] = axi_agent::type_id::create("m_sub_axi_RestOfChip", this);
-  m_sub_axi[top_pkg::TlCrossbar] = axi_agent::type_id::create("m_sub_axi_TlCrossbar", this);
-  m_sub_axi[top_pkg::DRAM]       = axi_agent::type_id::create("m_sub_axi_DRAM", this);
+  m_sub_axi[top_pkg::RomCtrlMem]       = axi_agent::type_id::create("m_sub_axi_RomCtrlMem", this);
+  m_sub_axi[top_pkg::SRAM]             = axi_agent::type_id::create("m_sub_axi_SRAM", this);
+  m_sub_axi[top_pkg::DM_DEV]           = axi_agent::type_id::create("m_sub_axi_DM_DEV", this);
+  m_sub_axi[top_pkg::Mailbox]          = axi_agent::type_id::create("m_sub_axi_Mailbox", this);
+  m_sub_axi[top_pkg::TopPortInterface] = axi_agent::type_id::create("m_sub_axi_TopPortInterface", this);
+  m_sub_axi[top_pkg::RestOfChip]       = axi_agent::type_id::create("m_sub_axi_RestOfChip", this);
+  m_sub_axi[top_pkg::TlCrossbar]       = axi_agent::type_id::create("m_sub_axi_TlCrossbar", this);
+  m_sub_axi[top_pkg::DRAM]             = axi_agent::type_id::create("m_sub_axi_DRAM", this);
 
   // The agent takes its bus as vif from uvm_config_db, and answers with the default configuration
   m_rest_of_chip_axi_agent = axi_sub_agent::type_id::create("m_rest_of_chip_axi_agent", this);
@@ -211,6 +226,7 @@ function void top_chip_dv_env::connect_phase(uvm_phase phase);
   m_sub_axi[top_pkg::DRAM].m_transaction_port.connect(m_axi_scb.sub4_dram_imp);
   m_sub_axi[top_pkg::DM_DEV].m_transaction_port.connect(m_axi_scb.sub5_dm_dev_imp);
   m_sub_axi[top_pkg::RestOfChip].m_transaction_port.connect(m_axi_scb.sub6_restofchip_imp);
+  m_sub_axi[top_pkg::TopPortInterface].m_transaction_port.connect(m_axi_scb.sub7_top_port_interface_imp);
 
   // Flush the scoreboard on AXI fabric reset (all taps share it, so one reset monitor suffices).
   m_mgr_axi[top_pkg::CVA6].get_reset_monitor().m_analysis_port.connect(m_axi_scb.reset_imp);

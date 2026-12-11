@@ -66,11 +66,23 @@ module tb;
   // Power good indication
   wire  power_main_ok_pad;  // A wire connected to bidirectional pads in pins_if
 
+  // Key connections
+  // A wire connected to bidirectional pads in pins_if
+  wire  [top_port_interface_pkg::KeyWidth-1:0] key_pads;
+
+  // Rollback counter connections
+  // A wire connected to bidirectional pads in pins_if
+  wire  [top_port_interface_pkg::RollbackCounterWidth-1:0] rollback_counter_pads;
+
   // ------ Interfaces ------
   clk_rst_if sys_clk_if(.clk(clk), .rst_n(rst_n));
   uart_if uart_if();
   pins_if #(NUM_GPIOS) gpio_pins_if (.pins(gpio_pads));
   pins_if #(1) power_main_pins_if (.pins(power_main_ok_pad));
+  pins_if #(top_port_interface_pkg::KeyWidth) key_pins_if (.pins(key_pads));
+  pins_if #(top_port_interface_pkg::RollbackCounterWidth) rollback_counter_pins_if (
+    .pins(rollback_counter_pads)
+  );
   i2c_if i2c_if (.clk_i(clk    ),
                  .rst_ni(rst_n ),
                  .scl_io(scl   ),
@@ -118,17 +130,18 @@ module tb;
     assign u_inst.axi_req  = `AXI_XBAR_HIER.mst_ports_req_o [dev];  \
     assign u_inst.axi_resp = `AXI_XBAR_HIER.mst_ports_resp_i[dev]
 
-  `AXI_MON_MGR(u_axi_mon_cva6,       top_pkg::CVA6,       "m_mgr_axi_CVA6");
-  `AXI_MON_MGR(u_axi_mon_dm_host,    top_pkg::DM_HOST,    "m_mgr_axi_DM_HOST");
-  `AXI_MON_SUB(u_axi_mon_romctrlmem, top_pkg::RomCtrlMem, "m_sub_axi_RomCtrlMem");
-  `AXI_MON_SUB(u_axi_mon_sram,       top_pkg::SRAM,       "m_sub_axi_SRAM");
-  `AXI_MON_SUB(u_axi_mon_dm_dev,     top_pkg::DM_DEV,     "m_sub_axi_DM_DEV");
-  `AXI_MON_SUB(u_axi_mon_mailbox,    top_pkg::Mailbox,    "m_sub_axi_Mailbox");
-  `AXI_MON_SUB(u_axi_mon_restofchip, top_pkg::RestOfChip, "m_sub_axi_RestOfChip");
-  `AXI_MON_SUB(u_axi_mon_tlcrossbar, top_pkg::TlCrossbar, "m_sub_axi_TlCrossbar");
-  `AXI_MON_SUB(u_axi_mon_dram,       top_pkg::DRAM,       "m_sub_axi_DRAM");
+  `AXI_MON_MGR(u_axi_mon_cva6,               top_pkg::CVA6,             "m_mgr_axi_CVA6");
+  `AXI_MON_MGR(u_axi_mon_dm_host,            top_pkg::DM_HOST,          "m_mgr_axi_DM_HOST");
+  `AXI_MON_SUB(u_axi_mon_romctrlmem,         top_pkg::RomCtrlMem,       "m_sub_axi_RomCtrlMem");
+  `AXI_MON_SUB(u_axi_mon_sram,               top_pkg::SRAM,             "m_sub_axi_SRAM");
+  `AXI_MON_SUB(u_axi_mon_dm_dev,             top_pkg::DM_DEV,           "m_sub_axi_DM_DEV");
+  `AXI_MON_SUB(u_axi_mon_mailbox,            top_pkg::Mailbox,          "m_sub_axi_Mailbox");
+  `AXI_MON_SUB(u_axi_mon_top_port_interface, top_pkg::TopPortInterface, "m_sub_axi_TopPortInterface");
+  `AXI_MON_SUB(u_axi_mon_restofchip,         top_pkg::RestOfChip,       "m_sub_axi_RestOfChip");
+  `AXI_MON_SUB(u_axi_mon_tlcrossbar,         top_pkg::TlCrossbar,       "m_sub_axi_TlCrossbar");
+  `AXI_MON_SUB(u_axi_mon_dram,               top_pkg::DRAM,             "m_sub_axi_DRAM");
   // No agent takes this tap, so only the AXI protocol assertions use it
-  `AXI_MON_SUB(u_axi_mon_swdvwindow, top_pkg::SwDvWindow, "m_sub_axi_SwDvWindow");
+  `AXI_MON_SUB(u_axi_mon_swdvwindow,         top_pkg::SwDvWindow,       "m_sub_axi_SwDvWindow");
 
   `undef AXI_MON_MGR
   `undef AXI_MON_SUB
@@ -203,71 +216,75 @@ module tb;
     .RomInitFile ("")
   ) dut (
     // Clock and reset.
-    .clk_i                (clk              ),
-    .rst_ni               (rst_n            ),
+    .clk_i                (clk                  ),
+    .rst_ni               (rst_n                ),
     // Main power good indication.
-    .power_main_ok_i      (power_main_ok_pad),
+    .power_main_ok_i      (power_main_ok_pad    ),
     // GPIO inputs and outputs with output enable
-    .gpio_i               (gpio_pads        ),
-    .gpio_o               (dut_gpio_o       ),
-    .gpio_en_o            (dut_gpio_en_o    ),
+    .gpio_i               (gpio_pads            ),
+    .gpio_o               (dut_gpio_o           ),
+    .gpio_en_o            (dut_gpio_en_o        ),
     // UART receive and transmit.
-    .uart_rx_i            (uart_if.uart_rx  ),
-    .uart_tx_o            (uart_if.uart_tx  ),
+    .uart_rx_i            (uart_if.uart_rx      ),
+    .uart_tx_o            (uart_if.uart_tx      ),
     // I2C controller/target bidirectional interface.
-    .i2c_scl_i            (scl              ),
-    .i2c_scl_o            (scl_o            ),
-    .i2c_scl_en_o         (scl_en_o         ),
-    .i2c_sda_i            (sda              ),
-    .i2c_sda_o            (sda_o            ),
-    .i2c_sda_en_o         (sda_en_o         ),
+    .i2c_scl_i            (scl                  ),
+    .i2c_scl_o            (scl_o                ),
+    .i2c_scl_en_o         (scl_en_o             ),
+    .i2c_sda_i            (sda                  ),
+    .i2c_sda_o            (sda_o                ),
+    .i2c_sda_en_o         (sda_en_o             ),
     // External Mailbox port
-    .axi_mailbox_req_i    (mailbox_ext_req  ),
-    .axi_mailbox_resp_o   (mailbox_ext_resp ),
-    .mailbox_ext_irq_o    (mailbox_ext_irq  ),
+    .axi_mailbox_req_i    (mailbox_ext_req      ),
+    .axi_mailbox_resp_o   (mailbox_ext_resp     ),
+    .mailbox_ext_irq_o    (mailbox_ext_irq      ),
     // SPI device receive and transmit.
-    .spi_device_sck_i     (spi_host_if.sck  ),
-    .spi_device_csb_i     (spi_device_csb[0]),
-    .spi_device_sd_o      (spi_device_sd    ),
-    .spi_device_sd_en_o   (spi_device_sd_en ),
-    .spi_device_sd_i      (spi_device_sio   ),
-    .spi_device_tpm_csb_i (spi_device_csb[1]),
+    .spi_device_sck_i     (spi_host_if.sck      ),
+    .spi_device_csb_i     (spi_device_csb[0]    ),
+    .spi_device_sd_o      (spi_device_sd        ),
+    .spi_device_sd_en_o   (spi_device_sd_en     ),
+    .spi_device_sd_i      (spi_device_sio       ),
+    .spi_device_tpm_csb_i (spi_device_csb[1]    ),
     // SPI host.
-    .spi_host_sck_o       (spi_host_sck     ),
-    .spi_host_sck_en_o    (spi_host_sck_en  ),
-    .spi_host_csb_o       (spi_host_csb     ),
-    .spi_host_csb_en_o    (spi_host_csb_en  ),
-    .spi_host_sd_o        (spi_host_sd      ),
-    .spi_host_sd_en_o     (spi_host_sd_en   ),
-    .spi_host_sd_i        (spi_host_sio     ),
+    .spi_host_sck_o       (spi_host_sck         ),
+    .spi_host_sck_en_o    (spi_host_sck_en      ),
+    .spi_host_csb_o       (spi_host_csb         ),
+    .spi_host_csb_en_o    (spi_host_csb_en      ),
+    .spi_host_sd_o        (spi_host_sd          ),
+    .spi_host_sd_en_o     (spi_host_sd_en       ),
+    .spi_host_sd_i        (spi_host_sio         ),
     // Entropy source.
-    .entropy_src_rng_enable_o (rng_enable   ),
-    .entropy_src_rng_valid_i  (rng_valid    ),
-    .entropy_src_rng_bits_i   (rng_bits     ),
+    .entropy_src_rng_enable_o (rng_enable       ),
+    .entropy_src_rng_valid_i  (rng_valid        ),
+    .entropy_src_rng_bits_i   (rng_bits         ),
     // DRAM.
-    .dram_req_o           (dram_req         ),
-    .dram_resp_i          (dram_resp        ),
+    .dram_req_o           (dram_req             ),
+    .dram_resp_i          (dram_resp            ),
     // SW-DV window AXI.
-    .sw_dv_req_o          (sw_dv_req        ),
-    .sw_dv_resp_i         (sw_dv_resp       ),
+    .sw_dv_req_o          (sw_dv_req            ),
+    .sw_dv_resp_i         (sw_dv_resp           ),
     // Rest of chip AXI.
-    .rest_of_chip_req_o   (rest_of_chip_req ),
-    .rest_of_chip_resp_i  (rest_of_chip_resp),
+    .rest_of_chip_req_o   (rest_of_chip_req     ),
+    .rest_of_chip_resp_i  (rest_of_chip_resp    ),
     // Ethernet interrupt in tie-off.
-    .ethernet_irq_i       ('0               ),
+    .ethernet_irq_i       ('0                   ),
     // Debug module JTAG.
-    .dm_jtag_tck          (dm_jtag_if.tck   ),
-    .dm_jtag_tms          (dm_jtag_if.tms   ),
-    .dm_jtag_tdi          (dm_jtag_if.tdi   ),
-    .dm_jtag_tdo          (dm_jtag_if.tdo   ),
-    .dm_jtag_trst_n       (dm_jtag_if.trst_n),
+    .dm_jtag_tck          (dm_jtag_if.tck       ),
+    .dm_jtag_tms          (dm_jtag_if.tms       ),
+    .dm_jtag_tdi          (dm_jtag_if.tdi       ),
+    .dm_jtag_tdo          (dm_jtag_if.tdo       ),
+    .dm_jtag_trst_n       (dm_jtag_if.trst_n    ),
     // Testing control.
-    .debug_en_i           (debug_en         ),
+    .debug_en_i           (debug_en             ),
     // Manual DFT signals.
-    .scan_clk_i           (1'b0             ),
-    .scan_rst_ni          (1'b1             ),
-    .scanmode_i           (MuBi4False       ),
-    .mbist_en_i           (1'b0             )
+    .scan_clk_i           (1'b0                 ),
+    .scan_rst_ni          (1'b1                 ),
+    .scanmode_i           (MuBi4False           ),
+    .mbist_en_i           (1'b0                 ),
+    // Exposed encryption key.
+    .key_o                (key_pads             ),
+    // Rollback counter value.
+    .rollback_counter_i   (rollback_counter_pads)
   );
 
   // Assignment to the GPIO pads. If dut_gpio_en_o[i] is disabled, then let the gpio_pad[i] float so
@@ -428,6 +445,9 @@ module tb;
     // Indicate power good through a pull-up by default
     power_main_pins_if.set_pullup_en(1'b1);
 
+    // Indicate all OTP fuses blown for the rollback counter through a pull-up by default
+    rollback_counter_pins_if.set_pullup_en('1);
+
     // Start clock and reset generators
     sys_clk_if.set_active();
 
@@ -438,6 +458,10 @@ module tb;
     uvm_config_db#(virtual uart_if)::set(null, "*.env.m_uart_agent*", "vif", uart_if);
     uvm_config_db#(virtual pins_if #(NUM_GPIOS))::set(null, "*.env", "gpio_vif", gpio_pins_if);
     uvm_config_db#(virtual pins_if #(1))::set(null, "*.env", "power_main_vif", power_main_pins_if);
+    uvm_config_db#(virtual pins_if #(top_port_interface_pkg::KeyWidth))::set(null, "*.env", "key_vif", key_pins_if);
+    uvm_config_db#(
+      virtual pins_if #(top_port_interface_pkg::RollbackCounterWidth)
+    )::set(null, "*.env", "rollback_counter_vif", rollback_counter_pins_if);
     uvm_config_db#(virtual i2c_if)::set(null, "*.env.m_i2c_agent", "vif", i2c_if);
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_host_agent*", "vif", spi_host_if);
     uvm_config_db#(virtual spi_if)::set(null, "*.env.m_spi_device_agent*", "vif", spi_device_if);

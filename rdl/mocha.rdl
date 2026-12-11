@@ -14,6 +14,7 @@
 `include "ip/rv_timer.rdl"
 `include "ip/spi_device.rdl"
 `include "ip/spi_host.rdl"
+`include "ip/top_port_interface.rdl"
 `include "../hw/vendor/uart_16550/hw/ip/uart16550/rdl/uart16550_main.rdl"
 `include "ip/udp.rdl"
 
@@ -33,6 +34,8 @@ addrmap top_mocha {
   reserved MAILBOX @ 0x2001_0000;
 
   reserved DV_SW_IFC @ 0x2002_0000;
+
+  top_port_interface TOP_PORT_INTERFACE[1] @ 0x2003_0000 += 0x10000;
 
   ethernet ETHERNET[1] @ 0x3000_0000 += 0x10000;
 

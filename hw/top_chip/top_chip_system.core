@@ -25,6 +25,7 @@ filesets:
       - lowrisc:mocha:axi_sram
       - lowrisc:mocha:axi_to_tlul
       - lowrisc:mocha:riscv_debug_module
+      - lowrisc:mocha:top_port_interface
       - lowrisc:prim:assert
       - lowrisc:prim:onehot
       - lowrisc:tlul:adapter_reg
