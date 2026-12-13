@@ -1,0 +1,28 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:axi_agent_env:0.1"
+description: "AXI agent self-test UVM environment"
+
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:dv:dv_lib
+      - lowrisc:mocha_dv:axi_agent:0.1
+      - pulp-platform.org::axi
+    files:
+      - axi_agent_env_pkg.sv
+      - axi_agent_env_cfg.svh: {is_include_file: true}
+      - axi_agent_exp_item.svh: {is_include_file: true}
+      - axi_agent_predictor.svh: {is_include_file: true}
+      - axi_agent_virtual_sequencer.svh: {is_include_file: true}
+      - axi_agent_scoreboard.svh: {is_include_file: true}
+      - axi_agent_env.svh: {is_include_file: true}
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
