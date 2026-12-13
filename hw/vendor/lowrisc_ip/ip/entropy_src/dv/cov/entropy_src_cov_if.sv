@@ -1199,7 +1199,7 @@ interface entropy_src_cov_if
     end else begin
       // Register the enable_i input to u_enable_delay in the entropy_src_core for the entropy_src
       // instance into which this interface has been bound.
-      enable_q  <= entropy_src.u_entropy_src_core.u_enable_delay.enable_i;
+      enable_q  <= entropy_src.gen_full.u_entropy_src_core.u_enable_delay.enable_i;
       enable_qq <= enable_q;
 
       if(csrng_if_req && csrng_if_ack) begin
@@ -1226,14 +1226,14 @@ interface entropy_src_cov_if
         // Samples are based on a hierarchical reference to the dut containing this interface.
         enable_delay_cg_inst.sample(
             enable_q,
-            entropy_src.u_entropy_src_core.u_enable_delay.esrng_fifo_not_empty_i,
-            entropy_src.u_entropy_src_core.u_enable_delay.esbit_fifo_not_empty_i,
-            entropy_src.u_entropy_src_core.u_enable_delay.postht_fifo_not_empty_i,
-            entropy_src.u_entropy_src_core.u_enable_delay.distr_fifo_not_empty_i,
-            entropy_src.u_entropy_src_core.u_enable_delay.sha3_block_busy_i,
-            entropy_src.u_entropy_src_core.u_enable_delay.sha3_block_processed_i,
-            entropy_src.u_entropy_src_core.u_enable_delay.bypass_mode_i,
-            entropy_src.u_entropy_src_core.u_enable_delay.enable_o);
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.esrng_fifo_not_empty_i,
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.esbit_fifo_not_empty_i,
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.postht_fifo_not_empty_i,
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.distr_fifo_not_empty_i,
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.sha3_block_busy_i,
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.sha3_block_processed_i,
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.bypass_mode_i,
+            entropy_src.gen_full.u_entropy_src_core.u_enable_delay.enable_o);
       end
     end
   end
