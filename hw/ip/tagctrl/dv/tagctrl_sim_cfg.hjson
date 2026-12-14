@@ -12,6 +12,8 @@
 
   fusesoc_core: lowrisc:mocha_dv:tagctrl_sim:0.1
 
+  testplan: "{proj_root}/hw/ip/tagctrl/data/tagctrl_testplan.hjson"
+
   import_cfgs: [
     "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
   ]
