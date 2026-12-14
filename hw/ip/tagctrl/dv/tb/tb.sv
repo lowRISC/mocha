@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Block-level testbench for the tag controller. An axi_vip_if drives each of the configuration
-// and tagged subordinates, and a simulation memory answers the untagged manager. The DUT
-// parameters come from tagctrl_env_pkg: the baseline, or with TAGCTRL_MOCHA_CFG defined the
-// configuration top_chip_system instantiates.
+// and tagged subordinates, and a simulation memory answers the untagged manager. The AXI protocol
+// assertions are bound to all three ports. The DUT parameters come from tagctrl_env_pkg: the
+// baseline, or with TAGCTRL_MOCHA_CFG defined the configuration top_chip_system instantiates.
 
 module tb;
   import uvm_pkg::*;
@@ -97,7 +97,9 @@ module tb;
     .untagged_mgr_resp_i (mem_resp)
   );
 
-  // Observes the untagged manager for env.m_mem_agent
+  // Observes the untagged manager for env.m_mem_agent and the protocol assertions. The subordinate
+  // there is the simulation memory, so only the manager side is checked, and the DUT's ready may
+  // follow the memory's outputs, applied ApplDelay after the edge.
   axi_vip_if #(
     .req_t     (mst_req_t),
     .resp_t    (mst_resp_t),
@@ -113,6 +115,10 @@ module tb;
   );
   assign u_mem_mon.axi_req  = mem_req;
   assign u_mem_mon.axi_resp = mem_resp;
+  initial begin
+    u_mem_mon.u_axi_if.set_sub_disable_sva(1'b1);
+    u_mem_mon.u_axi_if.set_mgr_max_output_delay_ps(1000);
+  end
 
   // The memory leaves the byte lanes a read beat does not use at X. AXI lets them hold any value,
   // and the DUT FIFOs check that what they store is known, so those lanes read 0.
