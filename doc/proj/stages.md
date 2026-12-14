@@ -27,7 +27,7 @@ This table shows the current design and verification stage for each block in Moc
 | [ROM control][]       | D1               | V1                     |
 | [SPI device][]        | D1               | V1                     |
 | [SPI host][]          | D1               | V1                     |
-| [SRAM][]              | D1               | V0                     |
+| [SRAM][]              | D1               | V1                     |
 | [Tag controller][]    | D1               | V0                     |
 | [TileLink crossbar][] | D1               | V1                     |
 | [Timer][]             | D1               | V1                     |
