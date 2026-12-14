@@ -301,12 +301,6 @@ module top_chip_system #(
   logic ndmreset_req;
   logic debug_en;
 
-  // Define AXI Lite signals for the mailbox
-  top_pkg::axi_lite_req_t  mailbox_main_req;
-  top_pkg::axi_lite_resp_t mailbox_main_resp;
-  top_pkg::axi_lite_req_t  mailbox_ext_req;
-  top_pkg::axi_lite_resp_t mailbox_ext_resp;
-
   // rom_ctrl related signals
   prim_rom_pkg::rom_cfg_t                  rom_cfg;
   rom_ctrl_pkg::pwrmgr_data_t              rom_ctrl_pwrmgr_data;
@@ -434,70 +428,33 @@ module top_chip_system #(
     .default_mst_port_i   ('0)
   );
 
-  // Mailbox: main AXI to AXI Lite adapter
-  axi_to_axi_lite #(
-    .AxiAddrWidth   ( top_pkg::AxiAddrWidth  ),
-    .AxiDataWidth   ( top_pkg::AxiDataWidth  ),
-    .AxiIdWidth     ( top_pkg::AxiDevIdWidth ),
-    .AxiUserWidth   ( top_pkg::AxiUserWidth  ),
-    .AxiMaxWriteTxns( 32'd1 ),
-    .AxiMaxReadTxns ( 32'd1 ),
-    .FullBW         ( 32'd1 ), // TODO: Tune me
-    .FallThrough    ( 32'd0 ), // TODO: Tune me
-    .full_req_t     ( top_pkg::axi_dev_req_t   ),
-    .full_resp_t    ( top_pkg::axi_dev_resp_t  ),
-    .lite_req_t     ( top_pkg::axi_lite_req_t  ),
-    .lite_resp_t    ( top_pkg::axi_lite_resp_t )
-  ) u_axi_to_axi_lite_mailbox_main (
-    .clk_i      ( clkmgr_clocks.clk_main_infra ),
-    .rst_ni     ( rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel] ),
-    .test_i     ( prim_mubi_pkg::mubi4_test_true_strict(scanmode_i) ),
-    .slv_req_i  ( xbar_device_req[top_pkg::Mailbox]  ),
-    .slv_resp_o ( xbar_device_resp[top_pkg::Mailbox] ),
-    .mst_req_o  ( mailbox_main_req  ),
-    .mst_resp_i ( mailbox_main_resp )
-  );
-
-  // Mailbox: external AXI to AXI Lite adapter
-  axi_to_axi_lite #(
-    .AxiAddrWidth   ( top_pkg::AxiAddrWidth ),
-    .AxiDataWidth   ( top_pkg::AxiDataWidth ),
-    .AxiIdWidth     ( top_pkg::AxiIdWidth   ),
-    .AxiUserWidth   ( top_pkg::AxiUserWidth ),
-    .AxiMaxWriteTxns( 32'd1 ),
-    .AxiMaxReadTxns ( 32'd1 ),
-    .FullBW         ( 32'd1 ), // TODO: Tune me
-    .FallThrough    ( 32'd0 ), // TODO: Tune me
-    .full_req_t     ( top_pkg::axi_req_t  ),
-    .full_resp_t    ( top_pkg::axi_resp_t ),
-    .lite_req_t     ( top_pkg::axi_lite_req_t  ),
-    .lite_resp_t    ( top_pkg::axi_lite_resp_t )
-  ) u_axi_to_axi_lite_mailbox_ext (
-    .clk_i      ( clkmgr_clocks.clk_main_infra ),
-    .rst_ni     ( rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel] ),
-    .test_i     ( prim_mubi_pkg::mubi4_test_true_strict(scanmode_i) ),
-    .slv_req_i  ( axi_mailbox_req_i  ),
-    .slv_resp_o ( axi_mailbox_resp_o ),
-    .mst_req_o  ( mailbox_ext_req  ),
-    .mst_resp_i ( mailbox_ext_resp )
-  );
-
-  // Mailbox
-  axi_lite_mailbox #(
-    .MailboxDepth ( 32'd3 ), // TODO: Tune me
-    .AxiAddrWidth ( top_pkg::AxiAddrWidth ),
-    .AxiDataWidth ( top_pkg::AxiDataWidth ),
-    .req_lite_t   ( top_pkg::axi_lite_req_t  ),
-    .resp_lite_t  ( top_pkg::axi_lite_resp_t ),
-    .addr_t       ( top_pkg::addr_t )
-  ) u_axi_lite_mailbox (
-    .clk_i       ( clkmgr_clocks.clk_main_infra ),
-    .rst_ni      ( rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel] ),
-    .test_i      ( prim_mubi_pkg::mubi4_test_true_strict(scanmode_i) ),
-    .slv_reqs_i  ( { mailbox_ext_req,   mailbox_main_req  } ),
-    .slv_resps_o ( { mailbox_ext_resp,  mailbox_main_resp } ),
-    .irq_o       ( { mailbox_ext_irq_o, mailbox_main_irq  } ),
-    .base_addr_i ( { top_pkg::MailboxExtBaseAddr, top_pkg::MailboxBase } )
+  // AXI mailbox
+  axi_mailbox #(
+    .AxiAddrWidth    ( top_pkg::AxiAddrWidth       ),
+    .AxiDataWidth    ( top_pkg::AxiDataWidth       ),
+    .AxiDevIdWidth   ( top_pkg::AxiDevIdWidth      ),
+    .AxiIdWidth      ( top_pkg::AxiIdWidth         ),
+    .AxiUserWidth    ( top_pkg::AxiUserWidth       ),
+    .Depth           ( 32'd3                       ), //TODO: Tune me!
+    .addr_t          ( top_pkg::addr_t             ),
+    .axi_req_t       ( top_pkg::axi_req_t          ),
+    .axi_resp_t      ( top_pkg::axi_resp_t         ),
+    .axi_dev_req_t   ( top_pkg::axi_dev_req_t      ),
+    .axi_dev_resp_t  ( top_pkg::axi_dev_resp_t     ),
+    .axi_lite_req_t  ( top_pkg::axi_lite_req_t     ),
+    .axi_lite_resp_t ( top_pkg::axi_lite_resp_t    ),
+    .MainBaseAddr    ( top_pkg::MailboxBase        ),
+    .ExtBaseAddr     ( top_pkg::MailboxExtBaseAddr )
+  ) u_axi_mailbox (
+    .clk_i       (clkmgr_clocks.clk_main_infra),
+    .rst_ni      (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
+    .test_i      (prim_mubi_pkg::mubi4_test_true_strict(scanmode_i)),
+    .main_req_i  (xbar_device_req[top_pkg::Mailbox]),
+    .main_resp_o (xbar_device_resp[top_pkg::Mailbox]),
+    .ext_req_i   (axi_mailbox_req_i),
+    .ext_resp_o  (axi_mailbox_resp_o),
+    .main_irq_o  (mailbox_main_irq),
+    .ext_irq_o   (mailbox_ext_irq_o)
   );
 
   // Top port interface
