@@ -95,7 +95,7 @@ index 05ec432a..fb6cdffb 100644
    ]
  }
 diff --git a/data/clkmgr_testplan.hjson.tpl b/data/clkmgr_testplan.hjson.tpl
-index 408bf404..2ca80965 100644
+index 408bf404..fb8cada4 100644
 --- a/data/clkmgr_testplan.hjson.tpl
 +++ b/data/clkmgr_testplan.hjson.tpl
 @@ -1,6 +1,10 @@
@@ -158,6 +158,21 @@ index 408bf404..2ca80965 100644
              - clkmgr_peri_vseq,
              - clkmgr_smoke_vseq,
              - clkmgr_trans_vseq
+@@ -327,6 +345,7 @@
+             '''
+     }
+   % endif
++  % if measurement_live:
+     {
+       name: freq_measure_cg
+       desc: '''
+@@ -336,5 +355,6 @@
+             fast measurement, or a timeout.
+             '''
+     }
++  % endif
+   ]
+ }
 diff --git a/dv/README.md.tpl b/dv/README.md.tpl
 index fb2bc821..2d37fe3d 100644
 --- a/dv/README.md.tpl

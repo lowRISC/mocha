@@ -345,6 +345,7 @@
             '''
     }
   % endif
+  % if measurement_live:
     {
       name: freq_measure_cg
       desc: '''
@@ -354,5 +355,6 @@
             fast measurement, or a timeout.
             '''
     }
+  % endif
   ]
 }
