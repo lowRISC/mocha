@@ -325,7 +325,8 @@ These ports carry no protocol, so `tb.sv` puts a `pins_if` on each and publishes
 - `debug_en_i` comes from an environment configuration knob, which changes only while the chip is held in reset, as the architecture specification requires.
   Its default enables debug.
 - `key_o` is observed, so a sequence checks the key that firmware writes.
-- `rollback_counter_i` has a pull-up on every bit, the value of a counter whose fuses are all blown.
+- `rollback_counter_i` has a pull-up on every bit by default, the value of a counter whose fuses are all blown.
+  A sequence can also drive a random value and pass it to firmware, which checks it against the `ROLLBACK_COUNTER` window.
 
 ### ROM check observation
 
