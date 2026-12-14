@@ -1,0 +1,309 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Tag controller block-level testplan, for axi_tagctrl_top as specified by
+// hw/vendor/tagctrl/docs/tag_controller.adoc, in the two builds of hw/ip/tagctrl/dv/README.md.
+// Expected results come from the specification only, and a testpoint says where it leaves one
+// open. A testpoint lists its tests once they exist. Of the standard test categories, error
+// scenarios, stress and performance have V2 testpoints; the block has no power management and no
+// debug feature.
+{
+  name: "tagctrl"
+
+  testpoints: [
+    ///////////////////////////////////////////////////////////////////////////
+    // V1                                                                    //
+    ///////////////////////////////////////////////////////////////////////////
+    {
+      name: tagctrl_reset_state
+      desc: '''The state and registers out of reset.
+
+            Read every register, the performance registers and the reserved space straight after
+            reset, then random reads of the register map. The controller is Unconfigured and
+            unlocked with no error, the region registers read their init_* values, tag_table_top
+            reads the value derived from them, and every performance register and the reserved
+            space read 0.
+
+            Part of the smoke regression.
+            '''
+      stage: V1
+      tests: ["tagctrl_reset_state"]
+    }
+    {
+      name: tagctrl_register_map
+      desc: '''Each register at its offset with its access type.
+
+            While unlocked and Unconfigured, read, write and read again each register from status
+            to tag_table_top. Control writes carry no command and the region registers are written
+            with a valid configuration. Each read returns what the access type of the register
+            predicts, and every access answers OKAY.
+            '''
+      stage: V1
+      tests: ["tagctrl_register_map"]
+    }
+    {
+      name: tagctrl_region_registers_readback
+      desc: '''The region registers hold what was last written.
+
+            While unlocked, write covered_base, covered_top and tag_table_base with random values
+            over the full 64-bit range and read each write back. Each read returns the last value
+            written.
+            '''
+      stage: V1
+      tests: ["tagctrl_region_registers_readback"]
+    }
+    {
+      name: tagctrl_control_start
+      desc: '''A start with a valid configuration.
+
+            While unlocked and Unconfigured, program the baseline configuration, start, and poll
+            status. Status leaves Unconfigured for Zeroing, shows Zeroing on at least one read, and
+            then reaches Serving.
+            '''
+      stage: V1
+      tests: ["tagctrl_control_start"]
+    }
+    {
+      name: tagctrl_tag_roundtrip
+      desc: '''Tags written to the covered region read back.
+
+            Once Serving, write capabilities to the covered region with their tags set or clear, as
+            aligned INCR bursts of one or more whole chunks within one 64-byte line, mixed with
+            random reads of the region, then read each burst back in the order written. Each read
+            returns the data written, a set tag for every chunk written with its tag set, and a
+            clear tag for every chunk written with it clear or not written since the start. At
+            least one set tag is checked. Every access is forwarded unchanged to the
+            untagged manager, and the controller's own requests stay in the tag table.
+
+            Run on both builds. In the Mocha build the controller serves its init_* region from
+            reset and status shows Locked.
+
+            The baseline run is part of the smoke regression.
+            '''
+      stage: V1
+      tests: ["tagctrl_tag_roundtrip", "tagctrl_tag_roundtrip_mocha_cfg"]
+    }
+    {
+      name: tagctrl_static_configuration
+      desc: '''Configuration from the parameters alone, as Mocha builds it.
+
+            Built with the configuration top_chip_system instantiates: init_start and init_locked
+            set, the init_* region on the usable DRAM with the tag table above it, and the ID
+            width of the primary crossbar's device side. With the configuration subordinate idle,
+            write capabilities to the init_* region straight after reset, mixed with random reads
+            of the region, then read each burst back. Each read returns the data and tags written,
+            and a clear tag for every chunk not written since the start.
+            '''
+      stage: V1
+      tests: ["tagctrl_static_configuration"]
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // V2                                                                    //
+    ///////////////////////////////////////////////////////////////////////////
+    {
+      name: tagctrl_tag_traffic
+      desc: '''Tagged traffic of every shape while Serving.
+
+            Reads and writes of every size, length and burst type, spread over the covered region,
+            the uncovered space on either side and both ends of the region, including bursts that
+            cross 64-byte lines, narrow writes and partial strobes. Covered accesses keep their
+            tags, a write to part of a chunk sets the chunk's tag from WUSER, writing one chunk
+            leaves every other tag unchanged, and uncovered accesses ignore write tags and read 0
+            tags. Data always matches what the untagged manager returned. What RUSER carries for
+            part of a chunk is an open question of the specification.
+
+            TODO(Capabilities-Limited/axi_cheri_tagcontroller#86): the specification does not say
+            what RUSER carries on a read of part of a tagged chunk.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_unconfigured_passthrough
+      desc: '''Tagged traffic while Unconfigured.
+
+            Tagged reads and writes before a start and after a stop, the tag table range included.
+            Every access is forwarded, write tags are ignored and every read tag is 0, and the
+            controller issues no request of its own.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_reconfigure
+      desc: '''Moving the covered region and the tag table.
+
+            Region register writes in every state, followed by a start, with tags set beforehand.
+            A write while unlocked puts the controller in Unconfigured, tag_table_top follows the
+            registers within the bound the specification gives, every tag in the new region reads
+            0 after the start, and an empty covered region leaves every access uncovered.
+
+            TODO(#995): upstream 56dc176 ignores region register writes outside Unconfigured.
+            TODO(Capabilities-Limited/axi_cheri_tagcontroller#85): the tag table layout exceeds the
+            bound for covered regions from 12 KiB to about 2.5 MiB.
+            TODO(Capabilities-Limited/axi_cheri_tagcontroller#82): a start with an empty covered
+            region never leaves Zeroing.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_control_stop
+      desc: '''A stop and the flush that follows it.
+
+            Stop while Serving with tags set across the region. The controller enters Flushing,
+            writes its cached tag state to the tag table, and ends Unconfigured or Serving: the
+            specification gives both, an open question. Afterwards the tag table in memory holds
+            every tag written.
+
+            TODO(#995): upstream 56dc176 settles the end state on Unconfigured.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_control_resume
+      desc: '''A resume with the tag table as it stands.
+
+            Built with allow_resume set. Stop, then resume, and resume with tags preloaded into the
+            tag table in memory. Traffic continues with every earlier tag intact, and no zeroing
+            happens.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_control_lock
+      desc: '''The lock and what it freezes.
+
+            Lock in every state, then write the region registers and issue every command. Locked
+            stays set until reset, region register writes answer OKAY and change nothing, start and
+            resume are ignored, and stop is ignored unless allow_flush_when_locked is set, which a
+            further build sets. A build with init_start set and init_locked clear is locked by
+            command.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_control_commands
+      desc: '''Commands the state machine does not take.
+
+            Control writes with no command bit, with several, with reserved bits set, and each
+            command in a state with no arc for it. Every such write is ignored and the state is
+            unchanged. How a single command with reserved bits set is taken is an open question of
+            the specification.
+
+            TODO(#995): upstream 56dc176 ignores reserved bits, and takes one command of several by
+            priority.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_config_errors
+      desc: '''Configuration and tag store errors.
+
+            Start with each configuration the specification puts in error, and inject an error
+            response on tag table reads and writes in Zeroing, Serving and Flushing. Status reports
+            each error code the specification gives and the controller takes the state it gives.
+            Whether a covered region aligned to 4 KiB but not 8 KiB is in error is an open question
+            of the specification.
+
+            TODO(#995): upstream 56dc176 settles the alignment on covered_align.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_tag_table_access
+      desc: '''Accesses to the tag table while Serving.
+
+            Tagged reads and writes with any byte inside the tag table, at both of its ends. Each
+            answers an AXI error on every response beat, is never forwarded, and changes no tag.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_cfg_access_types
+      desc: '''Configuration accesses against the access types.
+
+            Writes to status, tag_table_top and the reserved range, reads of control, and reads of
+            the reserved range, unlocked and locked. Writes answer OKAY and change nothing, and the
+            reads return 0. Accesses narrower than 64 bits, with partial strobes, or as bursts are
+            driven too; their result is an open question of the specification.
+
+            TODO(Capabilities-Limited/axi_cheri_tagcontroller#44): upstream honours the strobes
+            and ignores the low address bits; the result of bursts is not settled.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_perf_counters
+      desc: '''The performance counters.
+
+            Built with performance counters enabled. Select every event, pause and resume each
+            counter, and access the registers past the enabled counters. Each counter counts its
+            selected event while not paused, an unsupported event never counts, and the registers
+            past the enabled counters read 0 and ignore writes. The register offsets are an open
+            question of the specification, which gives two.
+
+            TODO(Capabilities-Limited/axi_cheri_tagcontroller#83): the specification gives two sets
+            of register offsets, and the opposite pause polarity to the register's name.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_tag_eviction
+      desc: '''Tags over a working set larger than the caches.
+
+            Write tags over more memory than the root and leaf caches hold, and with more lines in
+            one set than a set has ways. Every tag reads back correctly after eviction, and after a
+            stop the tag table in memory holds every tag at the place the specification gives.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_unsupported_axi
+      desc: '''AXI features outside the specification.
+
+            Atomic operations, exclusive accesses and WRAP bursts on the tagged subordinate. Every
+            request completes; the response and the tags are an open question of the
+            specification.
+
+            TODO(Capabilities-Limited/axi_cheri_tagcontroller#86): the specification does not give
+            the response or the tags for these accesses.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_stress
+      desc: '''Both subordinates busy at once.
+
+            Random tagged and configuration traffic at the same time, with up to max_trans
+            transactions in flight, random timing and back-pressure on every channel of all three
+            ports, and region writes and commands arriving while tagged traffic is in flight.
+            Every request completes, and no read returns a set tag it should not.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: tagctrl_stress_with_rand_reset
+      desc: '''Reset in the middle of traffic.
+
+            Run tagctrl_stress and assert reset at a random point. The controller returns to its
+            reset state and the traffic after it is served correctly.
+            '''
+      stage: V2
+      tests: []
+    }
+  ]
+}
