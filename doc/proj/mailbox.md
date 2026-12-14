@@ -1,10 +1,11 @@
 # Mailbox
 
-The Mailbox is vendored from the PULP platform [`axi` repository][pulp axi] at revision [`a256a3b`][pulp hash].
+The mailbox is built around the AXI-lite mailbox [from PULP][pulp axi] at revision [`a256a3b`][pulp hash].
 The documentation for the hardware IP block is located [in the vendored HW directory tree][block doc].
-The Mailbox connects two AXI4-Lite subordinate ports back to back over a pair of FIFOs, so data written on one port is read from the other, and raises a per-port interrupt on FIFO fill level or on an error.
-Only the main-port interrupt is consumed in Mocha: it reaches the PLIC as interrupt 11, while the external-port interrupt is brought out of the chip as `mailbox_ext_irq_o` and left unconnected at the Genesys 2 top.
-Mocha instantiates it in [`top_chip_system.sv`][instantiation] with a `MailboxDepth` of 3, one port reached from the main crossbar and the other brought out of the chip as an external AXI port, each behind an `axi_to_axi_lite` converter.
+The mailbox in Mocha connects two AXI4 subordinate ports over a pair of FIFOs so that data written on one port can be read from the other.
+To convert between AXI and AXI-lite, Mocha creates a module named `axi_mailbox` that instantiates a pair of `axi_to_axi_lite` converters around the PULP mailbox.
+Only the main-port interrupt is consumed in Mocha: it reaches the PLIC as interrupt 11, while the external-port interrupt is brought out of the chip as `mailbox_ext_irq_o`.
+Mocha instantiates it in `top_chip_system.sv` with a `MailboxDepth` of 3, one port reached from the main crossbar and the other brought out of the chip as an external AXI port.
 On the external port the registers start at address `0x1000` (`top_pkg::MailboxExtBaseAddr`), at the 64-bit offsets of the [register address mapping][registers].
 The external manager enables `mailbox_ext_irq_o` in IRQEN, sets its thresholds in WIRQT and RIRQT, and clears it by writing 1 to the request bits in IRQS, all on its own port.
 The depth is final for D1; the `TODO: Tune me` comment at the instantiation is a note for later tuning, not an open design decision.
@@ -68,7 +69,6 @@ This sign-off is based on commit [`b6edc2a`][d1-commit].
 [assert patch]: ../../hw/vendor/patches/pulp_axi/0006_Add_Mailbox_Output_Assertions.patch
 [D1 checklist]: stages.md#d1-design-sign-off-checklist
 [d1-commit]: https://github.com/lowRISC/mocha/commit/b6edc2ae5cdee9f1d4d1baa815921bb658c82613
-[instantiation]: ../../hw/top_chip/rtl/top_chip_system.sv#L637
 [output asserts]: https://github.com/lowRISC/mocha/blob/b6edc2ae5cdee9f1d4d1baa815921bb658c82613/hw/vendor/pulp_axi/src/axi_lite_mailbox.sv#L191-L202
 [lint waivers]: ../../hw/top_chip/lint/top_chip_system.vlt#L60-L69
 [waivers issue]: https://github.com/lowRISC/mocha/issues/739
