@@ -11,6 +11,7 @@ filesets:
     depend:
       - lowrisc:mocha_dv:axi_sram_test
       - lowrisc:mocha_dv:axi_vip
+      - lowrisc:mocha_dv:axi_agent_sva:0.1
       - lowrisc:mocha:axi_sram
       - lowrisc:mocha_dv:axi_sram_sva
     files:
