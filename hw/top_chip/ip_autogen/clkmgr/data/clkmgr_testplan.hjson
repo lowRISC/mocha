@@ -192,14 +192,5 @@
             but the dvsim coverage flow doesn't yet support arrays.
             '''
     }
-    {
-      name: freq_measure_cg
-      desc: '''
-            Collects coverage for the frequency measurement counters.
-
-            The relevant information is whether it got an okay, slow, or
-            fast measurement, or a timeout.
-            '''
-    }
   ]
 }
