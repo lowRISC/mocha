@@ -1,0 +1,40 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: axi_to_tlul
+
+  dut: axi_to_tlul
+
+  tb: tb
+
+  tool: xcelium
+
+  fusesoc_core: lowrisc:mocha_dv:axi_to_tlul_sim:0.1
+
+  import_cfgs: [
+    "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
+  ]
+
+  sim_tops: ["axi_mgr_protocol_bind", "axi_sub_protocol_bind", "axi_to_tlul_bind"]
+
+  reseed: 1
+
+  uvm_test: axi_to_tlul_base_test
+  uvm_test_seq: ""
+
+  tests: [
+    {
+      name: axi_to_tlul_smoke
+      uvm_test: axi_to_tlul_smoke_test
+      reseed: 5
+    }
+  ]
+
+  regressions: [
+    {
+      name: smoke
+      tests: ["axi_to_tlul_smoke"]
+    }
+  ]
+}
