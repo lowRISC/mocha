@@ -20,19 +20,33 @@ module axi_driver_to_cva6_bridge #(
   parameter type noc_req_t     = top_pkg::axi_req_t,
   parameter type noc_resp_t    = top_pkg::axi_resp_t
 ) (
-  input  logic                     clk_i,
-  input  logic                     rst_ni,
-  input  logic [CVA6Cfg.PCLEN-1:0] boot_addr_i,
-  input  logic [CVA6Cfg.XLEN-1:0]  hart_id_i,
-  input  logic [1:0]               irq_i,
-  input  logic                     ipi_i,
-  input  logic                     time_irq_i,
-  input  logic                     debug_req_i,
-  output logic                     rvfi_probes_o,
-  output logic                     cvxif_req_o,
-  input  logic                     cvxif_resp_i,
-  output noc_req_t                 noc_req_o,
-  input  noc_resp_t                noc_resp_i
+  input  logic                                                                        clk_i,
+  input  logic                                                                        rst_ni,
+  input  logic [CVA6Cfg.PCLEN-1:0]                                                    boot_addr_i,
+  input  logic [CVA6Cfg.XLEN-1:0]                                                     hart_id_i,
+  input  logic [1:0]                                                                  irq_i,
+  input  logic                                                                        ipi_i,
+  input  logic                                                                        time_irq_i,
+  input  logic                                                                        debug_req_i,
+  output logic                                                                        rvfi_probes_o,
+  output logic                                                                        cvxif_req_o,
+  input  logic                                                                        cvxif_resp_i,
+  output noc_req_t                                                                    noc_req_o,
+  input  noc_resp_t                                                                   noc_resp_i,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                       [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0]     icache_tag_cut_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                           [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0] icache_tag_cut_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                       [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]        icache_data_cut_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                           [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]    icache_data_cut_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_user_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_user_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_data_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_data_cfg_rsp_o
 );
   assign rvfi_probes_o = 1'b0;
   assign cvxif_req_o   = 1'b0;
@@ -51,6 +65,11 @@ module axi_driver_to_cva6_bridge #(
     .rst_ni (rst_ni)
   );
 
-  assign noc_req_o          = u_axi_vip.axi_req;
-  assign u_axi_vip.axi_resp = noc_resp_i;
+  assign noc_req_o                 = u_axi_vip.axi_req;
+  assign u_axi_vip.axi_resp        = noc_resp_i;
+  assign icache_tag_cut_cfg_rsp_o  = '0;
+  assign icache_data_cut_cfg_rsp_o = '0;
+  assign dcache_dir_cfg_rsp_o      = '0;
+  assign dcache_dir_user_cfg_rsp_o = '0;
+  assign dcache_data_cfg_rsp_o     = '0;
 endmodule : axi_driver_to_cva6_bridge
