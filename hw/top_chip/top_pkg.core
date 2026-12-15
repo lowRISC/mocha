@@ -12,7 +12,7 @@ filesets:
   files_rtl:
     depend:
       - pulp-platform.org::axi
-      - cosmic::cva6cheri
+      - cosmic::cva6cheri_config_pkg
     files:
       - rtl/top_pkg.sv
     file_type: systemVerilogSource
