@@ -42,10 +42,14 @@ module tb;
   axi_sram #(
     .AddrWidth(SramAddrWidth)
   ) dut (
-    .clk_i     (clk),
-    .rst_ni    (rst_n),
-    .axi_req_i (sram_req),
-    .axi_resp_o(sram_resp)
+    .clk_i         (clk),
+    .rst_ni        (rst_n),
+    .axi_req_i     (sram_req),
+    .axi_resp_o    (sram_resp),
+    .tag_cfg_i     (prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT),
+    .tag_cfg_rsp_o ( ),
+    .data_cfg_i    (prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT),
+    .data_cfg_rsp_o( )
   );
 
   // Start the data and tag memories from random contents, since their initial value is undefined.
