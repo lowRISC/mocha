@@ -36,4 +36,5 @@
   - [Tag Controller](proj/tagctrl.md)
   - [UART](proj/uart.md)
   - [Peripheral Crossbar](proj/xbar_peri.md)
+  - [Top Chip](proj/top_chip.md)
 - [Top Level Verification](dv/README.md)
