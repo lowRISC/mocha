@@ -97,7 +97,46 @@ module top_chip_system #(
   output logic [top_port_interface_pkg::KeyWidth-1:0] key_o,
 
   // Rollback counter value
-  input  logic [top_port_interface_pkg::RollbackCounterWidth-1:0] rollback_counter_i
+  input  logic [top_port_interface_pkg::RollbackCounterWidth-1:0] rollback_counter_i,
+
+  // RAM/ROM config ports
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [cva6_config_pkg::CVA6ConfigIcacheSetAssoc-1:0]
+                                           [top_pkg::CVA6ICacheTagNumCuts-1:0]             cva6_icache_tag_cut_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [cva6_config_pkg::CVA6ConfigIcacheSetAssoc-1:0]
+                                           [top_pkg::CVA6ICacheTagNumCuts-1:0]             cva6_icache_tag_cut_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [cva6_config_pkg::CVA6ConfigIcacheSetAssoc-1:0]
+                                           [top_pkg::CVA6ICacheDataNumCuts-1:0]            cva6_icache_data_cut_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [cva6_config_pkg::CVA6ConfigIcacheSetAssoc-1:0]
+                                           [top_pkg::CVA6ICacheDataNumCuts-1:0]            cva6_icache_data_cut_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [cva6_config_pkg::CVA6ConfigDcacheSetAssoc-1:0] cva6_dcache_dir_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [cva6_config_pkg::CVA6ConfigDcacheSetAssoc-1:0] cva6_dcache_dir_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [cva6_config_pkg::CVA6ConfigDcacheSetAssoc-1:0] cva6_dcache_dir_user_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [cva6_config_pkg::CVA6ConfigDcacheSetAssoc-1:0] cva6_dcache_dir_user_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [cva6_config_pkg::CVA6ConfigDcacheSetAssoc-1:0] cva6_dcache_data_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [cva6_config_pkg::CVA6ConfigDcacheSetAssoc-1:0] cva6_dcache_data_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [top_pkg::TagRootCacheWays-1:0]                 tagctrl_root_dir_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [top_pkg::TagRootCacheWays-1:0]                 tagctrl_root_dir_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [top_pkg::TagRootCacheWays-1:0]
+                                           [top_pkg::AxiDataWidth-1:0]                     tagctrl_root_data_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [top_pkg::TagRootCacheWays-1:0]
+                                           [top_pkg::AxiDataWidth-1:0]                     tagctrl_root_data_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [top_pkg::TagLeafCacheWays-1:0]                 tagctrl_leaf_dir_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [top_pkg::TagLeafCacheWays-1:0]                 tagctrl_leaf_dir_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [top_pkg::TagLeafCacheWays-1:0]
+                                           [top_pkg::AxiDataWidth-1:0]                     tagctrl_leaf_data_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [top_pkg::TagLeafCacheWays-1:0]
+                                           [top_pkg::AxiDataWidth-1:0]                     tagctrl_leaf_data_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t                                                     sram_tag_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t                                                 sram_tag_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t                                                     sram_data_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t                                                 sram_data_ram_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t                                                     i2c_ram_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t                                                 i2c_ram_cfg_rsp_o,
+  input  prim_ram_2p_pkg::ram_2p_cfg_t                                                     spi_device_sys2spi_ram_cfg_i,
+  output prim_ram_2p_pkg::ram_2p_cfg_rsp_t                                                 spi_device_sys2spi_ram_cfg_rsp_o,
+  input  prim_ram_2p_pkg::ram_2p_cfg_t                                                     spi_device_spi2sys_ram_cfg_i,
+  output prim_ram_2p_pkg::ram_2p_cfg_rsp_t                                                 spi_device_spi2sys_ram_cfg_rsp_o,
+  input  prim_rom_pkg::rom_cfg_t                                                           rom_cfg_i
 );
 
   // Local parameters.
@@ -145,6 +184,9 @@ module top_chip_system #(
     boot_cap.addr           = top_pkg::RomCtrlMemBase + 'h80;
     boot_cap.hperms.int_mode = 1'b1;
   end
+
+  // Check that the number of cuts for CVA6 ICache tags in top_pkg is correct
+  `ASSERT_INIT(CVA6ICacheTagNumCuts_A, (((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64) == top_pkg::CVA6ICacheTagNumCuts)
 
   // AXI crossbar configuration
   localparam axi_pkg::xbar_cfg_t xbar_cfg = '{
@@ -302,7 +344,6 @@ module top_chip_system #(
   logic debug_en;
 
   // rom_ctrl related signals
-  prim_rom_pkg::rom_cfg_t                  rom_cfg;
   rom_ctrl_pkg::pwrmgr_data_t              rom_ctrl_pwrmgr_data;
   rom_ctrl_pkg::keymgr_data_t              rom_ctrl_keymgr_data;
   kmac_pkg::app_req_t [KmacNumAppIntf-1:0] kmac_app_req;
@@ -311,9 +352,6 @@ module top_chip_system #(
   // Unused rom_ctrl signals
   logic unused_rom_ctrl_output;
   assign unused_rom_ctrl_output = (|rom_ctrl_keymgr_data);
-
-  // Assigning default values
-  assign rom_cfg = prim_rom_pkg::ROM_CFG_DEFAULT;
 
   // Unused KMAC signals
   logic unused_kmac_output;
@@ -334,19 +372,29 @@ module top_chip_system #(
     .noc_req_t     ( top_pkg::axi_req_t     ),
     .noc_resp_t    ( top_pkg::axi_resp_t    )
   ) i_cva6 (
-    .clk_i         (clkmgr_clocks.clk_main_infra),
-    .rst_ni        (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
-    .boot_addr_i   (boot_cap),
-    .hart_id_i     ('0),
-    .irq_i         (intr),
-    .ipi_i         (1'b0),
-    .time_irq_i    (intr_timer),
-    .debug_req_i   (debug_req_irq),
-    .rvfi_probes_o ( ),
-    .cvxif_req_o   ( ),
-    .cvxif_resp_i  ('0),
-    .noc_req_o     (xbar_host_req[top_pkg::CVA6]),
-    .noc_resp_i    (xbar_host_resp[top_pkg::CVA6])
+    .clk_i                     (clkmgr_clocks.clk_main_infra),
+    .rst_ni                    (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
+    .boot_addr_i               (boot_cap),
+    .hart_id_i                 ('0),
+    .irq_i                     (intr),
+    .ipi_i                     (1'b0),
+    .time_irq_i                (intr_timer),
+    .debug_req_i               (debug_req_irq),
+    .rvfi_probes_o             ( ),
+    .cvxif_req_o               ( ),
+    .cvxif_resp_i              ('0),
+    .noc_req_o                 (xbar_host_req[top_pkg::CVA6]),
+    .noc_resp_i                (xbar_host_resp[top_pkg::CVA6]),
+    .icache_tag_cut_cfg_i      (cva6_icache_tag_cut_ram_cfg_i),
+    .icache_tag_cut_cfg_rsp_o  (cva6_icache_tag_cut_ram_cfg_rsp_o),
+    .icache_data_cut_cfg_i     (cva6_icache_data_cut_ram_cfg_i),
+    .icache_data_cut_cfg_rsp_o (cva6_icache_data_cut_ram_cfg_rsp_o),
+    .dcache_dir_cfg_i          (cva6_dcache_dir_ram_cfg_i),
+    .dcache_dir_cfg_rsp_o      (cva6_dcache_dir_ram_cfg_rsp_o),
+    .dcache_dir_user_cfg_i     (cva6_dcache_dir_user_ram_cfg_i),
+    .dcache_dir_user_cfg_rsp_o (cva6_dcache_dir_user_ram_cfg_rsp_o),
+    .dcache_data_cfg_i         (cva6_dcache_data_ram_cfg_i),
+    .dcache_data_cfg_rsp_o     (cva6_dcache_data_ram_cfg_rsp_o)
   );
 
   // RISC-V debug module.
@@ -386,7 +434,13 @@ module top_chip_system #(
 
     // Capability AXI interface
     .axi_req_i  (xbar_device_req[top_pkg::SRAM]),
-    .axi_resp_o (xbar_device_resp[top_pkg::SRAM])
+    .axi_resp_o (xbar_device_resp[top_pkg::SRAM]),
+
+    // RAM config ports
+    .tag_cfg_i      (sram_tag_ram_cfg_i),
+    .tag_cfg_rsp_o  (sram_tag_ram_cfg_rsp_o),
+    .data_cfg_i     (sram_data_ram_cfg_i),
+    .data_cfg_rsp_o (sram_data_ram_cfg_rsp_o)
   );
 
   // SW-DV window AXI passthrough
@@ -625,8 +679,8 @@ module top_chip_system #(
     .lsio_trigger_o  ( ),
 
     // Unused RAM config ports
-    .ram_cfg_i     (prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT),
-    .ram_cfg_rsp_o ( ),
+    .ram_cfg_i     (i2c_ram_cfg_i),
+    .ram_cfg_rsp_o (i2c_ram_cfg_rsp_o),
 
     // I^2C interface.
     .cio_scl_i     (i2c_scl_i),
@@ -737,10 +791,10 @@ module top_chip_system #(
     .intr_tpm_rdfifo_cmd_end_o       (spi_device_interrupts[6]),
     .intr_tpm_rdfifo_drop_o          (spi_device_interrupts[7]),
 
-    .ram_cfg_sys2spi_i     (prim_ram_2p_pkg::RAM_2P_CFG_DEFAULT),
-    .ram_cfg_rsp_sys2spi_o ( ),
-    .ram_cfg_spi2sys_i     (prim_ram_2p_pkg::RAM_2P_CFG_DEFAULT),
-    .ram_cfg_rsp_spi2sys_o ( ),
+    .ram_cfg_sys2spi_i     (spi_device_sys2spi_ram_cfg_i),
+    .ram_cfg_rsp_sys2spi_o (spi_device_sys2spi_ram_cfg_rsp_o),
+    .ram_cfg_spi2sys_i     (spi_device_spi2sys_ram_cfg_i),
+    .ram_cfg_rsp_spi2sys_o (spi_device_spi2sys_ram_cfg_rsp_o),
 
     .sck_monitor_o ( ),
 
@@ -1067,6 +1121,8 @@ module top_chip_system #(
   axi_tagctrl_top #(
     .cap_size            ( top_pkg::CapSizeBits          ),
     .tagged_chunk_size   ( top_pkg::CapSizeBits / 8      ),
+    .root_cache_ways     ( top_pkg::TagRootCacheWays     ),
+    .leaf_cache_ways     ( top_pkg::TagLeafCacheWays     ),
     .init_covered_base   ( 32'(top_pkg::DRAMBase)        ),
     .init_covered_top    ( 32'(top_pkg::TagCacheMemBase) ),
     .init_tag_table_base ( 32'(top_pkg::TagCacheMemBase) ),
@@ -1089,7 +1145,15 @@ module top_chip_system #(
     .tagged_sub_req_i    (tag_controller_isolated_req),
     .tagged_sub_resp_o   (tag_controller_isolated_resp),
     .untagged_mgr_req_o  (dram_req_o),
-    .untagged_mgr_resp_i (dram_resp_i)
+    .untagged_mgr_resp_i (dram_resp_i),
+    .root_dir_cfg_i      (tagctrl_root_dir_ram_cfg_i),
+    .root_dir_cfg_rsp_o  (tagctrl_root_dir_ram_cfg_rsp_o),
+    .root_data_cfg_i     (tagctrl_root_data_ram_cfg_i),
+    .root_data_cfg_rsp_o (tagctrl_root_data_ram_cfg_rsp_o),
+    .leaf_dir_cfg_i      (tagctrl_leaf_dir_ram_cfg_i),
+    .leaf_dir_cfg_rsp_o  (tagctrl_leaf_dir_ram_cfg_rsp_o),
+    .leaf_data_cfg_i     (tagctrl_leaf_data_ram_cfg_i),
+    .leaf_data_cfg_rsp_o (tagctrl_leaf_data_ram_cfg_rsp_o)
   );
 
   // The tag table must fit in the carve-out between TagCacheMemBase and the
@@ -1179,7 +1243,7 @@ module top_chip_system #(
     .alert_rx_i  (prim_alert_pkg::ALERT_RX_DEFAULT),
 
     // Inter-module signals
-    .rom_cfg_i      (rom_cfg),
+    .rom_cfg_i      (rom_cfg_i),
     .pwrmgr_data_o  (rom_ctrl_pwrmgr_data),
     .keymgr_data_o  (rom_ctrl_keymgr_data),
     .kmac_data_o    (kmac_app_req[0]),

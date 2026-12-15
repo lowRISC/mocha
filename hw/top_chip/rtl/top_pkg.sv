@@ -126,9 +126,8 @@ package top_pkg;
   localparam longint unsigned TagCacheMemLength        = DRAMPhysicalLength >> $clog2(CapSizeBits);
   localparam longint unsigned DRAMUsableLength         = DRAMPhysicalLength - TagCacheMemLength;
   localparam longint unsigned TagCacheMemBase          = DRAMBase + DRAMUsableLength;
-  localparam int     unsigned TagCacheSetAssociativity = 8;
-  localparam int     unsigned TagCacheNumLines         = 128; // Number of cache lines in each set
-  localparam int     unsigned TagCacheNumBlocks        = 4;   // Number of words in a cache line
+  localparam int     unsigned TagRootCacheWays         = 4;   // Set associativity of the root tag cache
+  localparam int     unsigned TagLeafCacheWays         = 4;   // Set associativity of the leaf tag cache
 
   // AXI parameters
   localparam AxiIdWidth     = cva6_config_pkg::CVA6ConfigAxiIdWidth;  // Primary crossbar host-side ID

@@ -349,7 +349,38 @@ module chip_mocha_genesys2 #(
     .key_o ( ),
 
     // Rollback counter value
-    .rollback_counter_i ('1)
+    .rollback_counter_i ('1),
+
+    // RAM/ROM config tie-offs
+    .cva6_icache_tag_cut_ram_cfg_i      ('{default: '{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}}),
+    .cva6_icache_tag_cut_ram_cfg_rsp_o  ( ),
+    .cva6_icache_data_cut_ram_cfg_i     ('{default: '{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}}),
+    .cva6_icache_data_cut_ram_cfg_rsp_o ( ),
+    .cva6_dcache_dir_ram_cfg_i          ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .cva6_dcache_dir_ram_cfg_rsp_o      ( ),
+    .cva6_dcache_dir_user_ram_cfg_i     ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .cva6_dcache_dir_user_ram_cfg_rsp_o ( ),
+    .cva6_dcache_data_ram_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .cva6_dcache_data_ram_cfg_rsp_o     ( ),
+    .tagctrl_root_dir_ram_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .tagctrl_root_dir_ram_cfg_rsp_o     ( ),
+    .tagctrl_root_data_ram_cfg_i        ('{default: '{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}}),
+    .tagctrl_root_data_ram_cfg_rsp_o    ( ),
+    .tagctrl_leaf_dir_ram_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .tagctrl_leaf_dir_ram_cfg_rsp_o     ( ),
+    .tagctrl_leaf_data_ram_cfg_i        ('{default: '{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}}),
+    .tagctrl_leaf_data_ram_cfg_rsp_o    ( ),
+    .sram_tag_ram_cfg_i                 (prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT),
+    .sram_tag_ram_cfg_rsp_o             ( ),
+    .sram_data_ram_cfg_i                (prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT),
+    .sram_data_ram_cfg_rsp_o            ( ),
+    .i2c_ram_cfg_i                      (prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT),
+    .i2c_ram_cfg_rsp_o                  ( ),
+    .spi_device_sys2spi_ram_cfg_i       (prim_ram_2p_pkg::RAM_2P_CFG_DEFAULT),
+    .spi_device_sys2spi_ram_cfg_rsp_o   ( ),
+    .spi_device_spi2sys_ram_cfg_i       (prim_ram_2p_pkg::RAM_2P_CFG_DEFAULT),
+    .spi_device_spi2sys_ram_cfg_rsp_o   ( ),
+    .rom_cfg_i                          (prim_rom_pkg::ROM_CFG_DEFAULT)
   );
 
   // GPIO tri-state output drivers
