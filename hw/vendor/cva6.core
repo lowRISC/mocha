@@ -10,6 +10,7 @@ filesets:
   files_rtl:
     depend:
       - pulp-platform.org::axi
+      - cosmic::cva6cheri_config_pkg
       - lowrisc:common_cells:all
       - lowrisc:cosmic:hpdcache
       - lowrisc:cosmic:cvfpu
@@ -19,8 +20,6 @@ filesets:
       - cva6_cheri/core/include/rvfi_types.svh: {is_include_file: true, include_path: cva6_cheri/core/include}
       - cva6_cheri/core/include/cvxif_types.svh: {is_include_file: true, include_path: cva6_cheri/core/include}
       # Packages.
-      - cva6_cheri/core/include/config_pkg.sv
-      - cva6_cheri/core/include/cv64a6_imafdczcheri_sv39_hpdcache_wb_config_pkg.sv
       - cva6_cheri/core/include/riscv_pkg.sv
       - cva6_cheri/core/include/cva6_cheri_pkg.sv
       - cva6_cheri/core/include/aes_pkg.sv

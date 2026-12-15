@@ -1,0 +1,19 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "cosmic::cva6cheri_config_pkg"
+description: "CVA6-CHERI config package core file for COSMIC project."
+
+filesets:
+  files_rtl:
+    files:
+      - cva6_cheri/core/include/config_pkg.sv
+      - cva6_cheri/core/include/cv64a6_imafdczcheri_sv39_hpdcache_wb_config_pkg.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_rtl
