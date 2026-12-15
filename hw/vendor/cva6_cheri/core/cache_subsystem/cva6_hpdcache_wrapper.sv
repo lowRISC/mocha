@@ -111,7 +111,19 @@ module cva6_hpdcache_wrapper
 
     output logic                 dcache_mem_resp_write_ready_o,
     input  logic                 dcache_mem_resp_write_valid_i,
-    input  hpdcache_mem_resp_w_t dcache_mem_resp_write_i
+    input  hpdcache_mem_resp_w_t dcache_mem_resp_write_i,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                         [HPDcacheCfg.u.accessWords-1:0]     data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                             [HPDcacheCfg.u.accessWords-1:0] data_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.mshrWays-1:0]    mshr_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.mshrWays-1:0]    mshr_cfg_rsp_o
 );
 
   localparam int HPDCACHE_NREQUESTERS = NumPorts + 1;
@@ -376,7 +388,16 @@ module cva6_hpdcache_wrapper
       .cfg_default_wb_i                   (1'b0),
       .cfg_scrub_enable_i                 (1'b0),
       .cfg_scrub_period_i                 ('0),
-      .cfg_scrub_restart_i                (1'b0)
+      .cfg_scrub_restart_i                (1'b0),
+
+      .dir_cfg_i         (dir_cfg_i),
+      .dir_cfg_rsp_o     (dir_cfg_rsp_o),
+      .dir_user_cfg_i    (dir_user_cfg_i),
+      .dir_user_cfg_rsp_o(dir_user_cfg_rsp_o),
+      .data_cfg_i        (data_cfg_i),
+      .data_cfg_rsp_o    (data_cfg_rsp_o),
+      .mshr_cfg_i        (mshr_cfg_i),
+      .mshr_cfg_rsp_o    (mshr_cfg_rsp_o)
   );
 
   assign dcache_miss_o = dcache_read_miss, wbuffer_not_ni_o = wbuffer_empty_o;

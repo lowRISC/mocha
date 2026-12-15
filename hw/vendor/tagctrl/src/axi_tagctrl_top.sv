@@ -81,7 +81,20 @@ module axi_tagctrl_top #(
     /// AXI4+ATOP master port request, memory side
     output mst_req_t untagged_mgr_req_o,
     /// AXI4+ATOP master port response, memory side
-    input mst_resp_t untagged_mgr_resp_i
+    input mst_resp_t untagged_mgr_resp_i,
+    /// RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [root_cache_ways-1:0] root_dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [root_cache_ways-1:0] root_dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [root_cache_ways-1:0]
+                                             [axi_data_width-1:0]  root_data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [root_cache_ways-1:0]
+                                             [axi_data_width-1:0]  root_data_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [leaf_cache_ways-1:0] leaf_dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [leaf_cache_ways-1:0] leaf_dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [leaf_cache_ways-1:0]
+                                             [axi_data_width-1:0]  leaf_data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [leaf_cache_ways-1:0]
+                                             [axi_data_width-1:0]  leaf_data_cfg_rsp_o
 );
   `include "axi/typedef.svh"
   `include "axi_tagctrl/typedef.svh"
@@ -306,7 +319,17 @@ module axi_tagctrl_top #(
     .mem_req_o(tagc_req),
     .mem_resp_i(tagc_resp),
     // performance events
-    .events_o(events.lookup_engine_events)
+    .events_o(events.lookup_engine_events),
+
+    // RAM config ports
+    .root_dir_cfg_i      (root_dir_cfg_i),
+    .root_dir_cfg_rsp_o  (root_dir_cfg_rsp_o),
+    .root_data_cfg_i     (root_data_cfg_i),
+    .root_data_cfg_rsp_o (root_data_cfg_rsp_o),
+    .leaf_dir_cfg_i      (leaf_dir_cfg_i),
+    .leaf_dir_cfg_rsp_o  (leaf_dir_cfg_rsp_o),
+    .leaf_data_cfg_i     (leaf_data_cfg_i),
+    .leaf_data_cfg_rsp_o (leaf_data_cfg_rsp_o)
   );
 
   //--------------------------------//

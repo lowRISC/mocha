@@ -187,4 +187,10 @@ package top_pkg;
   // AXI Lite type definitions
   `AXI_LITE_TYPEDEF_ALL(axi_lite, addr_t, data_t, strb_t)
 
+  // SRAM and ROM physical cut parameters
+  // Magic constants here are checked in the vendor modules or in the Mocha top with assertions
+  // where possible.
+  localparam int unsigned CVA6ICacheTagNumCuts  = 1;
+  localparam int unsigned CVA6ICacheDataNumCuts = (cva6_config_pkg::CVA6ConfigIcacheLineWidth+63)/64;
+
 endpackage

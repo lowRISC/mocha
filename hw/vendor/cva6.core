@@ -14,7 +14,9 @@ filesets:
       - lowrisc:common_cells:all
       - lowrisc:cosmic:hpdcache
       - lowrisc:cosmic:cvfpu
+      - lowrisc:prim:assert
       - lowrisc:prim:lfsr
+      - lowrisc:prim:ram_1p
     files:
       # Includes.
       - cva6_cheri/core/include/rvfi_types.svh: {is_include_file: true, include_path: cva6_cheri/core/include}

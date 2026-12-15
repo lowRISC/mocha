@@ -17,7 +17,11 @@ module hpdcache_sram_watomenable
     input  logic [ADDR_SIZE-1:0]                         addr,
     input  logic [DATA_SIZE-1:0]                         wdata,
     input  logic [(DATA_SIZE+ATOM_SIZE-1)/ATOM_SIZE-1:0] watomenable,
-    output logic [DATA_SIZE-1:0]                         rdata
+    output logic [DATA_SIZE-1:0]                         rdata,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t cfg_rsp_o
 );
 
     // Bit write mask
@@ -44,8 +48,8 @@ module hpdcache_sram_watomenable
         .wdata_i   (wdata),
         .addr_i    (addr),
         .rdata_o   (rdata),
-        .cfg_i     ('0),
-        .cfg_rsp_o ( )
+        .cfg_i     (cfg_i),
+        .cfg_rsp_o (cfg_rsp_o)
     );
 
 endmodule : hpdcache_sram_watomenable

@@ -92,7 +92,11 @@ import hpdcache_pkg::*;
     output logic                  ack_is_prefetch_o,
     output logic                  ack_wback_o,
     output logic                  ack_dirty_o,
-    output cbuf_id_t              ack_cbuf_id_o
+    output cbuf_id_t              ack_cbuf_id_o,
+
+    //  RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.mshrWays-1:0] cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.mshrWays-1:0] cfg_rsp_o
 );
     //  }}}
 
@@ -333,6 +337,8 @@ import hpdcache_pkg::*;
                 .wdata         (mshr_wdata),
                 .rdata         (mshr_rdata)
             );
+            // RAM config output tie-off
+            assign cfg_rsp_o = '0;
         end else begin : gen_mshr_sram
             hpdcache_sram_wbyteenable #(
                 .DATA_SIZE     (HPDCACHE_MSHR_RAM_ENTRY_BITS),
@@ -351,7 +357,9 @@ import hpdcache_pkg::*;
                 .err_inj_i     (1'b0),
                 .err_inj_msk_i ('0),
                 .err_cor_o     (/*open*/),
-                .err_unc_o     (/*open*/)
+                .err_unc_o     (/*open*/),
+                .cfg_i         (cfg_i),
+                .cfg_rsp_o     (cfg_rsp_o)
             );
         end
     end else begin : gen_mshr_wmask

@@ -9,6 +9,6 @@
   upstream:
   {
     url: https://github.com/lowRISC/cva6-cheri.git
-    rev: c1eda9b54e7684c2c39926118405f5b1b93e4f17
+    rev: a5a13f02a0a102cb8bcd70be030e69b21e44bcde
   }
 }

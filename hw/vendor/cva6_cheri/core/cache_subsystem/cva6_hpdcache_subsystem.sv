@@ -12,6 +12,8 @@
 //              instruction cache and the Core-V High-Performance L1
 //              data cache (CV-HPDcache).
 
+`include "prim_assert.sv"
+
 module cva6_hpdcache_subsystem
 //  Parameters
 //  {{{
@@ -118,8 +120,24 @@ module cva6_hpdcache_subsystem
     // TO_BE_COMPLETED - TO_BE_COMPLETED
     output logic [NrHwPrefetchers-1:0][63:0] hwpf_throttle_o,
     // TO_BE_COMPLETED - TO_BE_COMPLETED
-    output logic [               63:0]       hwpf_status_o
+    output logic [               63:0]       hwpf_status_o,
     //  }}}
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                         [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0]     icache_tag_cut_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                             [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0] icache_tag_cut_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                         [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]        icache_data_cut_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                             [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]    icache_data_cut_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_user_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_user_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_data_cfg_rsp_o
 );
   //  }}}
 
@@ -164,7 +182,12 @@ module cva6_hpdcache_subsystem
       .mem_rtrn_i    (icache_miss_resp),
       .mem_data_req_o(icache_miss_valid),
       .mem_data_ack_i(icache_miss_ready),
-      .mem_data_o    (icache_miss)
+      .mem_data_o    (icache_miss),
+
+      .tag_cut_cfg_i     (icache_tag_cut_cfg_i),
+      .tag_cut_cfg_rsp_o (icache_tag_cut_cfg_rsp_o),
+      .data_cut_cfg_i    (icache_data_cut_cfg_i),
+      .data_cut_cfg_rsp_o(icache_data_cut_cfg_rsp_o)
   );
   //  }}}
 
@@ -350,8 +373,24 @@ module cva6_hpdcache_subsystem
 
       .dcache_mem_resp_write_ready_o(dcache_write_resp_ready),
       .dcache_mem_resp_write_valid_i(dcache_write_resp_valid),
-      .dcache_mem_resp_write_i(dcache_write_resp)
+      .dcache_mem_resp_write_i(dcache_write_resp),
+
+      .dir_cfg_i          (dcache_dir_cfg_i),
+      .dir_cfg_rsp_o      (dcache_dir_cfg_rsp_o),
+      .dir_user_cfg_i     (dcache_dir_user_cfg_i),
+      .dir_user_cfg_rsp_o (dcache_dir_user_cfg_rsp_o),
+      .data_cfg_i         (dcache_data_cfg_i),
+      .data_cfg_rsp_o     (dcache_data_cfg_rsp_o),
+      // Mocha DCache does not use SRAM for MSHR
+      .mshr_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+      .mshr_cfg_rsp_o     ( )
   );
+
+  // Check that Mocha CVA6 HPDcache does not use SRAM for MSHR
+  `ASSERT_INIT(CVA6DCacheMSHRRegBank_A, HPDcacheCfg.u.mshrUseRegbank == 1)
+  // Check assumptions for RAM config port widths to not depend on HPDcacheCfg
+  `ASSERT_INIT(CVA6DCacheDataWaysPerRamWord1_A, HPDcacheCfg.u.dataWaysPerRamWord == 1)
+  `ASSERT_INIT(CVA6DCacheAccessWords1_A, HPDcacheCfg.u.accessWords == 1)
 
   //  AXI arbiter instantiation
   //  {{{
