@@ -15,7 +15,13 @@ module axi_sram #(
 
   // Capability AXI interface
   input  top_pkg::axi_dev_req_t  axi_req_i,
-  output top_pkg::axi_dev_resp_t axi_resp_o
+  output top_pkg::axi_dev_resp_t axi_resp_o,
+
+  // RAM config ports
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     tag_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t tag_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     data_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t data_cfg_rsp_o
 );
 
   // Every tag entry can store AxiDataWidth capability tags
@@ -232,8 +238,8 @@ module axi_sram #(
     .wmask_i (sram_tag_muxed_wmask),
     .rdata_o (sram_tag_rdata),
 
-    .cfg_i     ('0),
-    .cfg_rsp_o ( )
+    .cfg_i     (tag_cfg_i),
+    .cfg_rsp_o (tag_cfg_rsp_o)
   );
 
   // Remove base offset and convert byte address to 64-bit word address
@@ -261,8 +267,8 @@ module axi_sram #(
     .wmask_i (sram_wmask),
     .rdata_o (sram_rdata),
 
-    .cfg_i     ('0),
-    .cfg_rsp_o ( )
+    .cfg_i     (data_cfg_i),
+    .cfg_rsp_o (data_cfg_rsp_o)
   );
 
   // Single-cycle read response.
