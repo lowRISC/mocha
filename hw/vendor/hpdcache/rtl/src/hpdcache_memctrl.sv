@@ -188,8 +188,18 @@ import hpdcache_pkg::*;
     input  logic                                data_err_read_i,
     output hpdcache_access_data_t               data_err_rdata_o,
     input  logic                                data_err_write_i,
-    input  hpdcache_access_data_t               data_err_wdata_i
+    input  hpdcache_access_data_t               data_err_wdata_i,
     //      }}}
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                         [HPDcacheCfg.u.accessWords-1:0]     data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                             [HPDcacheCfg.u.accessWords-1:0] data_cfg_rsp_o
 );
     //  }}}
 
@@ -489,7 +499,9 @@ import hpdcache_pkg::*;
                 .err_inj_i     (1'b0),
                 .err_inj_msk_i ('0),
                 .err_cor_o     (dir_err_cor_o[dir_w]),
-                .err_unc_o     (dir_err_unc_o[dir_w])
+                .err_unc_o     (dir_err_unc_o[dir_w]),
+                .cfg_i         (dir_cfg_i[dir_w]),
+                .cfg_rsp_o     (dir_cfg_rsp_o[dir_w])
             );
 
             assign dir_err_valid_o[dir_w] = dir_rentry[dir_w].valid;
@@ -510,10 +522,15 @@ import hpdcache_pkg::*;
                     .addr        (user_addr),
                     .wdata       (user_wentry[dir_w]),
                     .watomenable (user_watomenable[dir_w]),
-                    .rdata       (user_rentry[dir_w])
+                    .rdata       (user_rentry[dir_w]),
+                    .cfg_i       (dir_user_cfg_i[dir_w]),
+                    .cfg_rsp_o   (dir_user_cfg_rsp_o[dir_w])
                 ); // XXX TODO Tag ECC
             end else begin : gen_user_rentry_default
                 assign user_rentry[dir_w] = '0;
+
+                // RAM config output tie-off
+                assign dir_user_cfg_rsp_o[dir_w] = '0;
             end
         end
 
@@ -539,7 +556,9 @@ import hpdcache_pkg::*;
                     .err_inj_i     (1'b0),
                     .err_inj_msk_i ('0),
                     .err_cor_o     (data_ecc_cor[y][x]),
-                    .err_unc_o     (data_ecc_unc[y][x])
+                    .err_unc_o     (data_ecc_unc[y][x]),
+                    .cfg_i         (data_cfg_i[y][x]),
+                    .cfg_rsp_o     (data_cfg_rsp_o[y][x])
                 );
             end
         end

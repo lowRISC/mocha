@@ -32,7 +32,11 @@ module hpdcache_sram_wbyteenable
     input  logic                                                    err_inj_i,
     input  logic [NDATA-1:0][DATA_SIZE-1:0]                         err_inj_msk_i,
     output logic [NDATA-1:0]                                        err_cor_o,
-    output logic [NDATA-1:0]                                        err_unc_o
+    output logic [NDATA-1:0]                                        err_unc_o,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [NDATA-1:0]            cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [NDATA-1:0]            cfg_rsp_o
 );
 
     if (ECC_EN) begin : gen_sram_ecc
@@ -84,8 +88,8 @@ module hpdcache_sram_wbyteenable
                 .wdata_i   (wdata[i]),
                 .addr_i    (addr),
                 .rdata_o   (rdata[i]),
-                .cfg_i     ('0),
-                .cfg_rsp_o ( )
+                .cfg_i     (cfg_i[i]),
+                .cfg_rsp_o (cfg_rsp_o[i])
             );
         end
 

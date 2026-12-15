@@ -24,6 +24,7 @@
 // 3) NC accesses to I/O space are expected to return 32bit from memory.
 //
 
+`include "prim_assert.sv"
 
 module cva6_icache
   import ariane_pkg::*;
@@ -60,7 +61,17 @@ module cva6_icache
     input  icache_rtrn_t mem_rtrn_i,
     output logic         mem_data_req_o,
     input  logic         mem_data_ack_i,
-    output icache_req_t  mem_data_o
+    output icache_req_t  mem_data_o,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                         [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0]     tag_cut_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                             [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0] tag_cut_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                         [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]        data_cut_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                             [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]    data_cut_cfg_rsp_o
 );
 
   localparam ICACHE_OFFSET_WIDTH = $clog2(CVA6Cfg.ICACHE_LINE_WIDTH / 8);
@@ -482,7 +493,13 @@ module cva6_icache
         .wdata_i({vld_wdata[i], cl_tag_q}),
         .be_i   ('1),
         .ruser_o(),
-        .rdata_o(cl_tag_valid_rdata[i])
+        .rdata_o(cl_tag_valid_rdata[i]),
+
+        .cut_cfg_i         (tag_cut_cfg_i[i]),
+        .cut_cfg_rsp_o     (tag_cut_cfg_rsp_o[i]),
+        // No user field for this tag RAM
+        .cut_user_cfg_i    ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+        .cut_user_cfg_rsp_o( )
     );
 
     assign cl_tag_rdata[i] = cl_tag_valid_rdata[i][CVA6Cfg.ICACHE_TAG_WIDTH-1:0];
@@ -506,8 +523,17 @@ module cva6_icache
         .wdata_i(mem_rtrn_i.data),
         .be_i   ('1),
         .ruser_o(cl_ruser[i]),
-        .rdata_o(cl_rdata[i])
+        .rdata_o(cl_rdata[i]),
+
+        .cut_cfg_i         (data_cut_cfg_i[i]),
+        .cut_cfg_rsp_o     (data_cut_cfg_rsp_o[i]),
+        // No user field for this data RAM
+        .cut_user_cfg_i    ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+        .cut_user_cfg_rsp_o( )
     );
+
+    // Check that Mocha CVA6 config sets FETCH_USER_EN to 0
+    `ASSERT_INIT(CVA6ICacheDataNoUser_A, CVA6Cfg.FETCH_USER_EN == 0)
   end
 
 

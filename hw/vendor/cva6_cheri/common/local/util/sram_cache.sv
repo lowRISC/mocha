@@ -37,7 +37,13 @@ module sram_cache #(
    input  logic [DATA_WIDTH-1:0]         wdata_i,
    input  logic [(DATA_WIDTH+7)/8-1:0]   be_i,
    output logic [USER_WIDTH-1:0]         ruser_o,
-   output logic [DATA_WIDTH-1:0]         rdata_o
+   output logic [DATA_WIDTH-1:0]         rdata_o,
+
+   // RAM config ports
+   input  prim_ram_1p_pkg::ram_1p_cfg_t     [(DATA_WIDTH+63)/64-1:0] cut_cfg_i,
+   output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [(DATA_WIDTH+63)/64-1:0] cut_cfg_rsp_o,
+   input  prim_ram_1p_pkg::ram_1p_cfg_t     [(DATA_WIDTH+63)/64-1:0] cut_user_cfg_i,
+   output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [(DATA_WIDTH+63)/64-1:0] cut_user_cfg_rsp_o
 );
   localparam DATA_AND_USER_WIDTH = USER_EN ? DATA_WIDTH + USER_WIDTH : DATA_WIDTH;
   if (TECHNO_CUT) begin : gen_techno_cut
@@ -118,7 +124,13 @@ module sram_cache #(
           .wdata_i(wdata_i),
           .be_i   (be_i),
           .ruser_o(ruser_o),
-          .rdata_o(rdata_o)
+          .rdata_o(rdata_o),
+
+          // RAM config ports
+          .cut_cfg_i         (cut_cfg_i),
+          .cut_cfg_rsp_o     (cut_cfg_rsp_o),
+          .cut_user_cfg_i    (cut_user_cfg_i),
+          .cut_user_cfg_rsp_o(cut_user_cfg_rsp_o)
       );
   end
 

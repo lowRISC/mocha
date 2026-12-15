@@ -20,6 +20,8 @@
 
 /* verilator lint_off WIDTH */
 
+`include "prim_assert.sv"
+
 module cva6_shared_tlb #(
     parameter config_pkg::cva6_cfg_t CVA6Cfg = config_pkg::cva6_cfg_empty,
     parameter type pte_cva6_t = logic,
@@ -527,7 +529,13 @@ module cva6_shared_tlb #(
           .wdata_i(tag_wr_data),
           .be_i   ('1),
           .ruser_o(),
-          .rdata_o(tag_rd_data[i])
+          .rdata_o(tag_rd_data[i]),
+
+          // Disconnected because CVA6 in Mocha does not use shared TLB
+          .cut_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+          .cut_cfg_rsp_o     ( ),
+          .cut_user_cfg_i    ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+          .cut_user_cfg_rsp_o( )
       );
 
       assign shared_tag_rd[i] = shared_tag_t'(tag_rd_data[i]);
@@ -547,13 +555,22 @@ module cva6_shared_tlb #(
             .wdata_i(pte_wr_data[a]),
             .be_i   ('1),
             .ruser_o(),
-            .rdata_o(pte_rd_data[i][a])
+            .rdata_o(pte_rd_data[i][a]),
+
+            // Disconnected because CVA6 in Mocha does not use shared TLB
+            .cut_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+            .cut_cfg_rsp_o     ( ),
+            .cut_user_cfg_i    ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+            .cut_user_cfg_rsp_o( )
         );
         assign pte[i][a] = pte_cva6_t'(pte_rd_data[i][a]);
       end
     end else begin
       assign shared_tag_rd[i] = '0;
     end
+
+    // Check that CVA6 in Mocha does not use shared TLB
+    `ASSERT_INIT(CVA6NoSharedTlb_A, CVA6Cfg.UseSharedTlb == 0)
   end
 endmodule
 

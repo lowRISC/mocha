@@ -7,6 +7,7 @@
 
 `include "axi/typedef.svh"
 `include "axi_tagctrl/typedef.svh"
+`include "prim_assert.sv"
 
 import lookup_engine_hpdcache_cfg_pkg::*;
 
@@ -82,7 +83,21 @@ module tag_lookup_engine #(
 
   // performance events //
   ////////////////////////
-  output axi_tagctrl_pkg::tag_lookup_engine_events_t events_o
+  output axi_tagctrl_pkg::tag_lookup_engine_events_t events_o,
+
+  // RAM config ports
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [ROOT_CACHE_WAYS-1:0] root_dir_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [ROOT_CACHE_WAYS-1:0] root_dir_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [ROOT_CACHE_WAYS-1:0]
+                                           [AxiDataWidth-1:0]    root_data_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [ROOT_CACHE_WAYS-1:0]
+                                           [AxiDataWidth-1:0]    root_data_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [LEAF_CACHE_WAYS-1:0] leaf_dir_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [LEAF_CACHE_WAYS-1:0] leaf_dir_cfg_rsp_o,
+  input  prim_ram_1p_pkg::ram_1p_cfg_t     [LEAF_CACHE_WAYS-1:0]
+                                           [AxiDataWidth-1:0]    leaf_data_cfg_i,
+  output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [LEAF_CACHE_WAYS-1:0]
+                                           [AxiDataWidth-1:0]    leaf_data_cfg_rsp_o
 );
 
   //////////////////////////////////////////////////////////////////////////////
@@ -291,8 +306,23 @@ module tag_lookup_engine #(
     //// tag store memory interfaces //
     ///////////////////////////////////
     .mem_req_o(root_mem_req),
-    .mem_resp_i(root_mem_resp)
+    .mem_resp_i(root_mem_resp),
+
+    // RAM config ports
+    .dir_cfg_i          (root_dir_cfg_i),
+    .dir_cfg_rsp_o      (root_dir_cfg_rsp_o),
+    .dir_user_cfg_i     ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .dir_user_cfg_rsp_o ( ),
+    .data_cfg_i         (root_data_cfg_i),
+    .data_cfg_rsp_o     (root_data_cfg_rsp_o),
+    .mshr_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .mshr_cfg_rsp_o     ( )
   );
+
+  // Check that root tag cache does not enable user bits
+  `ASSERT_INIT(TagCtrlRootCacheUserDisabled_A, root_hpdcache_cfg.userEn == 0)
+  // Check that root tag cache does not use SRAM for MSHR
+  `ASSERT_INIT(TagCtrlRootCacheMSHRRegBank_A, root_hpdcache_cfg.mshrUseRegbank == 1)
 
   // leaf accesses
   logic leaf_write_req_ready_arr[1];
@@ -373,8 +403,23 @@ module tag_lookup_engine #(
     //// tag store memory interfaces //
     ///////////////////////////////////
     .mem_req_o(leaf_mem_req),
-    .mem_resp_i(leaf_mem_resp)
+    .mem_resp_i(leaf_mem_resp),
+
+    // RAM config ports
+    .dir_cfg_i          (leaf_dir_cfg_i),
+    .dir_cfg_rsp_o      (leaf_dir_cfg_rsp_o),
+    .dir_user_cfg_i     ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .dir_user_cfg_rsp_o ( ),
+    .data_cfg_i         (leaf_data_cfg_i),
+    .data_cfg_rsp_o     (leaf_data_cfg_rsp_o),
+    .mshr_cfg_i         ('{default: prim_ram_1p_pkg::RAM_1P_CFG_DEFAULT}),
+    .mshr_cfg_rsp_o     ( )
   );
+
+  // Check that leaf tag cache does not enable user bits
+  `ASSERT_INIT(TagCtrlLeafCacheUserDisabled_A, leaf_hpdcache_cfg.userEn == 0)
+  // Check that leaf tag cache does not use SRAM for MSHR
+  `ASSERT_INIT(TagCtrlLeafCacheMSHRRegBank_A, leaf_hpdcache_cfg.mshrUseRegbank == 1)
 
   //////////////////////////////////////////////////////////////////////////////
   // converge tag store memory traffic

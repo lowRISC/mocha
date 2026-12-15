@@ -135,7 +135,19 @@ import hpdcache_pkg::*;
     input  logic                          cfg_default_wb_i,
     input  logic                          cfg_scrub_enable_i,
     input  logic unsigned [5:0]           cfg_scrub_period_i,
-    input  logic                          cfg_scrub_restart_i
+    input  logic                          cfg_scrub_restart_i,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                         [HPDcacheCfg.u.accessWords-1:0]     data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                             [HPDcacheCfg.u.accessWords-1:0] data_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.mshrWays-1:0]    mshr_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.mshrWays-1:0]    mshr_cfg_rsp_o
 );
     //  }}}
 
@@ -692,7 +704,14 @@ import hpdcache_pkg::*;
         .evt_req_on_hold_o,
         .evt_rtab_rollback_o,
         .evt_stall_refill_o,
-        .evt_stall_o
+        .evt_stall_o,
+
+        .dir_cfg_i,
+        .dir_cfg_rsp_o,
+        .dir_user_cfg_i,
+        .dir_user_cfg_rsp_o,
+        .data_cfg_i,
+        .data_cfg_rsp_o
     );
     //  }}}
 
@@ -861,7 +880,10 @@ import hpdcache_pkg::*;
         .mem_resp_valid_i                   (mem_resp_read_miss_valid),
         .mem_resp_i                         (mem_resp_read_miss),
         .mem_resp_inval_i                   (mem_resp_read_miss_inval),
-        .mem_resp_inval_nline_i             (mem_resp_read_miss_inval_nline)
+        .mem_resp_inval_nline_i             (mem_resp_read_miss_inval_nline),
+
+        .cfg_i                              (mshr_cfg_i),
+        .cfg_rsp_o                          (mshr_cfg_rsp_o)
     );
     //  }}}
 

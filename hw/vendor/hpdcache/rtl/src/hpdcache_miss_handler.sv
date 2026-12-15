@@ -145,8 +145,12 @@ import hpdcache_pkg::*;
     input  logic                  mem_resp_valid_i,
     input  hpdcache_mem_resp_r_t  mem_resp_i,
     input  logic                  mem_resp_inval_i,
-    input  hpdcache_nline_t       mem_resp_inval_nline_i
+    input  hpdcache_nline_t       mem_resp_inval_nline_i,
     //      }}}
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.mshrWays-1:0] cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.mshrWays-1:0] cfg_rsp_o
 );
 //  }}}
 
@@ -922,7 +926,10 @@ import hpdcache_pkg::*;
         .ack_is_prefetch_o        (mshr_ack_is_prefetch),
         .ack_wback_o              (mshr_ack_wback),
         .ack_dirty_o              (mshr_ack_dirty),
-        .ack_cbuf_id_o            (mshr_ack_cbuf_id)
+        .ack_cbuf_id_o            (mshr_ack_cbuf_id),
+
+        .cfg_i                    (cfg_i),
+        .cfg_rsp_o                (cfg_rsp_o)
     );
 
     hpdcache_1hot_to_binary #(.N(HPDcacheCfg.u.ways)) victim_way_encoder_i(

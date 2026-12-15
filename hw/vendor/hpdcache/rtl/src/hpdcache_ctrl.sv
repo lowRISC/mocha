@@ -269,7 +269,17 @@ import hpdcache_pkg::*;
     output logic                  evt_req_on_hold_o,
     output logic                  evt_rtab_rollback_o,
     output logic                  evt_stall_refill_o,
-    output logic                  evt_stall_o
+    output logic                  evt_stall_o,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways-1:0]        dir_user_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                         [HPDcacheCfg.u.accessWords-1:0]     data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheCfg.u.ways/HPDcacheCfg.u.dataWaysPerRamWord-1:0]
+                                             [HPDcacheCfg.u.accessWords-1:0] data_cfg_rsp_o
 );
     // }}}
 
@@ -1164,8 +1174,15 @@ import hpdcache_pkg::*;
         .data_err_read_i               (err_dat_read),
         .data_err_rdata_o              (err_dat_rdata_d),
         .data_err_write_i              (err_dat_write),
-        .data_err_wdata_i              (err_dat_wdata)
+        .data_err_wdata_i              (err_dat_wdata),
         // XXX TODO data_err_wuser ?
+
+        .dir_cfg_i                     (dir_cfg_i),
+        .dir_cfg_rsp_o                 (dir_cfg_rsp_o),
+        .dir_user_cfg_i                (dir_user_cfg_i),
+        .dir_user_cfg_rsp_o            (dir_user_cfg_rsp_o),
+        .data_cfg_i                    (data_cfg_i),
+        .data_cfg_rsp_o                (data_cfg_rsp_o)
     );
 
     assign st1_dir_hit           = |st1_dir_hit_way;

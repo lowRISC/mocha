@@ -30,7 +30,11 @@ module hpdcache_sram
     input  logic                            err_inj_i,
     input  logic [NDATA-1:0][DATA_SIZE-1:0] err_inj_msk_i,
     output logic [NDATA-1:0]                err_cor_o,
-    output logic [NDATA-1:0]                err_unc_o
+    output logic [NDATA-1:0]                err_unc_o,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t cfg_rsp_o
 );
     if (ECC_EN) begin : gen_sram_ecc
         hpdcache_sram_ecc_1rw #(
@@ -67,8 +71,8 @@ module hpdcache_sram
             .wdata_i   (wdata),
             .addr_i    (addr),
             .rdata_o   (rdata),
-            .cfg_i     ('0),
-            .cfg_rsp_o ( )
+            .cfg_i     (cfg_i),
+            .cfg_rsp_o (cfg_rsp_o)
         );
 
         assign _unused_err_inj = 1'b0 && (err_inj_i & |err_inj_msk_i);

@@ -35,7 +35,13 @@ module sram #(
    input  logic [DATA_WIDTH-1:0]         wdata_i,
    input  logic [(DATA_WIDTH+7)/8-1:0]   be_i,
    output logic [USER_WIDTH-1:0]         ruser_o,
-   output logic [DATA_WIDTH-1:0]         rdata_o
+   output logic [DATA_WIDTH-1:0]         rdata_o,
+
+   // RAM config ports
+   input  prim_ram_1p_pkg::ram_1p_cfg_t     [(DATA_WIDTH+63)/64-1:0] cut_cfg_i,
+   output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [(DATA_WIDTH+63)/64-1:0] cut_cfg_rsp_o,
+   input  prim_ram_1p_pkg::ram_1p_cfg_t     [(DATA_WIDTH+63)/64-1:0] cut_user_cfg_i,
+   output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [(DATA_WIDTH+63)/64-1:0] cut_user_cfg_rsp_o
 );
 
 localparam DATA_WIDTH_ALIGNED = ((DATA_WIDTH+63)/64)*64;
@@ -86,8 +92,8 @@ end
           .wdata_i  ( wdata_aligned[k*64 +: 64] ),
           .addr_i   ( addr_i                    ),
           .rdata_o  ( rdata_aligned[k*64 +: 64] ),
-          .cfg_i    ( '0                        ),
-          .cfg_rsp_o(                           )
+          .cfg_i    ( cut_cfg_i[k]              ),
+          .cfg_rsp_o( cut_cfg_rsp_o[k]          )
       );
       if (USER_EN > 0) begin : gen_mem_user
         prim_ram_1p #(
@@ -104,8 +110,8 @@ end
             .wdata_i  ( wuser_aligned[k*64 +: 64] ),
             .addr_i   ( addr_i                    ),
             .rdata_o  ( ruser_aligned[k*64 +: 64] ),
-            .cfg_i    ( '0                        ),
-            .cfg_rsp_o(                           )
+            .cfg_i    ( cut_user_cfg_i[k]         ),
+            .cfg_rsp_o( cut_user_cfg_rsp_o[k]     )
         );
       end else begin : gen_mem_user
           assign ruser_aligned[k*64 +: 64] = '0;
@@ -118,6 +124,9 @@ end
             end
           end
           // synthesis translate_on
+
+          // RAM config output tie-off
+          assign cut_user_cfg_rsp_o[k] = '0;
       end
   end
 endmodule : sram

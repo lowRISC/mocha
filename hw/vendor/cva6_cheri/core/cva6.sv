@@ -364,7 +364,23 @@ module cva6
     // noc request, can be AXI or OpenPiton - SUBSYSTEM
     output noc_req_t noc_req_o,
     // noc response, can be AXI or OpenPiton - SUBSYSTEM
-    input noc_resp_t noc_resp_i
+    input noc_resp_t noc_resp_i,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                         [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0]     icache_tag_cut_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                             [((CVA6Cfg.ICACHE_TAG_WIDTH+1)+63)/64-1:0] icache_tag_cut_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                         [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]        icache_data_cut_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.ICACHE_SET_ASSOC-1:0]
+                                             [(CVA6Cfg.ICACHE_LINE_WIDTH+63)/64-1:0]    icache_data_cut_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_user_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_dir_user_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [CVA6Cfg.DCACHE_SET_ASSOC-1:0]             dcache_data_cfg_rsp_o
 );
 
   localparam type interrupts_t = struct packed {
@@ -1593,7 +1609,19 @@ module cva6
         .hwpf_status_o      (  /*FIXME*/),
 
         .noc_req_o (noc_req_o),
-        .noc_resp_i(noc_resp_i)
+        .noc_resp_i(noc_resp_i),
+
+        // RAM config ports
+        .icache_tag_cut_cfg_i     (icache_tag_cut_cfg_i),
+        .icache_tag_cut_cfg_rsp_o (icache_tag_cut_cfg_rsp_o),
+        .icache_data_cut_cfg_i    (icache_data_cut_cfg_i),
+        .icache_data_cut_cfg_rsp_o(icache_data_cut_cfg_rsp_o),
+        .dcache_dir_cfg_i         (dcache_dir_cfg_i),
+        .dcache_dir_cfg_rsp_o     (dcache_dir_cfg_rsp_o),
+        .dcache_dir_user_cfg_i    (dcache_dir_user_cfg_i),
+        .dcache_dir_user_cfg_rsp_o(dcache_dir_user_cfg_rsp_o),
+        .dcache_data_cfg_i        (dcache_data_cfg_i),
+        .dcache_data_cfg_rsp_o    (dcache_data_cfg_rsp_o)
     );
     assign inval_ready   = 1'b1;
     assign miss_vld_bits = '0;

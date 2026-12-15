@@ -56,7 +56,19 @@ module hpdcache_wrapper #(
     // tag store master interfaces //
     /////////////////////////////////
     output mem_req_t mem_req_o,
-    input mem_resp_t mem_resp_i
+    input mem_resp_t mem_resp_i,
+
+    // RAM config ports
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheUserCfg.ways-1:0]        dir_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheUserCfg.ways-1:0]        dir_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheUserCfg.ways-1:0]        dir_user_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheUserCfg.ways-1:0]        dir_user_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t [HPDcacheUserCfg.ways/HPDcacheUserCfg.dataWaysPerRamWord-1:0]
+                                         [HPDcacheUserCfg.accessWords-1:0]     data_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheUserCfg.ways/HPDcacheUserCfg.dataWaysPerRamWord-1:0]
+                                             [HPDcacheUserCfg.accessWords-1:0] data_cfg_rsp_o,
+    input  prim_ram_1p_pkg::ram_1p_cfg_t     [HPDcacheUserCfg.mshrWays-1:0]    mshr_cfg_i,
+    output prim_ram_1p_pkg::ram_1p_cfg_rsp_t [HPDcacheUserCfg.mshrWays-1:0]    mshr_cfg_rsp_o
   );
 
   // configurations and types
@@ -385,7 +397,16 @@ module hpdcache_wrapper #(
       .mem_resp_read_inval_nline_i        ('0),
       .cfg_scrub_enable_i                 (1'b0),
       .cfg_scrub_period_i                 ('0),
-      .cfg_scrub_restart_i                (1'b0)
+      .cfg_scrub_restart_i                (1'b0),
+
+      .dir_cfg_i         (dir_cfg_i),
+      .dir_cfg_rsp_o     (dir_cfg_rsp_o),
+      .dir_user_cfg_i    (dir_user_cfg_i),
+      .dir_user_cfg_rsp_o(dir_user_cfg_rsp_o),
+      .data_cfg_i        (data_cfg_i),
+      .data_cfg_rsp_o    (data_cfg_rsp_o),
+      .mshr_cfg_i        (mshr_cfg_i),
+      .mshr_cfg_rsp_o    (mshr_cfg_rsp_o)
   );
 
 endmodule
