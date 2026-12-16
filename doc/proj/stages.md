@@ -13,6 +13,8 @@ This table shows the current design and verification stage for each block in Moc
 | **Module name**       | **Design stage** | **Verification stage** |
 |-----------------------|------------------|------------------------|
 | [AXI crossbar][]      | D1               | V0                     |
+| AXI RISC-V atomics    | D0               | V0                     |
+| AXI to TileLink       | D0               | V0                     |
 | [Clock manager][]     | D1               | V1                     |
 | [CVA6-CHERI][]        | D1               | V0                     |
 | [Debug module][]      | D1               | V0                     |
@@ -31,7 +33,7 @@ This table shows the current design and verification stage for each block in Moc
 | [Tag controller][]    | D1               | V0                     |
 | [TileLink crossbar][] | D1               | V1                     |
 | [Timer][]             | D1               | V1                     |
-| [UART][]              | D1               | V1                     |
+| [UART][]              | D1               | V0                     |
 |                       |                  |                        |
 | Top chip              | N/A*             | V0                     |
 
