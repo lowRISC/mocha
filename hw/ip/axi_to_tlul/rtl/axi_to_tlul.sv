@@ -196,4 +196,16 @@ module axi_to_tlul #(
     .tl_i (tl_i)
   );
 
+  // AXI output assertions
+  `ASSERT_KNOWN(AwReadyKnownO_A, axi_resp_o.aw_ready)
+  `ASSERT_KNOWN(ArReadyKnownO_A, axi_resp_o.ar_ready)
+  `ASSERT_KNOWN(WReadyKnownO_A, axi_resp_o.w_ready)
+  `ASSERT_KNOWN(BValidKnownO_A, axi_resp_o.b_valid)
+  `ASSERT_KNOWN(RValidKnownO_A, axi_resp_o.r_valid)
+  `ASSERT_KNOWN_IF(BKnownO_A, axi_resp_o.b, axi_resp_o.b_valid)
+
+  // TileLink output assertions
+  `ASSERT_KNOWN(TlAValidKnownO_A, tl_o.a_valid)
+  `ASSERT_KNOWN(TlDReadyKnownO_A, tl_o.d_ready)
+
 endmodule
