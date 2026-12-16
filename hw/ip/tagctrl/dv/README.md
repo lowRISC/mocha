@@ -14,6 +14,7 @@ The [testplan][testplan section] holds the testpoints, so they are not restated 
 
 - Verify `axi_tagctrl_top` at block level, through dynamic simulation with a UVM testbench.
 - Run the tests of the [testplan][testplan section] towards closing code and functional coverage on the block and its sub-modules.
+- Verify the HPDCache instances of the tag lookup engine through the ports of `axi_tagctrl_top`, since they have no DV environment of their own; their code coverage counts towards the targets of the block.
 - Take every expected result from the specification, and report each place where the specification is silent or the RTL disagrees with it.
 
 No formal testbench is planned.

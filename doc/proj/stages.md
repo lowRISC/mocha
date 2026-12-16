@@ -30,7 +30,7 @@ This table shows the current design and verification stage for each block in Moc
 | [SPI device][]         | D1               | V1                     |
 | [SPI host][]           | D1               | V1                     |
 | [SRAM][]               | D1               | V1                     |
-| [Tag controller][]     | D1               | V0                     |
+| [Tag controller][]     | D1               | V1                     |
 | [TileLink crossbar][]  | D1               | V1                     |
 | [Timer][]              | D1               | V1                     |
 | [UART][]               | D1               | V1                     |
