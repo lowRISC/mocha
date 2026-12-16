@@ -14,6 +14,7 @@
 
 - [Design and verification stages](proj/stages.md)
   - [AXI Crossbar](proj/axi_xbar.md)
+  - [AXI to TL-UL Converter](proj/axi_to_tlul.md)
   - [Clock Manager](proj/clkmgr.md)
   - [CVA6-CHERI Processor](proj/cva6-cheri.md)
   - [CVA6-CHERI D1 Clock Audit](proj/cva6-cheri-d1-clock-audit.md)
