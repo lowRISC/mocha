@@ -13,6 +13,7 @@ This table shows the current design and verification stage for each block in Moc
 | **Module name**       | **Design stage** | **Verification stage** |
 |-----------------------|------------------|------------------------|
 | [AXI crossbar][]      | D1               | V1                     |
+| [AXI to TL-UL][]      | D1               | V0                     |
 | [Clock manager][]     | D1               | V1                     |
 | [CVA6-CHERI][]        | D1               | V0                     |
 | [Debug module][]      | D1               | V0                     |
@@ -50,6 +51,7 @@ This table shows the current design and verification stage for each block in Moc
 [SPI host]: spi_host.md
 [ROM control]: rom_ctrl.md
 [AXI crossbar]: axi_xbar.md
+[AXI to TL-UL]: axi_to_tlul.md
 [Mailbox]: mailbox.md
 [SPI device]: spi_device.md
 [Tag controller]: tagctrl.md
