@@ -82,16 +82,16 @@
                             testcase:axi_sram_rst_mid_burst
                         ]
                     }
-                    init_value_undefined:
+                    init_value:
                     {
                         Reference: hqbiau
-                        Description: Initial SRAM and tag contents are undefined at start-up; no read should be expected to return a known value before a write
+                        Description: All tags are cleared after every reset, before the first access is accepted; initial SRAM data contents are undefined, so no read should be expected to return known data before a write
                         Node_Type: metric
                         Priority: 2
-                        Comment: The memories start from random contents and the scoreboard only checks bytes and tags that have been written, so the first read of the un-written location is held to an OKAY response only, and the read after the write to the written value
+                        Comment: The memories start from random data contents and cleared tags. The scoreboard only checks data bytes that have been written, so the data of the first read of the un-written location is held to an OKAY response only, and the read after the write to the written value
                         Items:
                         [
-                            testcase:axi_sram_init_value_undefined
+                            testcase:axi_sram_init_value
                         ]
                     }
                 }
