@@ -4,7 +4,7 @@
 {
   name: mailbox
 
-  dut: axi_lite_mailbox
+  dut: axi_mailbox
 
   tb: tb
 

@@ -9,7 +9,7 @@ description: "Mailbox block-level DV sim target"
 filesets:
   files_rtl:
     depend:
-      - pulp-platform.org::axi
+      - lowrisc:mocha:mailbox
 
   files_dv:
     depend:

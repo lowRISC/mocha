@@ -197,7 +197,8 @@ function void mailbox_scoreboard::record_request(mailbox_port_e port, axi_mon_it
   uvm_reg           rg       = ral.default_map.get_reg_by_offset(item.get_addr(), !is_write);
   mailbox_access    acc      = new(port, is_write, rg, $realtime);
 
-  acc.id = m_num_accesses;
+  acc.axi_id = item.get_id();
+  acc.id     = m_num_accesses;
   m_num_accesses++;
   if (rg == null) begin
     acc.unmodelled = 1'b1;
@@ -246,14 +247,18 @@ function void mailbox_scoreboard::record_response(mailbox_port_e port, axi_mon_i
   axi_mon_write_item wr_item;
   axi_mon_read_item  rd_item;
   mailbox_access     acc;
+  int                idx[$];
 
+  // A response answers the oldest request on its port with the same ID (AMBA AXI H.c A5.1)
   if ($cast(wr_item, item)) begin
-    if (m_wr_pending[port].size() == 0) begin
-      `uvm_error("NO_REQUEST", $sformatf("B response on port %0s with no write waiting for one",
-                                         PortName[port]))
+    idx = m_wr_pending[port].find_first_index(pending) with (pending.axi_id == wr_item.m_bid);
+    if (idx.size() == 0) begin
+      `uvm_error("NO_REQUEST", $sformatf("B response with ID 0x%0h on port %0s, no write waiting",
+                                         wr_item.m_bid, PortName[port]))
       return;
     end
-    acc              = m_wr_pending[port].pop_front();
+    acc = m_wr_pending[port][idx[0]];
+    m_wr_pending[port].delete(idx[0]);
     acc.resp         = wr_item.m_bresp;
     acc.data         = uvm_reg_data_t'(wr_item.m_wdata[0]);
     acc.partial_strb = (wr_item.m_wstrb[0] !== 'hff);
@@ -266,12 +271,14 @@ function void mailbox_scoreboard::record_response(mailbox_port_e port, axi_mon_i
     end
   end else begin
     `downcast(rd_item, item)
-    if (m_rd_pending[port].size() == 0) begin
-      `uvm_error("NO_REQUEST", $sformatf("R response on port %0s with no read waiting for one",
-                                         PortName[port]))
+    idx = m_rd_pending[port].find_first_index(pending) with (pending.axi_id == rd_item.m_rid);
+    if (idx.size() == 0) begin
+      `uvm_error("NO_REQUEST", $sformatf("R response with ID 0x%0h on port %0s, no read waiting",
+                                         rd_item.m_rid, PortName[port]))
       return;
     end
-    acc      = m_rd_pending[port].pop_front();
+    acc = m_rd_pending[port][idx[0]];
+    m_rd_pending[port].delete(idx[0]);
     acc.resp = rd_item.m_rresp[0];
     acc.data = uvm_reg_data_t'(rd_item.m_rdata[0]);
   end
@@ -477,7 +484,9 @@ function bit mailbox_scoreboard::can_take_effect(mailbox_state state, int unsign
   if (state.results.exists(other.id) || other.req_time > acc.rsp_time) begin
     return 1'b0;
   end
-  // AXI4-Lite has no IDs; preserve per-port request order separately for reads and writes
+  // On one port, reads take effect in request order and so do writes, whatever their IDs. AXI
+  // leaves the execution order at a peripheral to the implementation (AMBA AXI H.c A6.6.1), and
+  // match_words() pairs MBOXR and MBOXW words in this order.
   for (int unsigned i = 0; i < idx; i++) begin
     if (m_open[i].port == other.port && m_open[i].is_write == other.is_write &&
         !state.results.exists(m_open[i].id)) begin

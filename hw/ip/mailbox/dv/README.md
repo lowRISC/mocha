@@ -12,7 +12,7 @@ The [testplan][testplan section] holds the testpoints and the [vPlan][vplan sect
 
 ## Goals
 
-- Verify the PULP `axi_lite_mailbox`, with the parameters of the top that instantiates it, through dynamic simulation with a UVM testbench.
+- Verify `axi_mailbox`, the PULP `axi_lite_mailbox` behind an AXI4 to AXI4-Lite converter on each port, with the parameters of the top that instantiates it, through dynamic simulation with a UVM testbench.
 - Run the tests of the [testplan][testplan section] towards closing the [vPlan][vplan section] items and code coverage on the block and its sub-modules.
 - Take every expected result from the specification, and report each place where the specification is silent or the RTL disagrees with it.
 - Build the environment so that a top-level testbench reuses it to observe the mailbox, and runs its sequences through the top's buses.
@@ -28,11 +28,17 @@ The stages and their checklists are defined in [stages.md][verification stages].
 
 ## Design features
 
-The block is the PULP `axi_lite_mailbox`, vendored with the PULP AXI repository.
-Its [specification] and the [mailbox page], which gives the parameters and patches of this instance, describe the design, and this document does not restate them.
-Three facts shape the testbench:
+The block is `axi_mailbox`, which puts a PULP `axi_to_axi_lite` converter in front of each port of the PULP `axi_lite_mailbox`.
+Both come from the PULP AXI repository.
+The mailbox [specification] and the [mailbox page], which gives the parameters and patches of this instance, describe the design, and this document does not restate them.
+The converter has no specification of its own, so its ports are held to the AMBA AXI specification, issue H.c.
+Four facts shape the testbench:
 
-- Two AXI4-Lite subordinate ports expose the same registers, each at its own base address, `top_pkg::MailboxBase` and `top_pkg::MailboxExtBaseAddr`, on a 64-bit data bus.
+- Two AXI4 subordinate ports expose the same registers, each at its own base address, `top_pkg::MailboxBase` and `top_pkg::MailboxExtBaseAddr`, on a 64-bit data bus.
+  The main port has the ID width of a crossbar device port and the external port that of a host port.
+  `axi_mailbox` brings out the `irq_o` bit of each port as `main_irq_o` and `ext_irq_o`.
+- Each converter splits bursts into single transfers, answers atomic operations itself without passing them on, and returns each response with the ID of its request.
+  A single transfer crosses it with no register stage, so each of its handshakes on a port is also its handshake at the mailbox.
 - Each of the two FIFOs, of depth `MailboxDepth`, carries the words written to MBOXW on one port to MBOXR on the other.
 - The register logic is hand-written in the RTL.
   [`mailbox.hjson`][mailbox.hjson] describes the same registers from the specification and only generates the register model.
@@ -52,10 +58,10 @@ The code that depends on an item carries `TODO(#755)` with its number.
 
 ## Out of scope
 
-- The integration of the block in a system: the interconnect and any protocol converters in front of its ports, and the routing of `irq_o`.
+- The integration of the block in a system: the interconnect in front of its ports and the routing of its interrupts.
   The top-level testplan covers them.
-- The sub-modules on their own.
-  `fifo_v3`, `spill_register` and `addr_decode` resolve to the lowRISC wrappers in `hw/ip/common_cells`, and they are verified here through the mailbox ports.
+- The sub-modules on their own, the converters included.
+  `fifo_v3`, `spill_register` and `addr_decode` resolve to the lowRISC wrappers in `hw/ip/common_cells`, and they are verified here through the ports of `axi_mailbox`.
 
 ## Testbench architecture
 
@@ -90,7 +96,7 @@ The last column says which components a passive environment keeps, as when it ru
 | Virtual sequences and test sequences | Build | `seq_lib/` | No |
 | `mailbox_env` and `mailbox_env_cfg` | Build | `env/` | Yes |
 | `mailbox_if`, the interfaces of one mailbox | Build | `env/` | Yes |
-| `mailbox_bound_if`, bound by `mailbox_bind` into each `axi_lite_mailbox`, which carries the request and response structures of both ports and `irq_o` | Build | `env/` | Yes |
+| `mailbox_bound_if`, bound by `mailbox_bind` into each `axi_mailbox`, which carries the request and response structures of both ports and their interrupts | Build | `env/` | Yes |
 | `mailbox_predictor`, with its model `mailbox_state` | Build | `env/` | Yes |
 | `mailbox_scoreboard` | Build | `env/` | Yes |
 | `mailbox_env_cov`, the functional coverage model | Build | `env/` | Yes |
@@ -106,22 +112,21 @@ The last column says which components a passive environment keeps, as when it ru
 `tb/tb.sv` instantiates:
 
 - `clk_rst_if`, the single clock and reset, published in `uvm_config_db` as `clk_rst_vif`.
-- The DUT `axi_lite_mailbox` as `dut`, with the parameters of the instance in the top: `MailboxDepth` from `mailbox_env_pkg`, the `top_pkg` AXI widths and types, and the two `top_pkg` base addresses.
+- The DUT `axi_mailbox` as `dut`, with the parameters of the instance in the top: `MailboxDepth` from `mailbox_env_pkg` as `Depth`, the `top_pkg` AXI widths and types, and the two `top_pkg` base addresses.
 - `mailbox_if`, published as `mailbox_vif`, through which the active environment drives and observes the DUT.
 
-`mailbox_if` gathers the ports of one mailbox: one `axi_if` per port, in AXI4-Lite mode, `irq_o`, and the clock and reset.
+`mailbox_if` gathers the ports of one mailbox: one `axi_if` per port, with the ID width of that port, the `irq_o` bit of each port, and the clock and reset.
 It has no parameter, so the active and the passive environments take the same virtual interface type.
-`tb.sv` ties the fields that the AXI4-Lite ports of the DUT do not carry to the values of a single full-width transfer: ID and USER 0, and RLAST 1.
 One interface per mailbox keeps the environment reusable at top level, where the same interface observes the mailbox of the top.
 
 `mailbox_sim_cfg.hjson` lists the bind modules in `sim_tops`:
 
 - `axi_mgr_protocol_bind` and `axi_sub_protocol_bind` from the AXI agent bind the protocol checkers into every `axi_if`.
-- `mailbox_bind` binds `mailbox_bound_if` into every instance of `axi_lite_mailbox`.
+- `mailbox_bind` binds `mailbox_bound_if` into every instance of `axi_mailbox`.
 
-`mailbox_bound_if` carries the request and response structures of both ports and `irq_o` of the mailbox it is bound into.
+`mailbox_bound_if` carries the request and response structures of both ports and the two interrupts of the mailbox it is bound into.
 It holds no `axi_if`, since the protocol binds cannot reach an interface inside a bound instance.
-A testbench that observes a mailbox passively instantiates its own `mailbox_if`, with its `axi_if`s in `Monitor` mode, and fills it from the `mailbox_bound_if` of that mailbox, with the AXI4-Lite defaults for the fields that the ports do not carry.
+A testbench that observes a mailbox passively instantiates its own `mailbox_if`, with its `axi_if`s in `Monitor` mode, and fills it from the `mailbox_bound_if` of that mailbox.
 Nothing drives that `mailbox_if`, so an environment connected to it only observes the mailbox.
 `tb.sv` does so for the shadow environment described in [Reuse at top level][reuse section], and a top-level testbench does the same for its mailbox.
 
@@ -147,7 +152,7 @@ They sit in `mailbox_seq_cfg`, which the test creates and hands to the sequence 
 
 In active mode, each port has one [`axi_mgr_agent`][axi agent].
 `mailbox_env` runs `run_layered_register_vseq()` on both, so the default map of each register block sends its accesses through the register layering sequencer and `axi_reg_adapter` of the agent of its port.
-On AXI4-Lite the adapter sends full-width transfers with the strobes of the register.
+The adapter sends each register access as one full-width transfer with a random ID and the strobes of the register.
 In passive mode, each port has one `axi_agent`, which only observes.
 In both modes, the monitor of each agent feeds the predictor.
 
@@ -174,7 +179,7 @@ MBOXW, MBOXR and CTRL carry the tag `excl:CsrAllTests:CsrExclAll` in the descrip
 
 ### Global types and methods
 
-`mailbox_env_pkg` holds what the testbench and the environment share: `MailboxDepth`, which `tb.sv` passes to the DUT, `NumPorts`, the port enumeration `mailbox_port_e` with `PortMain` and `PortExt` and their names, and `mailbox_clamp_threshold()`, the threshold clamp of the specification.
+`mailbox_env_pkg` holds what the testbench and the environment share: `MailboxDepth`, which `tb.sv` passes to the DUT as `Depth`, `NumPorts`, the port enumeration `mailbox_port_e` with `PortMain` and `PortExt` and their names, and `mailbox_clamp_threshold()`, the threshold clamp of the specification.
 
 ## Stimulus strategy
 
@@ -266,7 +271,7 @@ The CSR test results cover the register offsets from each base address and the r
 ### Code coverage
 
 DVSim collects code coverage with `--cov`, and the `nightly` regression enables it.
-The default Xcelium configuration selects `axi_lite_mailbox` and every module below it, with toggle coverage on the ports of `axi_lite_mailbox` only.
+The default Xcelium configuration selects `axi_mailbox` and every module below it, the converters included, with toggle coverage on the ports of `axi_mailbox` only.
 The targets are those of the stages: 90% of each metric at V2 and 100% at V3.
 
 Exclusions sit in `cov/`, listed in `mailbox_sim_cfg.hjson`, and each one carries a written justification and is reviewed.
@@ -278,13 +283,13 @@ Four mechanisms check the design:
 
 1. The scoreboard compares the response of every access on both ports, every value read in an OKAY response and `irq_o` with what the predictor expects.
 2. The register models check register values in the CSR tests, through `mirror()` with `UVM_CHECK`.
-3. Assertions check the AXI4-Lite protocol on both ports and known values on every output.
+3. Assertions check the AXI4 protocol on both ports and known values on every output.
 4. End-of-test checks catch accesses left unanswered and tests that checked too little.
 
 ### Predictor
 
 `mailbox_predictor` is the reference model of the mailbox, kept apart from the comparisons.
-It receives the traffic of both ports through analysis implementation ports (`uvm_analysis_imp`) connected to the AXI monitors: each request at its handshake, each write with its data at the later of its AW and W handshakes, each completed access, and each reset from the reset monitor of the main port, since both ports share one reset.
+It receives the traffic of both ports through analysis implementation ports (`uvm_analysis_imp`) connected to the AXI monitors: each request at its handshake, each write with its data at the later of its AW and W handshakes, each completed access, whose response the monitor matches to its request by ID, and each reset from the reset monitor of the main port, since both ports share one reset.
 It never takes anything from a sequence or a driver.
 
 `mailbox_state` holds the state of the design, from the specification:
@@ -338,8 +343,8 @@ A failure of this check is classified from the waves before it is called a desig
 
 ### Assertions
 
-- The RTL carries known-value assertions on `irq_o` and on the response signals of both ports, with the B and R payloads gated on their valid.
-- `axi_sub_protocol_sva_if` checks the subordinate obligations of the AMBA AXI specification, issue H.c, on each port, in its AXI4-Lite mode: RLAST high, no EXOKAY, each valid held with its payload steady until its handshake, and a response only for an outstanding request.
+- The RTL carries known-value assertions on the interrupts and on the response signals of both ports, with the B and R payloads gated on their valid.
+- `axi_sub_protocol_sva_if` checks the subordinate obligations of the AMBA AXI specification, issue H.c, on each port: each valid held with its payload steady until its handshake, a response only for an outstanding request with its ID, RLAST on the last beat of each read, and EXOKAY only for an exclusive access.
 - `axi_mgr_protocol_sva_if` checks the manager obligations on the same ports, so a fault in the agent fails as well.
 
 Both are bound into every `axi_if`, so they also check the ports in passive mode and run in every test.
@@ -361,7 +366,7 @@ The environment is built to run passive inside a top-level testbench:
 
 - One passive `mailbox_env` brings the predictor, the scoreboard and the coverage into the top.
   It runs on a `mailbox_if` that the top-level testbench instantiates and fills from the `mailbox_bound_if` of the mailbox, with its `axi_if`s in `Monitor` mode, so nothing drives the ports of the mailbox.
-  Its AXI monitors observe the AXI4-Lite ports of the mailbox, behind the converters, and the protocol checkers check them.
+  Its AXI monitors observe the AXI4 ports of `axi_mailbox`, and the protocol checkers check them.
 - The top-level testbench compiles the assertion cores of this testbench and elaborates `mailbox_bind` and the protocol binds once, through its simulation tops or its configuration.
   It hands the environment that `mailbox_if`, owns the report server and sets `en_cov`.
 - In passive mode no component raises an objection, and the scoreboard drops the minimum counts, which only a block test plans, and keeps its other end-of-test checks: a top-level test ends with the mailbox idle.

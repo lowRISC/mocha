@@ -2,9 +2,10 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// Mailbox block-level testplan: the PULP axi_lite_mailbox with the parameters of the top that
-// instantiates it (doc/proj/mailbox.md), with expected results from
-// hw/vendor/pulp_axi/doc/axi_lite_mailbox.md.
+// Mailbox block-level testplan: axi_mailbox, the PULP axi_lite_mailbox behind an axi_to_axi_lite
+// converter on each port, with the parameters of the top that instantiates it
+// (doc/proj/mailbox.md). Expected results come from hw/vendor/pulp_axi/doc/axi_lite_mailbox.md,
+// and from AMBA AXI H.c for the converters.
 // The vPlan (mailbox_vplan.hjson) holds the features and their coverage. A testpoint lists its
 // tests once they exist in mailbox_sim_cfg.hjson.
 // Of the categories of STD_TEST_CATEGORIES_PLANNED, error scenarios and stress have testpoints.
@@ -20,7 +21,7 @@
       name: mailbox_smoke
       desc: '''Words written on one port arrive in order on the other.
 
-            Testbench-driven over both AXI4-Lite ports. Send a few 64-bit words each way through
+            Testbench-driven over both AXI ports. Send a few 64-bit words each way through
             MBOXW and collect them through MBOXR. Data, order and responses match, and STATUS.EMPTY
             follows the reads.
 

@@ -2,14 +2,17 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-// An AXI4-Lite access takes effect once between its request and response handshakes. The spec gives
-// no tighter bound, so overlapping accesses may take effect in either order.
+// An access takes effect once between its request and response handshakes. The spec gives no
+// tighter bound, so overlapping accesses may take effect in either order.
 class mailbox_access;
   // Request-order ID, unique until reset
   int unsigned          id;
   mailbox_port_e        port;
   bit                   is_write;
   mailbox_access_kind_e kind = AccessOther;
+
+  // AXI ID of the request, which its response carries back
+  axi_id_t axi_id;
 
   // Null if the request address maps to no register
   uvm_reg rg;
@@ -57,7 +60,7 @@ function mailbox_access::new(mailbox_port_e port, bit is_write, uvm_reg rg, real
 endfunction : new
 
 function string mailbox_access::convert2string();
-  return $sformatf("%0s of %0s on port %0s, request at %0t, response at %0t",
+  return $sformatf("%0s of %0s on port %0s with ID 0x%0h, request at %0t, response at %0t",
                    is_write ? "write" : "read", (rg == null) ? "no register" : rg.get_name(),
-                   PortName[port], req_time, rsp_time);
+                   PortName[port], axi_id, req_time, rsp_time);
 endfunction : convert2string
