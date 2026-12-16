@@ -152,7 +152,7 @@ Burst reads from the SRAM must have the appropriate CHERI tags set for each addr
 The SRAM is allowed to mark a capability as invalid by setting one or both of the `ruser` bits to zero, so the core must AND the two `ruser` values together to determine the validity of a capability.<!-- af8sx6 -->
 Tags should be stored in a separate block of memory from the data, this is to allow future optimisations where bulk-reads of tags are desired.<!-- lzoy40 -->
 
-The initial value of the SRAM including the tags is undefined at start-up.<!-- hqbiau -->
+The initial value of the data in the SRAM is undefined, while the tags must be zero at start-up to avoid reading valid capabilities from uninitialised memory.<!-- hqbiau -->
 
 ## AXI to TL-UL converter specification
 

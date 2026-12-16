@@ -69,11 +69,12 @@
       tests: []
     }
     {
-      name: axi_sram_init_value_undefined
-      desc: '''Nothing is assumed about memory that was never written.
+      name: axi_sram_init_value
+      desc: '''Tags start cleared after every reset; nothing is assumed about uninitialised data.
 
-            Read a word before writing it, then write and read it again. Only the second read is
-            checked.
+            Read a slot as a capability before writing it, then write and read it again. The tag
+            of the first read is clear, but its data is not checked; the second read is checked in
+            full. Reset and repeat, so a tag set before the reset is seen cleared after it.
             '''
       stage: V2
       tests: []
