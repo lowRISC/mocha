@@ -1,0 +1,73 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: uart16550
+  dut: uart16550
+  tb: tb
+  tool: xcelium
+
+  fusesoc_core: lowrisc:dv:uart16550_sim:0.1
+  import_cfgs: ["{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"]
+
+  testplan: "{self_dir}/../data/uart16550_testplan.hjson"
+
+  // The shared TL-UL toggle exclusions match covered signals in this block.
+  // Report all UART16550 toggles and leave other blocks unchanged.
+  overrides: [
+    {
+      name: xcelium_cov_excl_script
+      value: ""
+    }
+  ]
+
+  sim_tops: ["uart16550_bind"]
+  reseed: 1
+
+  tests: [
+    {
+      name: uart16550_smoke
+      uvm_test: uart16550_smoke_test
+      reseed: 10
+    }
+    {
+      name: uart16550_csr_hw_reset
+      uvm_test: uart16550_csr_hw_reset_test
+    }
+    {
+      name: uart16550_csr_rw
+      uvm_test: uart16550_csr_rw_test
+    }
+    {
+      name: uart16550_csr_bit_bash
+      uvm_test: uart16550_csr_bit_bash_test
+    }
+    {
+      name: uart16550_csr_aliasing
+      uvm_test: uart16550_csr_aliasing_test
+    }
+    {
+      name: uart16550_csr_banking
+      uvm_test: uart16550_csr_banking_test
+    }
+  ]
+
+  regressions: [
+    {
+      name: smoke
+      tests: ["uart16550_smoke"]
+      reseed: 1
+    }
+    {
+      name: csr
+      tests: ["uart16550_csr_hw_reset", "uart16550_csr_rw", "uart16550_csr_bit_bash",
+              "uart16550_csr_aliasing", "uart16550_csr_banking"]
+      reseed: 1
+    }
+    {
+      name: nightly
+      tests: ["uart16550_smoke", "uart16550_csr_hw_reset", "uart16550_csr_rw",
+              "uart16550_csr_bit_bash", "uart16550_csr_aliasing", "uart16550_csr_banking"]
+    }
+  ]
+}

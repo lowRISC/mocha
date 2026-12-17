@@ -10,8 +10,9 @@
     rev: "main"
   }
 
+  patch_dir: "patches/uart_16550"
   mapping: [
-    // UART 16550 wrapper.
-    {from: "hw/ip/uart16550", to: "hw/ip/uart16550"},
+    // UART 16550 wrapper and block DV.
+    {from: "hw/ip/uart16550", to: "hw/ip/uart16550", patch_dir: "ip"},
   ],
 }

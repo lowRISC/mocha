@@ -1,0 +1,85 @@
+diff --git a/doc/dv/README.md b/doc/dv/README.md
+index 71149ad..665c37a 100644
+--- a/doc/dv/README.md
++++ b/doc/dv/README.md
+@@ -57,29 +57,22 @@ priority, FIFO overflow, loopback, framing errors and reset during transfers nee
+
+ ## Running
+
+-Use DVSim, FuseSoC and Xcelium 24.03 on PATH. Dependencies are under `vendor/opentitan`, pinned
+-by `vendor/opentitan.lock.hjson`. The project configuration searches both `hw` and `vendor`.
++Run the block through Mocha's batch configuration from the repository root.
++Mocha uses the OpenTitan dependencies pinned in `hw/vendor/lowrisc_ip.lock.hjson`.
+
+ ```sh
+-dvsim hw/ip/uart16550/dv/uart16550_sim_cfg.hjson -t xcelium -i smoke --fixed-seed 1
+-dvsim hw/ip/uart16550/dv/uart16550_sim_cfg.hjson -t xcelium -i csr --fixed-seed 1
+-dvsim hw/ip/uart16550/dv/uart16550_sim_cfg.hjson -t xcelium -i nightly
++dvsim hw/top_chip/dv/mocha_sim_cfgs.hjson --select-cfgs uart16550 -i smoke --fixed-seed 1
++dvsim hw/top_chip/dv/mocha_sim_cfgs.hjson --select-cfgs uart16550 -i csr --fixed-seed 1
++dvsim hw/top_chip/dv/mocha_sim_cfgs.hjson --select-cfgs uart16550 -i nightly --cov
+ ```
+
+-Use `--scratch-root <directory outside the repo>` for build outputs and `--waves shm` for debug.
+-`smoke` selects one datapath run, `csr` selects the five CSR tests and `nightly` runs the
+-datapath ten times and each CSR test once by default. The UART agent adds random glitches at the start of each RX bit, so
+-changing the seed changes the input waveform even though the smoke sends fixed byte values.
++`smoke` runs once and `csr` runs the five CSR tests. The nightly regression runs
++ten smoke seeds and each CSR test once. The UART agent adds random
++glitches at the start of each RX bit, so changing the seed changes the input waveform
++even though the smoke sends fixed byte values.
+
+-DVSim 1.33 shares the `--seeds` list across jobs and generates new seeds when the list runs out.
+-To run every test with the same three seeds, invoke the suite once per fixed seed.
+-
+-```sh
+-for seed in 1 2 3; do
+-  dvsim hw/ip/uart16550/dv/uart16550_sim_cfg.hjson -t xcelium -i nightly \
+-    --fixed-seed "$seed" --branch "uart-seed-$seed" || exit 1
+-done
+-```
++The UART16550 coverage report includes all toggles. The shared OpenTitan exclusion
++script matches covered TL-UL signals in this wrapper and raises errors in IMC.
+
+ Check `SVSEED set from command line` in each Xcelium run log to verify the actual seed.
+ A pass requires the standard `TEST PASSED CHECKS` report and a successful DVSim status
+@@ -88,14 +81,3 @@ and exit code. The base test reports an error if the sequence did not complete.
+ To debug a mismatch, compare the completed TL access with the serial frame and current DLAB.
+ For a checker test, apply a temporary RTL mutation in a separate checkout. Confirm that the
+ intended checker fires and DVSim exits with a failure, then rerun the unmodified suite.
+-
+-Use the existing FuseSoC targets for RTL lint and pre-DV simulation.
+-
+-```sh
+-fusesoc --cores-root=. run --target=lint lowrisc:ip:uart16550
+-fusesoc --cores-root=. run --target=sim lowrisc:dv:uart16550_tb
+-```
+-
+-Generate/check committed RAL and other artifacts with `util/artefacts.py --check`, using the
+-repository's Python dependencies. Testbench files are under `dv/env`, `dv/seq_lib`, `dv/tests`
+-and `dv/tb`. Generated models are under `dv/ral`.
+diff --git a/dv/uart16550_sim_cfg.hjson b/dv/uart16550_sim_cfg.hjson
+index 9a136b5..94d5f53 100644
+--- a/dv/uart16550_sim_cfg.hjson
++++ b/dv/uart16550_sim_cfg.hjson
+@@ -8,9 +8,18 @@
+   tool: xcelium
+
+   fusesoc_core: lowrisc:dv:uart16550_sim:0.1
+-  import_cfgs: ["{proj_root}/hw/dv/tools/dvsim/common_sim_cfg.hjson"]
++  import_cfgs: ["{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"]
+
+-  testplan: "{proj_root}/hw/ip/uart16550/data/uart16550_testplan.hjson"
++  testplan: "{self_dir}/../data/uart16550_testplan.hjson"
++
++  // The shared TL-UL toggle exclusions match covered signals in this block.
++  // Report all UART16550 toggles and leave other blocks unchanged.
++  overrides: [
++    {
++      name: xcelium_cov_excl_script
++      value: ""
++    }
++  ]
+
+   sim_tops: ["uart16550_bind"]
+   reseed: 1
