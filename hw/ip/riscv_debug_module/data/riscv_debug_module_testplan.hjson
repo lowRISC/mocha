@@ -1,0 +1,252 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// Debug module block-level testplan: riscv_debug_module, the wrapper of the vendored PULP dm_top
+// and dmi_jtag, with the parameters of its instance in top_chip_system. Expected results come from
+// the RISC-V Debug Specification 0.13.2 and hw/vendor/pulp_riscv_dbg/doc/debug-system.md (see
+// dv/README.md).
+//
+// Error scenarios, stress and the debug enable are classified as V2 testpoints. The block is the
+// debug feature of the chip. It has no interrupt, no power management and no performance
+// requirement.
+{
+  name: "riscv_debug_module"
+
+  testpoints: [
+    ///////////////////////////////////////////////////////////////////////////
+    // V1                                                                    //
+    ///////////////////////////////////////////////////////////////////////////
+    {
+      name: riscv_debug_module_smoke
+      desc: '''A short debug session through every port of the debug module, with debug enabled.
+
+            1. The debugger on JTAG reads IDCODE and `dtmcs`, sets `dmactive`, reads `dmcontrol`,
+               `dmstatus`, `hartinfo`, `abstractcs` and `sbcs`, and acknowledges the reset the
+               hart had at power-on.
+            2. It halts and resumes the hart once or twice. The hart on the device port answers
+               each request as the debug ROM does.
+            3. It writes 8, 16 or 32 bits at a random address through the system bus, reads them
+               back, and reads bytes it never wrote, which the host port answers from its memory.
+            4. It requests an ndmreset, the testbench acknowledges it, and the debugger
+               acknowledges the reset of the hart.
+
+            The scoreboard checks every DTM and DMI read, every debug memory access, every system
+            bus access against its host port transaction, AXI size included, and the
+            `debug_req_o`, `ndmreset_req_o` and `debug_en_o` pins.
+
+            Sign-off item: `SIM_SMOKE_TEST_PASSING`.
+            '''
+      stage: V1
+      tests: ["riscv_debug_module_smoke"]
+    }
+    ///////////////////////////////////////////////////////////////////////////
+    // V2                                                                    //
+    ///////////////////////////////////////////////////////////////////////////
+    {
+      name: riscv_debug_module_jtag_dtm_csr
+      desc: '''Reset values, access and aliasing of the JTAG DTM registers.
+
+            The CSR suite on the DTM register model, through the JTAG agent: hardware reset
+            values, read and write of each register, bit bash and aliasing. BYPASS returns TDI
+            one TCK later.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_jtag_dmi_csr
+      desc: '''Reset values, access and aliasing of the DMI registers.
+
+            The CSR suite on the DMI register model, through the DMI, with `dmactive` set first:
+            hardware reset values, read and write of each register, bit bash and aliasing.
+
+            - The write-only fields of `dmcontrol` read 0, and `hartsel` reads what its width
+              allows.
+            - The busy and error fields of `sbcs` are compared with the block idle.
+            - The fields of `dmstatus` that follow the hart (running, halted, reset) are compared
+              with the predictor, not with the reset value of the generic model.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_halt_resume
+      desc: '''Halt and resume in every order the hart and the debugger can take.
+
+            Halt requests while running and while halted, resume requests while running, while
+            halted and with a halt request still set, and a halt request during a resume. The
+            hart writes HALTED and RESUMING as the debug ROM does. `dmstatus`, `haltsum0` and the
+            resume flag follow the specification at each step.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_abstract_cmd
+      desc: '''Abstract commands executed by the hart through the debug memory.
+
+            Access register commands, with and without transfer and postexec, written while the
+            hart is halted. The hart reads its flags, writes GOING, reads WHERETO and the command
+            words, and writes HALTED when done. `abstractcs.busy` and the data registers follow
+            each command.
+
+            - A DMI access to a data or program buffer word that `abstractauto` selects runs the
+              command again. An access to a word it does not select runs nothing, and clearing
+              the selection stops the repeats.
+            - A command the module cannot run while the hart runs, an unsupported command, a
+              command that ends in an exception and a command written while another runs each
+              set the `cmderr` the specification gives.
+            - While `cmderr` is set, a new command is ignored and no command runs. A write of
+              ones to its set bits clears it.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_progbuf
+      desc: '''Program buffer written over the DMI and read by the hart.
+
+            Random program buffer words written over the DMI read back the same over the DMI and
+            through the debug memory. A program that ends with ebreak, since `impebreak` is 0,
+            runs through a command with postexec after its transfer. The debugger saves `dpc`
+            before and restores it after, as section 3.7 of the specification asks, and the hart
+            agent fetches the words, then writes HALTED at the ebreak.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_data_regs
+      desc: '''Data registers accessed from both sides.
+
+            Words written to the data registers over the DMI read back through the debug memory,
+            and words the hart writes there read back over the DMI, with every strobe the hart
+            can use. They read as 0 while `dmactive` is low.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_rom_read
+      desc: '''The whole debug ROM read through the device port.
+
+            Every word of the debug ROM, in random order and with every access size, matches the
+            generated image.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_sba
+      desc: '''System bus accesses of every size, with autoincrement and the read triggers.
+
+            Reads and writes of 8, 16, 32 and 64 bits at aligned addresses, with `sbreadonaddr`,
+            `sbreadondata` and `sbautoincrement` in every combination.
+
+            - A write of `sbaddress0` with `sbreadonaddr` set triggers one bus read, and so does
+              a read of `sbdata0` with `sbreadondata` set. A write of `sbdata0` triggers one bus
+              write.
+            - With `sbautoincrement` set, the address increments by the access size after each
+              successful access that a write of `sbaddress0` or `sbdata0` triggered, and after
+              each read of `sbdata0`, whether or not it triggered an access.
+            - An unsupported size sets `sberror` without a bus access. A misaligned address sets
+              the alignment error. An access started while one is in progress sets
+              `sbbusyerror`, and an error response from the bus sets `sberror`. A write of 1 to
+              a set bit of `sberror` clears that bit and leaves the other bits set.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_ndmreset
+      desc: '''Non-debug module reset requests with their acknowledgement.
+
+            `ndmreset` set while the hart runs and while it is halted, with and without a halt
+            request set, held for random times and acknowledged after random delays, including an
+            acknowledgement before the request drops and a new request before the
+            acknowledgement. After the reset, the hart is neither halted nor resuming, or halts
+            again at once when the halt request is still set. `havereset` is set once the reset
+            is acknowledged, and `ackhavereset` clears it.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_dmactive
+      desc: '''Debug module reset through `dmactive`.
+
+            While `dmactive` is low, every other DMI register reads its reset value and ignores
+            writes. A pulse of `dmactive` low in the middle of a debug session returns the module
+            to its reset state.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_debug_disabled
+      desc: '''Debug disabled by `debug_en_i`.
+
+            With `debug_en_i` low at the first clock after reset, the TAP stays in reset, the
+            JTAG outputs, both AXI ports, `debug_req_o` and `ndmreset_req_o` hold their inactive
+            values whatever the agents drive, and `debug_en_o` is low. A change of `debug_en_i`
+            after the capture has no effect in either direction.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_jtag_dtm
+      desc: '''The DTM control register and the TAP.
+
+            `dmireset` clears a sticky busy status and `dmihardreset` drops a pending DMI
+            operation. The idle hint is honoured, the TAP takes every transition of its state
+            machine, and a TAP reset through TMS or through `trst_ni` returns to IDCODE.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_dmi_errors
+      desc: '''DMI operations that fail or come too fast.
+
+            An operation started before the previous one completed reports busy. An access to
+            the data or program buffer registers while a command runs sets `cmderr` busy and
+            leaves the register unchanged. An unimplemented register reads 0 and ignores writes.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_hartsel
+      desc: '''`hartsel` is WARL for the single hart.
+
+            Writing all ones to `hartsel` and reading it back gives its implemented width, and
+            selecting a hart that does not exist makes `dmstatus` report it nonexistent.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_stress_all
+      desc: '''Long runs of every scenario with random timing.
+
+            The main sequence with its widest knobs: halts, resumes, abstract commands, system
+            bus accesses and ndmresets interleaved, with random delays on every port. Same checks
+            as the smoke test.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: riscv_debug_module_reset
+      desc: '''Reset in the middle of a debug session.
+
+            Reset between and during accesses on every port, then a new session. The accesses
+            after the reset pass the same checks.
+            '''
+      stage: V2
+      tests: []
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright lowRISC and contributors (COSMIC project).
+  Licensed under the Apache License, Version 2.0, see LICENSE for details.
+  SPDX-License-Identifier: Apache-2.0
+
+  Debug module block-level DV testbench, companion to hw/ip/riscv_debug_module/dv/README.md
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1120" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ar" markerWidth="10" markerHeight="8" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#555"/>
+    </marker>
+    <marker id="al" markerWidth="10" markerHeight="8" refX="0" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M8,0 L0,3 L8,6 Z" fill="#555"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="1120" fill="#ffffff"/>
+
+  <text x="500" y="30" font-size="20" font-weight="bold" text-anchor="middle" fill="#222">Debug module block-level DV testbench</text>
+  <text x="500" y="50" font-size="12" text-anchor="middle" fill="#666">Plain UVM environment, a JTAG agent as the debugger, an AXI subordinate agent as the system bus and an AXI manager agent as the hart</text>
+
+  <!-- testbench outline -->
+  <rect x="20" y="64" width="960" height="1016" rx="10" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="36" y="84" font-size="12.5" font-weight="bold" fill="#333">tb (tb/tb.sv)</text>
+
+  <!-- test -->
+  <rect x="40" y="94" width="920" height="608" rx="8" fill="none" stroke="#b5504d" stroke-width="1.2"/>
+  <text x="56" y="114" font-size="12" fill="#6d2b29"><tspan font-weight="bold">test</tspan>: randomizes riscv_debug_module_seq_cfg once and starts its vseq on the null sequencer</text>
+
+  <!-- vseq -->
+  <rect x="60" y="128" width="340" height="74" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="74" y="147" font-size="12" font-weight="bold" fill="#6d2b29">riscv_debug_module_main_vseq</text>
+  <text x="390" y="147" font-size="10" text-anchor="end" fill="#6d2b29">Build</text>
+  <text x="74" y="164" font-size="10.5" fill="#6d2b29">debugger steps on the JTAG agent, hart steps on the device</text>
+  <text x="74" y="179" font-size="10.5" fill="#6d2b29">port agent, response sequence on the host port agent</text>
+  <text x="74" y="194" font-size="10.5" fill="#6d2b29">and system steps on the pins</text>
+
+  <!-- env -->
+  <rect x="50" y="216" width="900" height="472" rx="8" fill="none" stroke="#3f6fa8" stroke-width="1.2"/>
+  <text x="60" y="233" font-size="12" fill="#23466f"><tspan font-weight="bold">riscv_debug_module_env</tspan> with riscv_debug_module_env_cfg (agent configurations, DMI register model, base address, ROM image, virtual interfaces)</text>
+
+  <!-- JTAG column: the agent feeds the DMI monitor, which feeds the SBA monitor -->
+  <rect x="60" y="248" width="240" height="58" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="74" y="266" font-size="12" font-weight="bold" fill="#23466f">m_sba_monitor</text>
+  <text x="290" y="266" font-size="10" text-anchor="end" fill="#23466f">Reuse and extend</text>
+  <text x="74" y="282" font-size="10.5" fill="#23466f">sba_access_monitor</text>
+  <text x="74" y="297" font-size="10.5" fill="#23466f">infers each system bus access</text>
+
+  <rect x="60" y="324" width="240" height="58" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="74" y="342" font-size="12" font-weight="bold" fill="#23466f">m_dmi_monitor</text>
+  <text x="290" y="342" font-size="10" text-anchor="end" fill="#23466f">Reuse and extend</text>
+  <text x="74" y="358" font-size="10.5" fill="#23466f">jtag_dmi_monitor</text>
+  <text x="74" y="373" font-size="10.5" fill="#23466f">infers each DMI access</text>
+
+  <rect x="60" y="400" width="240" height="58" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="74" y="418" font-size="12" font-weight="bold" fill="#23466f">m_jtag_agent</text>
+  <text x="290" y="418" font-size="10" text-anchor="end" fill="#23466f">Reuse and extend</text>
+  <text x="74" y="434" font-size="10.5" fill="#23466f">jtag_agent, jtag_dtm_reg_block</text>
+  <text x="74" y="449" font-size="10.5" fill="#23466f">the debugger on the TAP</text>
+
+  <!-- middle column: model, checks and the pins monitor -->
+  <rect x="364" y="248" width="256" height="220" rx="6" fill="#e6f2e3" stroke="#4d8a45"/>
+  <text x="378" y="266" font-size="12" font-weight="bold" fill="#2c5627">riscv_debug_module_predictor</text>
+  <text x="610" y="266" font-size="10" text-anchor="end" fill="#2c5627">Build</text>
+  <text x="378" y="288" font-size="10.5" fill="#2c5627">model: riscv_debug_module_dm_state,</text>
+  <text x="378" y="302" font-size="10.5" fill="#2c5627">from the specifications</text>
+  <text x="378" y="328" font-size="10.5" fill="#2c5627">expects every DTM and DMI read, debug</text>
+  <text x="378" y="342" font-size="10.5" fill="#2c5627">memory access, system bus access and</text>
+  <text x="378" y="356" font-size="10.5" fill="#2c5627">pin value, each as a</text>
+  <text x="378" y="370" font-size="10.5" fill="#2c5627">riscv_debug_module_exp_item</text>
+  <text x="378" y="396" font-size="10.5" fill="#2c5627">mirrors the DMI registers it models</text>
+  <text x="378" y="410" font-size="10.5" fill="#2c5627">into the DMI register model</text>
+
+  <rect x="364" y="496" width="256" height="92" rx="6" fill="#e6f2e3" stroke="#4d8a45"/>
+  <text x="378" y="514" font-size="12" font-weight="bold" fill="#2c5627">riscv_debug_module_scoreboard</text>
+  <text x="610" y="514" font-size="10" text-anchor="end" fill="#2c5627">Build</text>
+  <text x="378" y="532" font-size="10.5" fill="#2c5627">compares each expectation with the</text>
+  <text x="378" y="546" font-size="10.5" fill="#2c5627">observed access, pairs system bus</text>
+  <text x="378" y="560" font-size="10.5" fill="#2c5627">accesses with host port transactions,</text>
+  <text x="378" y="574" font-size="10.5" fill="#2c5627">checks the pins, counts the checks</text>
+
+  <rect x="364" y="612" width="256" height="58" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="378" y="630" font-size="12" font-weight="bold" fill="#23466f">m_pins_monitor</text>
+  <text x="610" y="630" font-size="10" text-anchor="end" fill="#23466f">Build</text>
+  <text x="378" y="646" font-size="10.5" fill="#23466f">riscv_debug_module_pins_monitor</text>
+  <text x="378" y="661" font-size="10.5" fill="#23466f">pins at each change and at reset release</text>
+
+  <!-- right column: coverage and the AXI agents -->
+  <rect x="690" y="248" width="244" height="46" rx="6" fill="#f3ecdc" stroke="#9a7a32"/>
+  <text x="704" y="266" font-size="12" font-weight="bold" fill="#5e4a1c">riscv_debug_module_env_cov</text>
+  <text x="924" y="266" font-size="10" text-anchor="end" fill="#5e4a1c">Build</text>
+  <text x="704" y="283" font-size="10.5" fill="#5e4a1c">covergroups, built with +en_cov=1</text>
+
+  <rect x="690" y="316" width="244" height="74" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="704" y="334" font-size="12" font-weight="bold" fill="#23466f">m_hart_agent</text>
+  <text x="924" y="334" font-size="10" text-anchor="end" fill="#23466f">Reuse and extend</text>
+  <text x="704" y="350" font-size="10.5" fill="#23466f">axi_mgr_agent</text>
+  <text x="704" y="365" font-size="10.5" fill="#23466f">the hart on the device port</text>
+  <text x="704" y="380" font-size="10.5" fill="#23466f">monitor: requests, transactions</text>
+
+  <rect x="690" y="512" width="244" height="88" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="704" y="530" font-size="12" font-weight="bold" fill="#23466f">m_sys_agent</text>
+  <text x="924" y="530" font-size="10" text-anchor="end" fill="#23466f">Reuse and extend</text>
+  <text x="704" y="546" font-size="10.5" fill="#23466f">axi_sub_agent</text>
+  <text x="704" y="561" font-size="10.5" fill="#23466f">the system bus on the host port,</text>
+  <text x="704" y="576" font-size="10.5" fill="#23466f">answers from riscv_debug_module_sys_mem</text>
+  <text x="704" y="591" font-size="10.5" fill="#23466f">monitor: requests, transactions</text>
+
+  <!-- analysis connections: JTAG column -->
+  <path d="M180,400 L180,384" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="188" y="395" font-size="10" fill="#555">scans</text>
+  <path d="M180,324 L180,308" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="188" y="319" font-size="10" fill="#555">DMI</text>
+  <path d="M300,277 L362,277" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="331" y="272" font-size="10" text-anchor="middle" fill="#555">SBA</text>
+  <path d="M300,353 L362,353" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="331" y="348" font-size="10" text-anchor="middle" fill="#555">DMI</text>
+  <path d="M300,429 L362,429" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="331" y="424" font-size="10" text-anchor="middle" fill="#555">scans</text>
+
+  <!-- analysis connections: pins monitor to the predictor and the scoreboard -->
+  <path d="M364,641 L338,641 L338,448 L362,448" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="332" y="560" font-size="10" text-anchor="end" fill="#555">pins</text>
+  <path d="M474,612 L474,590" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="480" y="605" font-size="10" fill="#555">pins</text>
+
+  <!-- analysis connections: hart agent to the predictor and the scoreboard, system agent to the scoreboard -->
+  <path d="M690,345 L622,345" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="656" y="340" font-size="10" text-anchor="middle" fill="#555">req, txn</text>
+  <path d="M690,378 L664,378 L664,520 L622,520" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="643" y="515" font-size="10" text-anchor="middle" fill="#555">req</text>
+  <path d="M690,556 L622,556" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="656" y="551" font-size="10" text-anchor="middle" fill="#555">req, txn</text>
+
+  <!-- expectations: predictor to the scoreboard and the coverage -->
+  <path d="M492,468 L492,494" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="498" y="485" font-size="10" fill="#555">expected</text>
+  <path d="M620,271 L688,271" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="654" y="266" font-size="10" text-anchor="middle" fill="#555">expected</text>
+
+  <!-- interfaces -->
+  <rect x="60" y="740" width="240" height="70" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="74" y="758" font-size="12" font-weight="bold" fill="#333">jtag_if</text>
+  <text x="290" y="758" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+  <text x="74" y="775" font-size="10.5" fill="#333">tck, tms, tdi and trst_n driven,</text>
+  <text x="74" y="790" font-size="10.5" fill="#333">tdo sampled while the DUT drives it</text>
+
+  <rect x="364" y="740" width="256" height="70" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="378" y="758" font-size="12" font-weight="bold" fill="#333">pins_if</text>
+  <text x="610" y="758" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+  <text x="378" y="775" font-size="10.5" fill="#333">drives debug_en_i, ndmreset_ack_i,</text>
+  <text x="378" y="790" font-size="10.5" fill="#333">testmode_i and test_rst_ni, samples</text>
+  <text x="378" y="804" font-size="10.5" fill="#333">debug_req_o, ndmreset_req_o, debug_en_o</text>
+
+  <rect x="690" y="740" width="116" height="70" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="700" y="758" font-size="11" font-weight="bold" fill="#333">axi_vip_if</text>
+  <text x="700" y="775" font-size="10.5" fill="#333">host port</text>
+  <text x="700" y="790" font-size="10.5" fill="#333">Subordinate</text>
+  <text x="796" y="804" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+
+  <rect x="818" y="740" width="116" height="70" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="828" y="758" font-size="11" font-weight="bold" fill="#333">axi_vip_if</text>
+  <text x="828" y="775" font-size="10.5" fill="#333">device port</text>
+  <text x="828" y="790" font-size="10.5" fill="#333">Manager</text>
+  <text x="924" y="804" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+
+  <!-- virtual interface handles -->
+  <path d="M180,458 L180,738" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="186" y="732" font-size="10" fill="#3f6fa8">vif</text>
+  <path d="M474,670 L474,738" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="480" y="732" font-size="10" fill="#3f6fa8">vif</text>
+  <path d="M748,600 L748,738" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="754" y="732" font-size="10" fill="#3f6fa8">vif</text>
+  <path d="M934,353 L944,353 L944,720 L876,720 L876,738" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="882" y="734" font-size="10" fill="#3f6fa8">vif</text>
+
+  <!-- DUT and its ports -->
+  <rect x="60" y="850" width="874" height="70" rx="6" fill="#fff4d6" stroke="#b08a2e" stroke-width="1.4"/>
+  <text x="497" y="878" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#5e4a1c">dut: riscv_debug_module</text>
+  <text x="497" y="897" font-size="10.5" text-anchor="middle" fill="#5e4a1c">parameters of u_riscv_debug_module in top_chip_system: dmi_jtag, dm_top and the AXI adapters</text>
+
+  <path d="M180,811 L180,849" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="188" y="834" font-size="10" fill="#555">tck_i, tms_i, td_i, td_o, td_en_o, trst_ni</text>
+  <path d="M474,811 L474,849" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="482" y="834" font-size="10" fill="#555">control and status pins</text>
+  <path d="M748,811 L748,849" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="742" y="827" font-size="10" text-anchor="end" fill="#555">axi_host_req_o</text>
+  <text x="742" y="841" font-size="10" text-anchor="end" fill="#555">axi_host_resp_i</text>
+  <path d="M876,811 L876,849" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="870" y="827" font-size="10" text-anchor="end" fill="#555">axi_device_req_i</text>
+  <text x="870" y="841" font-size="10" text-anchor="end" fill="#555">axi_device_resp_o</text>
+
+  <!-- clock and reset, reference ROM image -->
+  <rect x="60" y="948" width="240" height="60" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="74" y="966" font-size="12" font-weight="bold" fill="#333">clk_rst_if</text>
+  <text x="290" y="966" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+  <text x="74" y="983" font-size="10.5" fill="#333">clock and reset of the DUT,</text>
+  <text x="74" y="998" font-size="10.5" fill="#333">published as clk_rst_vif</text>
+  <path d="M180,948 L180,922" stroke="#555" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+  <text x="188" y="939" font-size="10" fill="#555">clk_i, rst_ni</text>
+
+  <rect x="364" y="948" width="256" height="60" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="378" y="966" font-size="12" font-weight="bold" fill="#333">debug_rom</text>
+  <text x="610" y="966" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+  <text x="378" y="983" font-size="10.5" fill="#333">reference image of the debug ROM,</text>
+  <text x="378" y="998" font-size="10.5" fill="#333">handed to the test</text>
+
+  <text x="40" y="1034" font-size="11" fill="#444">axi_mgr_protocol_bind and axi_sub_protocol_bind check both roles on each axi_if.</text>
+  <text x="40" y="1050" font-size="11" fill="#444">The Disable_A assertions of the wrapper and the known-value assertions of dm_top run inline.</text>
+  <text x="40" y="1066" font-size="11" fill="#444">tb.sv tracks the TAP state and checks that the DUT drives TDO while the TAP shifts.</text>
+
+  <!-- legend -->
+  <text x="40" y="1104" font-size="11" fill="#333">Connections:</text>
+  <path d="M116,1100 L146,1100" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="154" y="1104" font-size="11" fill="#333">analysis port</text>
+  <path d="M250,1100 L280,1100" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="288" y="1104" font-size="11" fill="#333">virtual interface handle</text>
+  <path d="M430,1100 L460,1100" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="468" y="1104" font-size="11" fill="#333">DUT ports</text>
+</svg>
