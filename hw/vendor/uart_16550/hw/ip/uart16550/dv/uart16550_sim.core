@@ -1,0 +1,40 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+name: "lowrisc:dv:uart16550_sim:0.1"
+description: "UART 16550 UVM smoke and CSR tests"
+filesets:
+  files_rtl:
+    depend:
+      - lowrisc:ip:uart16550
+
+  files_dv:
+    depend:
+      - lowrisc:dv:uart16550_env
+      - lowrisc:dv:csr_utils
+    files:
+      - seq_lib/uart16550_seq_pkg.sv
+      - seq_lib/uart16550_base_vseq.sv: {is_include_file: true}
+      - seq_lib/uart16550_main_vseq.sv: {is_include_file: true}
+      - seq_lib/uart16550_csr_vseq.sv: {is_include_file: true}
+      - seq_lib/uart16550_csr_banking_vseq.sv: {is_include_file: true}
+      - tests/uart16550_test_pkg.sv
+      - tests/uart16550_base_test.sv: {is_include_file: true}
+      - tests/uart16550_smoke_test.sv: {is_include_file: true}
+      - tests/uart16550_csr_test.sv: {is_include_file: true}
+      - tb/uart16550_bind.sv
+      - tb/tb.sv
+    file_type: systemVerilogSource
+
+targets:
+  sim: &sim_target
+    toplevel: tb
+    filesets:
+      - files_rtl
+      - files_dv
+    # DVSim uses this backend to generate the .scr file list; Xcelium compiles and runs it.
+    default_tool: vcs
+
+  default:
+    <<: *sim_target

@@ -9,6 +9,6 @@
   upstream:
   {
     url: https://github.com/lowRISC/uart-16550
-    rev: d513629156c77fd6a3641de17e3503d6e88744ea
+    rev: 4210b7ca718a9c3bd55681f0ffe4e0ed81015c3d
   }
 }
