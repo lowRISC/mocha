@@ -74,6 +74,10 @@ module riscv_debug_module #(
   logic              dm_host_r_valid;
   logic [XLen-1:0]   dm_host_r_rdata;
 
+  // Debug module host derived signals
+  logic [$clog2((XLen/8)+1)-1:0] dm_host_be_popc; // Population count of byte enable
+  logic [1:0]                    dm_host_size;
+
   // Debug module device interface signals
   logic              dm_device_req;
   logic              dm_device_we;
@@ -158,7 +162,7 @@ module riscv_debug_module #(
     .we_i                  (dm_host_we),
     .wdata_i               (dm_host_wdata),
     .be_i                  (dm_host_be),
-    .size_i                (2'b11), // XLEN=64
+    .size_i                (dm_host_size),
     .id_i                  ('0),
     .valid_o               (dm_host_r_valid),
     .rdata_o               (dm_host_r_rdata),
@@ -168,6 +172,23 @@ module riscv_debug_module #(
     .axi_req_o             (axi_host_req),
     .axi_resp_i            (axi_host_resp_masked)
   );
+
+  // Derive host request size from byte enable
+  always_comb begin
+    // Count number of bytes enabled
+    dm_host_be_popc = '0;
+    for (int i = 0; i < XLen/8; ++i) begin
+      if (dm_host_be[i]) begin
+        ++dm_host_be_popc;
+      end
+    end
+
+    // Set request size
+    if      (dm_host_be_popc <= 1) dm_host_size = 2'h0;
+    else if (dm_host_be_popc <= 2) dm_host_size = 2'h1;
+    else if (dm_host_be_popc <= 4) dm_host_size = 2'h2;
+    else                           dm_host_size = 2'h3;
+  end
 
   // Debug module AXI device adapter
   axi_to_mem #(
