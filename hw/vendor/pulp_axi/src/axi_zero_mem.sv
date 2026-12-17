@@ -84,6 +84,7 @@ module axi_zero_mem #(
     .mem_atop_o      ( /* NC */             ),
     .mem_lock_o      ( /* NC */             ),
     .mem_we_o        ( /* NC */             ),
+    .mem_wlast_o     ( /* NC */             ),
     .mem_id_o        ( /* NC */             ),
     .mem_user_o      ( /* NC */             ),
     .mem_cache_o     ( /* NC */             ),
