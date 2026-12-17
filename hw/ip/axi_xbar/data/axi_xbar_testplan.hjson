@@ -1,0 +1,144 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// AXI crossbar block-level testplan, for the vendored PULP axi_xbar with the configuration and the
+// address map of its instance in top_chip_system. Expected results come from the PULP crossbar
+// documentation and AMBA AXI H.c (see dv/README.md).
+//
+// Error scenarios and stress are classified as V2 testpoints. The crossbar has no registers, no
+// interrupt, no power management, no performance requirement and no debug feature.
+{
+  name: "axi_xbar"
+
+  testpoints: [
+    {
+      name: axi_xbar_smoke
+      desc: '''Reads and writes from both host ports to every device and to unmapped addresses.
+
+            - Both host ports send at the same time, one transaction at a time each, with random
+              IDs.
+            - Each host port first reads and writes every device and one address range that no rule
+              maps, then sends to random ranges of both kinds. A quarter of the transactions access
+              the first byte of their range and a quarter its last byte.
+            - INCR, FIXED and WRAP bursts of any size, INCR ones of up to 256 beats, with full and
+              random strobes and random `AxCACHE`, `AxPROT`, `AxQOS` and USER signals.
+            - The device ports answer OKAY after random delays, with random `BUSER` and `RUSER` and
+              read data that differs from address to address.
+
+            The scoreboard checks that each transaction reaches only the device port that its
+            address decodes to, with the same request and write data and the index of the host port
+            above its ID, and that the host port gets the response of the device unchanged. A
+            transaction that no rule maps gets DECERR on its write response or on each of its read
+            beats, and reaches no device port.
+
+            Sign-off item: `SIM_SMOKE_TEST_PASSING`.
+            '''
+      stage: V1
+      tests: ["axi_xbar_smoke"]
+    }
+    {
+      name: axi_xbar_device_errors
+      desc: '''Error responses from the devices.
+
+            The device ports answer some transactions with SLVERR or DECERR, on the write response
+            or on any read beat. The host port gets each one unchanged.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_xbar_exclusive
+      desc: '''Exclusive accesses.
+
+            Exclusive reads and writes from both host ports to devices that support them (AMBA AXI
+            H.c A7.2). Each exclusive access reaches its device with `AxLOCK` set, and each response
+            comes back unchanged.
+
+            - An exclusive read answered EXOKAY, then a matching exclusive write answered EXOKAY.
+            - The same pair with a normal write of the other host port to the same bytes after the
+              exclusive read completes and before the exclusive write starts. The exclusive write is
+              then answered OKAY.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_xbar_concurrency
+      desc: '''Several transactions in flight on each host port.
+
+            Reads and writes with the same and with different IDs, to one device or to several, up
+            to the number of transactions that each port accepts, and both host ports to the same
+            device. Transactions with the same ID and direction from one host port complete in
+            request order on that port, also when they go to different devices or to an unmapped
+            address. Read data from several transactions interleaves on the device ports.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_xbar_arbitration
+      desc: '''Fair arbitration on the request and response channels.
+
+            The arbiters follow the round-robin scheme of the PULP crossbar documentation: after
+            each grant the priority moves on to the next waiting input, so the same input can win
+            twice in a row, but no waiting input is left out.
+
+            - Both host ports keep requests waiting for the same device port, on AW and on AR. The
+              multiplexer of that port grants each waiting request within two grants.
+            - Two device ports keep responses waiting for the same host port, on B and on R, for two
+              IDs that differ in the ID bits that the crossbar compares. The demultiplexer of that
+              host port grants each waiting response within as many grants as it has inputs.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_xbar_region_edges
+      desc: '''The address decode at the ends of every rule.
+
+            Transactions at the first and the last byte of each address range and at the first byte
+            after it, which goes to the next range or to the decode error, with every burst type and
+            size.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_xbar_atomics
+      desc: '''Atomic transactions.
+
+            Every atomic transaction encoding that AMBA AXI H.c E1.1.6 defines, to every device and
+            to unmapped addresses, with the AtomicCompare of one beat on the upper half of the data
+            bus that E1.1.3 allows.
+
+            - Each one reaches its device with its `AWATOP`, and its write response comes back to
+              its host port, with the read data of AtomicLoad, AtomicSwap and AtomicCompare (E1.1.7,
+              E1.1.8). AtomicStore has no read data.
+            - An unmapped one gets DECERR on its write response and on each beat of its read data.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_xbar_stress_all
+      desc: '''Long runs with zero and long delays on every port.
+
+            The main sequence with its widest knobs, and READY and response delays from none to
+            long on the host and device ports. Same checks as the smoke test.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_xbar_reset
+      desc: '''Reset with transactions in flight.
+
+            Reset between and during transactions, then traffic again. The transactions after the
+            reset pass the same checks.
+            '''
+      stage: V2
+      tests: []
+    }
+  ]
+}
