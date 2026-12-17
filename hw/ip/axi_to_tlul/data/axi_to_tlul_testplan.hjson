@@ -1,0 +1,105 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+// AXI to TL-UL converter block-level testplan, for axi_to_tlul. Expected results come from the
+// converter specification in doc/ref/arch.md, AMBA AXI H.c and TL-UL (see dv/README.md).
+//
+// The converter has no registers, no interrupt, no alert and no power management.
+{
+  name: "axi_to_tlul"
+
+  testpoints: [
+    {
+      name: axi_to_tlul_smoke
+      desc: '''Random bursts of every type and size, one at a time.
+
+            - `axi_to_tlul_main_vseq` sends reads and writes, INCR, FIXED and WRAP, many of one beat
+              and INCR ones of up to 256 beats, with full and random strobes and some exclusive
+              accesses.
+            - The bursts include narrow and unaligned transfers, 64-bit beats that start in the
+              upper word, and writes whose strobes are not contiguous within a word.
+            - `instr_type_i` is `MuBi4True` or `MuBi4False` for the whole run.
+            - The TL-UL device answers after random delays.
+
+            The scoreboard checks the TL-UL accesses of each burst, that there is none beyond its
+            bytes, and its responses and read data. WRAP bursts and FIXED bursts of more than one
+            beat get SLVERR with no access.
+
+            Sign-off item: `SIM_SMOKE_TEST_PASSING`.
+            '''
+      stage: V1
+      tests: ["axi_to_tlul_smoke"]
+    }
+    {
+      name: axi_to_tlul_errors
+      desc: '''TL-UL error responses.
+
+            The TL-UL device answers some accesses with `d_error`:
+
+            - Either word of a 64-bit read beat
+            - A read beat between beats answered OKAY
+            - A write access followed by accesses of the same burst answered OKAY
+
+            Only the read beat of the access gets SLVERR, and a write burst gets one SLVERR on its
+            write response (#829).
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_to_tlul_exclusive
+      desc: '''Exclusive accesses with any strobes.
+
+            Exclusive reads and writes of every size, including supported exclusive writes with no
+            strobe set, which get OKAY (#947). Each one is converted and answered as a normal
+            access, never with EXOKAY (AMBA AXI H.c A7.2.3).
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_to_tlul_atomics
+      desc: '''Atomic transactions.
+
+            Every atomic transaction encoding that AMBA AXI H.c E1.1.6 defines. Each one makes no
+            TL-UL access and gets SLVERR on its write response, and on its read data for
+            AtomicLoad, AtomicSwap and AtomicCompare (#935).
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_to_tlul_concurrency
+      desc: '''Several bursts in flight.
+
+            Reads and writes from several AXI IDs in flight at the same time. The scoreboard keeps
+            the TL-UL accesses of each burst in order, and accepts every order between bursts that
+            AXI allows.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_to_tlul_stress_all
+      desc: '''Long runs with every memory type, zero and long delays on both ports.
+
+            The main sequence with its widest knobs, every `AxCACHE` encoding that AMBA AXI H.c A4.4
+            defines, and READY and response delays from none to long on the AXI and TL-UL ports.
+            Same checks as the smoke test.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_to_tlul_reset
+      desc: '''Reset with bursts in flight.
+
+            Reset between and during bursts, then traffic again. The bursts after the reset pass
+            the same checks.
+            '''
+      stage: V2
+      tests: []
+    }
+  ]
+}

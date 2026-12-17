@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright lowRISC and contributors (COSMIC project).
+  Licensed under the Apache License, Version 2.0, see LICENSE for details.
+  SPDX-License-Identifier: Apache-2.0
+
+  AXI to TL-UL converter block-level DV testbench, companion to hw/ip/axi_to_tlul/dv/README.md
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 790" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ar" markerWidth="10" markerHeight="8" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#555"/>
+    </marker>
+    <marker id="al" markerWidth="10" markerHeight="8" refX="0" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M8,0 L0,3 L8,6 Z" fill="#555"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="790" fill="#ffffff"/>
+
+  <text x="500" y="30" font-size="20" font-weight="bold" text-anchor="middle" fill="#222">AXI to TL-UL converter block-level DV testbench</text>
+  <text x="500" y="50" font-size="12" text-anchor="middle" fill="#666">Plain UVM environment, an AXI manager agent and a TL-UL device agent around the DUT</text>
+
+  <!-- testbench outline -->
+  <rect x="20" y="64" width="960" height="682" rx="10" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="36" y="84" font-size="12.5" font-weight="bold" fill="#333">tb (tb/tb.sv)</text>
+
+  <!-- test -->
+  <rect x="40" y="94" width="920" height="376" rx="8" fill="none" stroke="#b5504d" stroke-width="1.2"/>
+  <text x="56" y="114" font-size="12" fill="#6d2b29"><tspan font-weight="bold">test</tspan>: randomizes axi_to_tlul_seq_cfg once and starts its vseq on the null sequencer</text>
+
+  <!-- sequences -->
+  <rect x="60" y="128" width="270" height="74" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="74" y="147" font-size="12" font-weight="bold" fill="#6d2b29">axi_to_tlul_main_vseq</text>
+  <text x="320" y="147" font-size="10" text-anchor="end" fill="#6d2b29">Build</text>
+  <text x="74" y="164" font-size="10.5" fill="#6d2b29">sets instr_type_i for the run, runs</text>
+  <text x="74" y="179" font-size="10.5" fill="#6d2b29">axi_to_tlul_burst_seq on m_mgr_agent,</text>
+  <text x="74" y="194" font-size="10.5" fill="#6d2b29">one burst picked from the knobs</text>
+
+  <rect x="670" y="128" width="260" height="74" rx="6" fill="#fbe4e4" stroke="#b5504d"/>
+  <text x="684" y="147" font-size="12" font-weight="bold" fill="#6d2b29">axi_to_tlul_device_seq</text>
+  <text x="920" y="147" font-size="10" text-anchor="end" fill="#6d2b29">Build</text>
+  <text x="684" y="164" font-size="10.5" fill="#6d2b29">answers every request on m_tl_agent</text>
+  <text x="684" y="179" font-size="10.5" fill="#6d2b29">in order, random data and delays,</text>
+  <text x="684" y="194" font-size="10.5" fill="#6d2b29">d_error, TL-UL response integrity</text>
+
+  <!-- environment -->
+  <rect x="50" y="216" width="900" height="240" rx="8" fill="none" stroke="#3f6fa8" stroke-width="1.2"/>
+  <text x="60" y="233" font-size="12" fill="#23466f"><tspan font-weight="bold">axi_to_tlul_env</tspan> with axi_to_tlul_env_cfg</text>
+
+  <!-- manager agent -->
+  <rect x="60" y="316" width="240" height="124" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="74" y="334" font-size="12" font-weight="bold" fill="#23466f">m_mgr_agent</text>
+  <text x="290" y="334" font-size="10" text-anchor="end" fill="#23466f">Reuse and extend</text>
+  <text x="74" y="350" font-size="10.5" fill="#23466f">axi_mgr_agent</text>
+  <text x="74" y="365" font-size="10.5" fill="#23466f">sequencer and channel drivers</text>
+  <text x="74" y="380" font-size="10.5" fill="#23466f">monitor: requests, responses and</text>
+  <text x="74" y="395" font-size="10.5" fill="#23466f">completed bursts on the AXI port</text>
+
+  <!-- TL-UL agent -->
+  <rect x="690" y="316" width="240" height="124" rx="6" fill="#e3edf8" stroke="#3f6fa8"/>
+  <text x="704" y="334" font-size="12" font-weight="bold" fill="#23466f">m_tl_agent</text>
+  <text x="920" y="334" font-size="10" text-anchor="end" fill="#23466f">Reuse</text>
+  <text x="704" y="350" font-size="10.5" fill="#23466f">tl_agent, device mode</text>
+  <text x="704" y="365" font-size="10.5" fill="#23466f">sequencer and device driver</text>
+  <text x="704" y="380" font-size="10.5" fill="#23466f">monitor: requests and completed</text>
+  <text x="704" y="395" font-size="10.5" fill="#23466f">accesses on the TL-UL port</text>
+
+  <!-- predictor -->
+  <rect x="360" y="248" width="270" height="56" rx="6" fill="#e6f2e3" stroke="#4d8a45"/>
+  <text x="374" y="266" font-size="12" font-weight="bold" fill="#2c5627">axi_to_tlul_predictor</text>
+  <text x="620" y="266" font-size="10" text-anchor="end" fill="#2c5627">Build</text>
+  <text x="374" y="283" font-size="10.5" fill="#2c5627">converter specification, AXI H.c, TL-UL</text>
+  <text x="374" y="297" font-size="10.5" fill="#2c5627">the TL-UL accesses of each burst</text>
+
+  <!-- scoreboard -->
+  <rect x="360" y="322" width="270" height="64" rx="6" fill="#e6f2e3" stroke="#4d8a45"/>
+  <text x="374" y="340" font-size="12" font-weight="bold" fill="#2c5627">axi_to_tlul_scoreboard</text>
+  <text x="620" y="340" font-size="10" text-anchor="end" fill="#2c5627">Build</text>
+  <text x="374" y="357" font-size="10.5" fill="#2c5627">TL-UL accesses of each burst, none beyond,</text>
+  <text x="374" y="371" font-size="10.5" fill="#2c5627">responses and read data of each burst</text>
+
+  <!-- coverage -->
+  <rect x="360" y="404" width="270" height="46" rx="6" fill="#f3ecdc" stroke="#9a7a32"/>
+  <text x="374" y="422" font-size="12" font-weight="bold" fill="#5e4a1c">axi_to_tlul_env_cov</text>
+  <text x="620" y="422" font-size="10" text-anchor="end" fill="#5e4a1c">Build</text>
+  <text x="374" y="439" font-size="10.5" fill="#5e4a1c">covergroups, built with +en_cov=1</text>
+
+  <!-- analysis connections -->
+  <path d="M250,316 L250,276 L358,276" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="304" y="271" font-size="10" text-anchor="middle" fill="#555">req</text>
+  <path d="M300,354 L358,354" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="329" y="349" font-size="10" text-anchor="middle" fill="#555">req, rsp</text>
+  <path d="M300,427 L358,427" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="329" y="422" font-size="10" text-anchor="middle" fill="#555">bursts</text>
+  <path d="M690,354 L632,354" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="661" y="349" font-size="10" text-anchor="middle" fill="#555">req, rsp</text>
+  <path d="M495,304 L495,320" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="501" y="316" font-size="10" fill="#555">expected</text>
+
+  <!-- interfaces and DUT -->
+  <rect x="60" y="510" width="230" height="62" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="74" y="528" font-size="12" font-weight="bold" fill="#333">u_axi_vip_if</text>
+  <text x="280" y="528" font-size="10" text-anchor="end" fill="#333">Reuse and extend</text>
+  <text x="74" y="545" font-size="10.5" fill="#333">axi_vip_if, manager mode,</text>
+  <text x="74" y="560" font-size="10.5" fill="#333">AXI protocol assertions bound</text>
+
+  <rect x="380" y="500" width="230" height="86" rx="6" fill="#fff4d6" stroke="#b08a2e" stroke-width="1.4"/>
+  <text x="495" y="522" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#5e4a1c">dut: axi_to_tlul</text>
+  <text x="495" y="540" font-size="10.5" text-anchor="middle" fill="#5e4a1c">top_pkg AXI widths and types,</text>
+  <text x="495" y="555" font-size="10.5" text-anchor="middle" fill="#5e4a1c">tlul_assert bound by axi_to_tlul_bind</text>
+  <text x="390" y="579" font-size="10" fill="#5e4a1c">AXI</text>
+  <text x="600" y="579" font-size="10" text-anchor="end" fill="#5e4a1c">TL-UL</text>
+
+  <rect x="700" y="510" width="230" height="62" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="714" y="528" font-size="12" font-weight="bold" fill="#333">tl_if</text>
+  <text x="920" y="528" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+  <text x="714" y="545" font-size="10.5" fill="#333">device side of the TL-UL port</text>
+
+  <path d="M291,550 L379,550" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="335" y="528" font-size="10" text-anchor="middle" fill="#555">axi_req_i</text>
+  <text x="335" y="541" font-size="10" text-anchor="middle" fill="#555">axi_resp_o</text>
+  <path d="M611,550 L699,550" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="655" y="528" font-size="10" text-anchor="middle" fill="#555">tl_o</text>
+  <text x="655" y="541" font-size="10" text-anchor="middle" fill="#555">tl_i</text>
+
+  <!-- virtual interface handles -->
+  <path d="M180,440 L180,508" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="186" y="498" font-size="10" fill="#3f6fa8">vif</text>
+  <path d="M815,440 L815,508" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="821" y="498" font-size="10" fill="#3f6fa8">vif</text>
+
+  <!-- clock and reset, instr_type_i -->
+  <rect x="190" y="626" width="250" height="60" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="204" y="644" font-size="12" font-weight="bold" fill="#333">clk_rst_if</text>
+  <text x="430" y="644" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+  <text x="204" y="661" font-size="10.5" fill="#333">one clock and reset for all</text>
+  <path d="M420,626 L420,588" stroke="#555" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+  <text x="426" y="610" font-size="10" fill="#555">clk_i, rst_ni</text>
+
+  <rect x="550" y="626" width="250" height="60" rx="6" fill="#eeeeee" stroke="#666"/>
+  <text x="564" y="644" font-size="12" font-weight="bold" fill="#333">instr_type_if</text>
+  <text x="790" y="644" font-size="10" text-anchor="end" fill="#333">Reuse</text>
+  <text x="564" y="661" font-size="10.5" fill="#333">pins_if driven by the vseq, sampled</text>
+  <text x="564" y="676" font-size="10.5" fill="#333">by the predictor and the coverage</text>
+  <path d="M570,626 L570,588" stroke="#555" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+  <text x="576" y="610" font-size="10" fill="#555">instr_type_i</text>
+
+  <text x="40" y="722" font-size="11" fill="#444">axi_mgr_protocol_bind and axi_sub_protocol_bind check both roles on the axi_if, knownness of DUT outputs included.</text>
+
+  <!-- legend -->
+  <text x="40" y="774" font-size="11" fill="#333">Connections:</text>
+  <path d="M116,770 L146,770" stroke="#555" stroke-width="1.2" fill="none" marker-end="url(#ar)"/>
+  <text x="154" y="774" font-size="11" fill="#333">analysis port</text>
+  <path d="M250,770 L280,770" stroke="#3f6fa8" stroke-width="1.2" stroke-dasharray="4,3" fill="none"/>
+  <text x="288" y="774" font-size="11" fill="#333">virtual interface handle</text>
+  <path d="M430,770 L460,770" stroke="#555" stroke-width="1.4" fill="none" marker-start="url(#al)" marker-end="url(#ar)"/>
+  <text x="468" y="774" font-size="11" fill="#333">DUT ports</text>
+</svg>
