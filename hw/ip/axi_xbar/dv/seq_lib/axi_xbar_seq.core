@@ -1,0 +1,25 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:axi_xbar_seq:0.1"
+description: "AXI crossbar block-level UVM sequences"
+
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:mocha_dv:axi_xbar_env:0.1
+    files:
+      - axi_xbar_seq_pkg.sv
+      - axi_xbar_seq_cfg.svh: {is_include_file: true}
+      - axi_xbar_vseq_list.svh: {is_include_file: true}
+      - axi_xbar_txn_seq.svh: {is_include_file: true}
+      - axi_xbar_base_vseq.svh: {is_include_file: true}
+      - axi_xbar_main_vseq.svh: {is_include_file: true}
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
