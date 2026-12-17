@@ -20,7 +20,7 @@ module axi_sram_assert (
   input logic                           sram_we_d,
   input logic [top_pkg::AxiDataWidth/8-1:0]
                                         sram_be,
-  input logic                           sram_cheri_w_tag
+  input logic                           sram_cheri_w_tag_masked
 );
 
   // The tag layout assumes an 8-byte bus word and a 16-byte capability, so two words per tag bit.
@@ -32,7 +32,7 @@ module axi_sram_assert (
 
   // A partially strobed write cannot carry a capability, so it must not set the tag (A3.4.4).
   `ASSERT(TagSetNeedsFullStrobe_A,
-          sram_req && sram_we_d && sram_cheri_w_tag |-> sram_be == '1,
+          sram_req && sram_we_d && sram_cheri_w_tag_masked |-> sram_be == '1,
           clk_i, !rst_ni)
 
   // Last byte address of an INCR burst, from its aligned start (A4.1.3).

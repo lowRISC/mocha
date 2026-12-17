@@ -27,6 +27,7 @@ module axi_sram #(
   // 64-bit memory format signals
   logic                                 sram_req;
   logic                                 sram_we_d, sram_we_q;
+  logic                                 sram_wlast_d;
   logic [(top_pkg::AxiDataWidth/8)-1:0] sram_be;
   logic [    top_pkg::AxiAddrWidth-1:0] sram_addr;
   logic [    top_pkg::AxiDataWidth-1:0] sram_wdata;
@@ -42,6 +43,10 @@ module axi_sram #(
   logic [    top_pkg::AxiDataWidth-1:0] sram_tag_rdata;
   logic                                 sram_cheri_w_tag;
   logic                                 sram_cheri_r_tag;
+
+  // SRAM write tag masking signals and registers
+  logic cheri_w_tag_mask;
+  logic sram_cheri_w_tag_masked;
 
   // Initialisation signals and registers
   logic                    init_ctr_load;
@@ -90,6 +95,7 @@ module axi_sram #(
     .mem_err_i       ('0),
     .mem_exokay_i    ('0),
     .mem_we_o        (sram_we_d),
+    .mem_wlast_o     (sram_wlast_d),
     .mem_cheri_tag_o (sram_cheri_w_tag),
     .mem_rvalid_i    (sram_rvalid),
     // When write is enabled the block requires a read valid response.
@@ -97,6 +103,36 @@ module axi_sram #(
     .mem_rdata_i     ((sram_rvalid & sram_we_q) ? 64'hFEED_CAFE_8BAD_F00D : sram_rdata),
     .mem_cheri_tag_i ((sram_rvalid & sram_we_q) ? 1'b0 : sram_cheri_r_tag)
   );
+
+  // Write tag masking
+  // A tag value of 1 is only written if:
+  // 1. The tag value for this transfer is 1,
+  // 2. The tags written for all previous transfers of this burst are 1, and
+  // 3. All bytes of AXI data are enabled
+  //
+  // Since the tag is written for every burst that composes a capability, only the
+  // last write which considered all previous bursts takes effect.
+  //
+  // TODO(lowRISC/mocha#780): This assumes there is up to 1 capability in each write burst
+  assign sram_cheri_w_tag_masked = sram_cheri_w_tag & cheri_w_tag_mask & (&sram_be);
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      cheri_w_tag_mask <= 1'b1;
+    end else if (sram_req && tag_init_done_d && sram_we_d) begin
+      if (sram_wlast_d) begin
+        // Last transfer of a write
+        // Reset tag mask to 1 for the next write request.
+        cheri_w_tag_mask <= 1'b1;
+      end else begin
+        // Non-last transfer of a write
+        // Update tag mask from sram_cheri_w_tag_masked of this transfer.
+        // If any write transfer sets sram_cheri_w_tag_masked to 0, all
+        // following transfers will also write a tag of 0.
+        cheri_w_tag_mask <= cheri_w_tag_mask & sram_cheri_w_tag_masked;
+      end
+    end
+  end
 
   // Tag bit address calculation
   assign sram_tag_bit_addr     = TagBitAddrWidth'((sram_addr & SramMask) >>
@@ -107,7 +143,7 @@ module axi_sram #(
 
   // Shift tag bit to proper position within SRAM word
   assign sram_tag_wmask   = 1'b1 << sram_tag_bit_select_d;
-  assign sram_tag_wdata   = { {top_pkg::AxiDataWidth-1{1'b0}}, sram_cheri_w_tag } <<
+  assign sram_tag_wdata   = { {top_pkg::AxiDataWidth-1{1'b0}}, sram_cheri_w_tag_masked } <<
                                sram_tag_bit_select_d;
   assign sram_cheri_r_tag = sram_tag_rdata[sram_tag_bit_select_q];
 

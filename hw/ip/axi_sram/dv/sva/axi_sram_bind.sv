@@ -12,5 +12,5 @@ bind axi_sram axi_sram_assert u_axi_sram_assert (
   .sram_req,
   .sram_we_d,
   .sram_be,
-  .sram_cheri_w_tag
+  .sram_cheri_w_tag_masked
 );
