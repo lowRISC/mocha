@@ -100,6 +100,7 @@ module axi_to_mem #(
     .mem_atop_o      ( mem_atop_o      ),
     .mem_lock_o      (),
     .mem_we_o        ( mem_we_o        ),
+    .mem_wlast_o     (),
     .mem_id_o        (),
     .mem_user_o      (),
     .mem_cache_o     (),

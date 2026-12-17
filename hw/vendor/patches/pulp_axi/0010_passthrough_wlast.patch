@@ -1,0 +1,128 @@
+diff --git a/src/axi_to_detailed_mem.sv b/src/axi_to_detailed_mem.sv
+index f72133ea..986076e8 100644
+--- a/src/axi_to_detailed_mem.sv
++++ b/src/axi_to_detailed_mem.sv
+@@ -76,6 +76,8 @@ module axi_to_detailed_mem #(
+   output logic             [NumBanks-1:0]  mem_lock_o,
+   /// Memory stream master, write enable. Then asserted store of `mem_w_data` is requested.
+   output logic             [NumBanks-1:0]  mem_we_o,
++  /// Memory stream master, write last. Indicates if this is the last transfer of a write burst.
++  output logic             [NumBanks-1:0]  mem_wlast_o,
+   /// Memory stream master, ID. Response ID is managed internally, ensure in-order responses.
+   output mem_id_t          [NumBanks-1:0]  mem_id_o,
+   /// Memory stream master, user signal. Ax channel user bits used.
+@@ -114,6 +116,7 @@ module axi_to_detailed_mem #(
+     axi_strb_t        strb;
+     axi_data_t        wdata;
+     logic             we;
++    logic             wlast;
+     mem_id_t          id;
+     mem_user_t        user;
+     axi_pkg::cache_t  cache;
+@@ -405,6 +408,7 @@ module axi_to_detailed_mem #(
+     strb:        axi_req_i.w.strb,
+     wdata:       axi_req_i.w.data,
+     we:          meta.write,
++    wlast:       axi_req_i.w_valid & axi_req_i.w.last,
+     id:          meta.id,
+     user:        meta.user,
+     cache:       meta.cache,
+@@ -484,6 +488,7 @@ module axi_to_detailed_mem #(
+     .strb_i        ( m2s_req.strb  ),
+     .wuser_i       ( mem_req_atop  ),
+     .we_i          ( m2s_req.we    ),
++    .wlast_i       ( m2s_req.wlast ),
+     .rvalid_o      ( m2s_resp_valid ),
+     .rready_i      ( m2s_resp_ready ),
+     .rdata_o       ( m2s_resp.data ),
+@@ -495,6 +500,7 @@ module axi_to_detailed_mem #(
+     .bank_strb_o   ( mem_strb_o    ),
+     .bank_wuser_o  ( banked_req_atop ),
+     .bank_we_o     ( mem_we_o      ),
++    .bank_wlast_o  ( mem_wlast_o   ),
+     .bank_rvalid_i ( mem_rvalid_i  ),
+     .bank_rdata_i  ( mem_rdata_i   ),
+     .bank_ruser_i  ( bank_ersp     )
+@@ -698,6 +704,8 @@ module axi_to_detailed_mem_intf #(
+   output logic             [NUM_BANKS-1:0]  mem_lock_o,
+   /// See `axi_to_mem`, port `mem_we_o`.
+   output logic             [NUM_BANKS-1:0]  mem_we_o,
++  /// See `axi_to_mem`, port `mem_wlast_o`.
++  output logic             [NUM_BANKS-1:0]  mem_wlast_o,
+   /// See `axi_to_mem`, port `mem_id_o`.
+   output logic             [NUM_BANKS-1:0]  mem_id_o,
+   /// See `axi_to_mem`, port `mem_user_o`.
+@@ -763,6 +771,7 @@ module axi_to_detailed_mem_intf #(
+     .mem_atop_o,
+     .mem_lock_o,
+     .mem_we_o,
++    .mem_wlast_o,
+     .mem_id_o,
+     .mem_user_o,
+     .mem_cache_o,
+@@ -832,6 +841,8 @@ module mem_stream_to_banks_detailed #(
+   input  wuser_t                     wuser_i,
+   /// Memory request to split, request write enable, active high.
+   input  logic                       we_i,
++  /// Memory request to split, request write last, active high.
++  input  logic                       wlast_i,
+   /// Memory request to split, response is valid. Required for read and write requests
+   output logic                       rvalid_o,
+   /// Memory request to split, response ready input. Tie to 1'b1 if unused.
+@@ -854,6 +865,8 @@ module mem_stream_to_banks_detailed #(
+   output wuser_t     [NumBanks-1:0]  bank_wuser_o,
+   /// Memory bank request, request write enable, active high.
+   output logic       [NumBanks-1:0]  bank_we_o,
++  /// Memory bank request, request write last, active high.
++  output logic       [NumBanks-1:0]  bank_wlast_o,
+   /// Memory bank request, response is valid. Required for read and write requests
+   input  logic       [NumBanks-1:0]  bank_rvalid_i,
+   /// Memory bank request, response read data.
+@@ -872,6 +885,7 @@ module mem_stream_to_banks_detailed #(
+     oup_strb_t strb;
+     wuser_t    wuser;
+     logic      we;
++    logic      wlast;
+   } req_t;
+ 
+   logic                 req_valid;
+@@ -926,6 +940,7 @@ module mem_stream_to_banks_detailed #(
+     assign bank_req[i].strb  = strb_i[i*BytesPerBank+:BytesPerBank];
+     assign bank_req[i].wuser = wuser_i;
+     assign bank_req[i].we    = we_i;
++    assign bank_req[i].wlast = wlast_i;
+     prim_fifo_sync #(
+       .Pass  ( 1'b1         ),
+       .Width ( $bits(req_t) ),
+@@ -949,6 +964,7 @@ module mem_stream_to_banks_detailed #(
+     assign bank_strb_o[i]  = bank_oup[i].strb;
+     assign bank_wuser_o[i] = bank_oup[i].wuser;
+     assign bank_we_o[i]    = bank_oup[i].we;
++    assign bank_wlast_o[i] = bank_oup[i].wlast;
+ 
+     assign zero_strobe[i] = (bank_oup[i].strb == '0);
+ 
+diff --git a/src/axi_to_mem.sv b/src/axi_to_mem.sv
+index 8e2338a9..e1fc8a44 100644
+--- a/src/axi_to_mem.sv
++++ b/src/axi_to_mem.sv
+@@ -100,6 +100,7 @@ module axi_to_mem #(
+     .mem_atop_o      ( mem_atop_o      ),
+     .mem_lock_o      (),
+     .mem_we_o        ( mem_we_o        ),
++    .mem_wlast_o     (),
+     .mem_id_o        (),
+     .mem_user_o      (),
+     .mem_cache_o     (),
+diff --git a/src/axi_zero_mem.sv b/src/axi_zero_mem.sv
+index 71a39e53..a97c7250 100644
+--- a/src/axi_zero_mem.sv
++++ b/src/axi_zero_mem.sv
+@@ -84,6 +84,7 @@ module axi_zero_mem #(
+     .mem_atop_o      ( /* NC */             ),
+     .mem_lock_o      ( /* NC */             ),
+     .mem_we_o        ( /* NC */             ),
++    .mem_wlast_o     ( /* NC */             ),
+     .mem_id_o        ( /* NC */             ),
+     .mem_user_o      ( /* NC */             ),
+     .mem_cache_o     ( /* NC */             ),
