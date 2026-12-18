@@ -33,7 +33,7 @@ This table shows the current design and verification stage for each block in Moc
 | [Timer][]             | D1               | V1                     |
 | [UART][]              | D1               | V1                     |
 |                       |                  |                        |
-| Top chip              | N/A*             | V0                     |
+| [Top chip][]          | N/A*             | V1                     |
 
 [CVA6-CHERI]: cva6-cheri.md
 [KMAC]: kmac.md
@@ -56,6 +56,7 @@ This table shows the current design and verification stage for each block in Moc
 [TileLink crossbar]: xbar_peri.md
 [Timer]: rv_timer.md
 [UART]: uart.md
+[Top chip]: top_chip.md
 
 *The top chip integration has no design stage.
 Its verification stages are defined separately in [Top-level chip verification](#top-level-chip-verification).
