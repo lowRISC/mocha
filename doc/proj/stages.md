@@ -10,31 +10,32 @@ Slight modification to the stages and checklists were made to meet the requireme
 
 This table shows the current design and verification stage for each block in Mocha.
 
-| **Module name**       | **Design stage** | **Verification stage** |
-|-----------------------|------------------|------------------------|
-| [AXI crossbar][]      | D1               | V1                     |
-| [AXI to TL-UL][]      | D1               | V0                     |
-| [Clock manager][]     | D1               | V1                     |
-| [CVA6-CHERI][]        | D1               | V0                     |
-| [Debug module][]      | D1               | V0                     |
-| [Entropy source][]    | D1               | V1                     |
-| [GPIO][]              | D1               | V1                     |
-| [KMAC][]              | D1               | V1                     |
-| [I2C][]               | D1               | V1                     |
-| [Mailbox][]           | D1               | V1                     |
-| [PLIC][]              | D1               | V1                     |
-| [Power manager][]     | D1               | V1                     |
-| [Reset manager][]     | D1               | V1                     |
-| [ROM control][]       | D1               | V1                     |
-| [SPI device][]        | D1               | V1                     |
-| [SPI host][]          | D1               | V1                     |
-| [SRAM][]              | D1               | V1                     |
-| [Tag controller][]    | D1               | V0                     |
-| [TileLink crossbar][] | D1               | V1                     |
-| [Timer][]             | D1               | V1                     |
-| [UART][]              | D1               | V1                     |
-|                       |                  |                        |
-| Top chip              | N/A*             | V0                     |
+| **Module name**        | **Design stage** | **Verification stage** |
+|------------------------|------------------|------------------------|
+| [AXI crossbar][]       | D1               | V1                     |
+| [AXI RISC-V atomics][] | D1               | V0                     |
+| [AXI to TL-UL][]       | D1               | V0                     |
+| [Clock manager][]      | D1               | V1                     |
+| [CVA6-CHERI][]         | D1               | V0                     |
+| [Debug module][]       | D1               | V0                     |
+| [Entropy source][]     | D1               | V1                     |
+| [GPIO][]               | D1               | V1                     |
+| [KMAC][]               | D1               | V1                     |
+| [I2C][]                | D1               | V1                     |
+| [Mailbox][]            | D1               | V1                     |
+| [PLIC][]               | D1               | V1                     |
+| [Power manager][]      | D1               | V1                     |
+| [Reset manager][]      | D1               | V1                     |
+| [ROM control][]        | D1               | V1                     |
+| [SPI device][]         | D1               | V1                     |
+| [SPI host][]           | D1               | V1                     |
+| [SRAM][]               | D1               | V1                     |
+| [Tag controller][]     | D1               | V0                     |
+| [TileLink crossbar][]  | D1               | V1                     |
+| [Timer][]              | D1               | V1                     |
+| [UART][]               | D1               | V1                     |
+|                        |                  |                        |
+| Top chip               | N/A*             | V0                     |
 
 [CVA6-CHERI]: cva6-cheri.md
 [KMAC]: kmac.md
@@ -51,6 +52,7 @@ This table shows the current design and verification stage for each block in Moc
 [SPI host]: spi_host.md
 [ROM control]: rom_ctrl.md
 [AXI crossbar]: axi_xbar.md
+[AXI RISC-V atomics]: axi_riscv_atomics.md
 [AXI to TL-UL]: axi_to_tlul.md
 [Mailbox]: mailbox.md
 [SPI device]: spi_device.md
