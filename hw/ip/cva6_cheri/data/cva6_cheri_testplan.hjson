@@ -1,0 +1,339 @@
+// Copyright lowRISC contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: cva6-cheri
+  import_testplans: []
+  // One testpoint for each TestRIG (QuickCheckVEngine) suite, with a suite's RV64 version in the
+  // same testpoint. Each suite generates random instruction sequences from its template, and
+  // QuickCheckVEngine compares the RVFI trace of CVA6-CHERI with that of the Sail CHERI RISC-V
+  // model. They are followed by the instructions that no suite targets yet, then the stress,
+  // security, interrupt, debug, bus error and performance testpoints.
+  testpoints:
+  [
+    {
+      name: arith
+      desc: Run the TestRIG `arith` suite, which tests the RV32I arithmetic, logic and shift instructions, and `arith64`, which adds the RV64I arithmetic instructions.
+      stage: V1
+      tests: [
+        // cva6_testrig_arith and cva6_testrig_arith64 in the embargoed repository
+      ]
+    }
+    {
+      name: mem
+      desc: Run the TestRIG `mem` suite, which tests memory interactions, biasing towards loads and stores to the same address, and `mem64`, which adds the RV64I loads and stores.
+      stage: V1
+      tests: [
+        // cva6_testrig_mem and cva6_testrig_mem64 in the embargoed repository
+      ]
+    }
+    {
+      name: control
+      desc: Run the TestRIG `control` suite, which tests branches and jumps.
+      stage: V1
+      tests: [
+        // cva6_testrig_control in the embargoed repository
+      ]
+    }
+    {
+      name: capinspect
+      desc: Run the TestRIG `capinspect` suite, which tests the instructions that extract capability fields.
+      stage: V1
+      tests: [
+        // cva6_testrig_capinspect in the embargoed repository
+      ]
+    }
+    {
+      name: caparith
+      desc: Run the TestRIG `caparith` suite, which tests the instructions that manipulate capabilities.
+      stage: V1
+      tests: [
+        // cva6_testrig_caparith in the embargoed repository
+      ]
+    }
+    {
+      name: csc_data
+      desc: Run the TestRIG `csc_data` suite, which checks the data Capability Speculation Constraint.
+      stage: V2
+      tests: []
+    }
+    {
+      name: bsc_cond_1
+      desc: Run the TestRIG `bsc_cond_1` suite, which checks condition 1 of the Branching Speculation Constraint.
+      stage: V2
+      tests: []
+    }
+    {
+      name: bsc_jumps
+      desc: Run the TestRIG `bsc_jumps` suite, which checks the jump conditions of the Branching Speculation Constraint.
+      stage: V2
+      tests: []
+    }
+    {
+      name: bsc_excps
+      desc: Run the TestRIG `bsc_excps` suite, which checks the exception conditions of the Branching Speculation Constraint.
+      stage: V2
+      tests: []
+    }
+    {
+      name: tsc
+      desc: Run the TestRIG `tsc` suite, which checks the Translation Speculation Constraint.
+      stage: V2
+      tests: []
+    }
+    {
+      name: csc_inst
+      desc: Run the TestRIG `csc_inst` suite, which checks the instruction Capability Speculation Constraint.
+      stage: V2
+      tests: []
+    }
+    {
+      name: cache
+      desc: Run the TestRIG `cache` and `cache64` suites, which bias towards instructions that cause cache refills and other cache behaviours.
+      stage: V2
+      tests: []
+    }
+    {
+      name: arith_icond
+      desc: Run the TestRIG `arith_icond` suite, which adds the Zicond integer conditional operations to those of `arith`. This waits until Mocha enables Zicond (#748).
+      stage: V2
+      tests: []
+    }
+    {
+      name: muldiv
+      desc: Run the TestRIG `muldiv` suite, which tests the M extension, and `muldiv64`, which adds the RV64 M extension instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: atomic
+      desc: Run the TestRIG `atomic` suite, which tests the A extension, and `atomic64`, which adds the RV64 A extension instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: memAmo
+      desc: Run the TestRIG `memAmo` and `memAmo64` suites, which test memory interactions that include AMOs.
+      stage: V2
+      tests: []
+    }
+    {
+      name: capatomic
+      desc: Run the TestRIG `capatomic` suite, which tests the CHERI capability atomic instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: compressed
+      desc: Run the TestRIG `compressed` suite, which tests the C extension.
+      stage: V2
+      tests: []
+    }
+    {
+      name: float
+      desc: Run the TestRIG `float` suite, which tests the F extension, and `float64`, which adds the RV64 F extension instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: double
+      desc: Run the TestRIG `double` suite, which tests the D extension, and `double64`, which adds the RV64 D extension instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: csr
+      desc: Run the TestRIG `csr` suite, which tests the Zicsr extension.
+      stage: V2
+      tests: []
+    }
+    {
+      name: fencei
+      desc: Run the TestRIG `fencei` and `fencei64` suites, which test the Zifencei extension.
+      stage: V2
+      tests: []
+    }
+    {
+      name: pte
+      desc: Run the TestRIG `pte` suite, which tests page table interactions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: hpm
+      desc: Run the TestRIG `hpm` suite, which tests the Zihpm performance counters.
+      stage: V2
+      tests: []
+    }
+    {
+      name: caparith_icond
+      desc: Run the TestRIG `caparith_icond` suite, which adds the Zicond integer conditional operations to those of `caparith`. This waits until Mocha enables Zicond (#748).
+      stage: V2
+      tests: []
+    }
+    {
+      name: capmisc
+      desc: Run the TestRIG `capmisc` suite, which tests the CHERI instructions not covered by the other suites, such as building new capabilities.
+      stage: V2
+      tests: []
+    }
+    {
+      name: capcontrol
+      desc: Run the TestRIG `capcontrol` suite, which tests the CHERI instructions that divert control flow.
+      stage: V2
+      tests: []
+    }
+    {
+      name: capcache
+      desc: Run the TestRIG `capcache` and `capcache64` suites, which test memory instructions and caches with CHERI instructions, for example that capability tags are preserved when expected.
+      stage: V2
+      tests: []
+    }
+    {
+      name: capdecode
+      desc: Run the TestRIG `capdecode` suite, which tests introspection on the encoded capability format.
+      stage: V2
+      tests: []
+    }
+    {
+      name: caprandom
+      desc: Run the TestRIG `caprandom` suite, which tests a structured mix of all CHERI and base instructions, including sub-templates that mirror common software patterns.
+      stage: V2
+      tests: []
+    }
+    {
+      name: caprvcrandom
+      desc: Run the TestRIG `caprvcrandom` suite, which adds the compressed instructions to the mix of `caprandom`.
+      stage: V2
+      tests: []
+    }
+    {
+      name: all
+      desc: Run the TestRIG `all` suite, which mixes instructions from every supported extension, including CSR accesses.
+      stage: V2
+      tests: []
+    }
+    {
+      name: random
+      desc: Run the TestRIG `random` suite, which tests a structured mix of all base instructions, including sub-templates that mirror common software patterns.
+      stage: V2
+      tests: []
+    }
+    {
+      name: unstructured
+      desc: Run the TestRIG `unstructured` suite, which injects random instruction bits.
+      stage: V2
+      tests: []
+    }
+    {
+      name: bitmanip
+      desc: Run a new TestRIG suite for the B extension (Zba, Zbb and Zbs), which no existing suite targets.
+      stage: V2
+      tests: []
+    }
+    {
+      name: zcb
+      desc: Run a new TestRIG suite for the Zcb compressed instructions, which the `compressed` suite does not generate.
+      stage: V2
+      tests: []
+    }
+    {
+      name: wfi
+      desc: Test that WFI retires with the same result as the Sail model, in each privilege mode and with the TW bit of `mstatus` set and clear.
+      stage: V2
+      tests: []
+    }
+    {
+      name: icache
+      desc:
+        '''
+        Test the instruction cache, which DII bypasses, so the `fencei` suites cannot check it.
+        Run programs from memory that cause instruction cache refills and evictions, and that modify their own code and then execute it after a FENCE.I.
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: extensions_748
+      desc:
+        '''
+        Run new TestRIG suites for Zkn, Zicbom and Sdtrig.
+        These wait until Mocha enables the extensions (#748).
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: pipeline_stress
+      desc: Test the pipeline under a mix of high-throughput instructions, forwarding cases, and stalls.
+      stage: V2
+      tests: []
+    }
+    {
+      name: cache_stress
+      desc: Test the caches under load: many concurrent loads and stores, as well as mixes of fences and Zicbom operations. This waits until Mocha enables Zicbom (#748).
+      stage: V2
+      tests: []
+    }
+    {
+      name: branch_predictor_stress
+      desc: Arrange for a mix of correct and incorrect branch predictions, covering predictions from the BTB, RAS, and DirPred under different control-flow instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: tlb_stress
+      desc: Arrange for many TLB misses, causing multiple page-table walks.
+      stage: V2
+      tests: []
+    }
+    {
+      name: pmp_security
+      desc: Test that PMP protections are correctly enforced, including configuring different regions, and testing under a mix of access types including atomics and with virtual memory enabled.
+      stage: V2
+      tests: []
+    }
+    {
+      name: page_table_security
+      desc: Test that page table protections are correctly enforced, including baseline permissions and RVY capability propagation, dirty, and load-side barrier bits.
+      stage: V2
+      tests: []
+    }
+    {
+      name: capability_dereference_security
+      desc: Test that capability dereferences are correctly protected, including by restricting the authorising capability's bounds, permissions, tag, and type.
+      stage: V2
+      tests: []
+    }
+    {
+      name: csr_access_security
+      desc: Test that CSR accesses follow capability, privilege mode, and WARL rules, preventing illegal modification of system state or leaking of capabilities.
+      stage: V2
+      tests: []
+    }
+    {
+      name: interrupt
+      desc: Test asynchronous interrupts while the core is in a range of different states, ensuring timely interrupt delivery and no side-effects leak from cancelled instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: debug
+      desc: Test entry, exit, and code execution within debug mode.
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_bus_errors
+      desc: Test a range of AXI errors, including loads, stores, and atomics to unmapped addresses (DECERR) and unsupported subordinate transactions (SLVERR) and check that the core correctly raises a fault.
+      stage: V2
+      tests: []
+    }
+    {
+      name: performance
+      desc: Run test vectors to ensure they take the expected number of cycles, validating the performance of the processor.
+      stage: V2
+      tests: []
+    }
+  ]
+}
