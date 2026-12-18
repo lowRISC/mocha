@@ -38,5 +38,6 @@ package uart16550_env_pkg;
   `include "uart16550_virtual_sequencer.sv"
   `include "uart16550_predictor.sv"
   `include "uart16550_scoreboard.sv"
+  `include "uart16550_env_cov.sv"
   `include "uart16550_env.sv"
 endpackage

@@ -16,6 +16,9 @@ class uart16550_env extends uvm_env;
 
   `uvm_component_utils(uart16550_env)
 
+  // Functional coverage model, built when cfg.en_cov is set
+  uart16550_env_cov cov;
+
   function new(string name, uvm_component parent);
     super.new(name, parent);
   endfunction
@@ -44,6 +47,9 @@ class uart16550_env extends uvm_env;
       vseqr = uart16550_virtual_sequencer::type_id::create("vseqr", this);
       vseqr.cfg = cfg;
     end
+    if (cfg.en_cov) begin
+      cov = uart16550_env_cov::type_id::create("cov", this);
+    end
   endfunction
 
   function void connect_phase(uvm_phase phase);
@@ -63,6 +69,11 @@ class uart16550_env extends uvm_env;
       vseqr.setup_model(cfg.dl_ral);
       vseqr.setup_model(cfg.wo_ral);
       m_uart_agent.monitor.tx_analysis_port.connect(vseqr.tx_fifo.analysis_export);
+    end
+    if (cov != null) begin
+      m_tl_agent.monitor.d_chan_port.connect(cov.analysis_export);
+      m_uart_agent.monitor.tx_analysis_port.connect(cov.tx_imp);
+      m_uart_agent.monitor.rx_analysis_port.connect(cov.rx_imp);
     end
   endfunction
 
@@ -90,6 +101,9 @@ class uart16550_env extends uvm_env;
       wait (!cfg.m_alert_agent_cfg.vif.rst_n);
       predictor.reset();
       scoreboard.reset();
+      if (cov != null) begin
+        cov.reset();
+      end
       cfg.m_uart_agent_cfg.reset_asserted();
       if (vseqr != null) vseqr.tx_fifo.flush();
       wait (cfg.m_alert_agent_cfg.vif.rst_n);

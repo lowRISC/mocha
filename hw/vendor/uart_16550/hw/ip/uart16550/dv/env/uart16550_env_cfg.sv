@@ -4,6 +4,8 @@
 
 class uart16550_env_cfg extends uvm_object;
   virtual clk_rst_if clk_rst_vif;
+  // Build the functional coverage model, set by +en_cov=1
+  bit en_cov;
 
   uart16550_main_reg_block main_ral;
   uart16550_dl_reg_block dl_ral;

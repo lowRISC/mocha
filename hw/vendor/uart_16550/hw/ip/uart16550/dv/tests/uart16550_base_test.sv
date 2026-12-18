@@ -14,6 +14,7 @@ virtual class uart16550_base_test extends uvm_test;
     super.build_phase(phase);
     cfg = uart16550_env_cfg::type_id::create("cfg");
     cfg.initialize();
+    void'($value$plusargs("en_cov=%b", cfg.en_cov));
     uvm_config_db#(uart16550_env_cfg)::set(this, "env", "cfg", cfg);
     env = uart16550_env::type_id::create("env", this);
   endfunction
