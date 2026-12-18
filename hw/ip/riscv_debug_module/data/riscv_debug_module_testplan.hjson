@@ -61,8 +61,8 @@
             The CSR suite on the DMI register model, through the DMI, with `dmactive` set first:
             hardware reset values, read and write of each register, bit bash and aliasing.
 
-            - The write-only fields of `dmcontrol` read 0, and `hartsel` reads what its width
-              allows.
+            - The write-only fields of `dmcontrol` other than `resumereq` read 0, and `hartsel`
+              reads what its width allows.
             - The busy and error fields of `sbcs` are compared with the block idle.
             - The fields of `dmstatus` that follow the hart (running, halted, reset) are compared
               with the predictor, not with the reset value of the generic model.
@@ -165,9 +165,10 @@
             `ndmreset` set while the hart runs and while it is halted, with and without a halt
             request set, held for random times and acknowledged after random delays, including an
             acknowledgement before the request drops and a new request before the
-            acknowledgement. After the reset, the hart is neither halted nor resuming, or halts
-            again at once when the halt request is still set. `havereset` is set once the reset
-            is acknowledged, and `ackhavereset` clears it.
+            acknowledgement. After the reset, the hart runs, also when it was halted before it, as
+            the debug spec 1.0 allows (3.2). It halts at once when the halt request is still set,
+            and it is not resuming. `havereset` is set once the reset is acknowledged, and
+            `ackhavereset` clears it.
             '''
       stage: V2
       tests: []
