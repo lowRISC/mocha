@@ -31,7 +31,27 @@ This signoff is based on commit [0c7b3ad][cva6-cheri-commit].
 
 ### V1
 
-*Not yet started — see [stages.md][verification stages].*
+This sign-off is based on commit `b28717c4` of the embargoed Mocha repository.
+This uses commit [`c1eda9b5`][v1-commit-cva6] of CVA6-CHERI.
+Mocha main uses the later commit [`a5a13f02`][main-commit-cva6], which only adds the RAM configuration ports and some elaboration assertions; the tests will move to `a5a13f02`.
+
+| Type          | Item                               | Status      | Note/Collaterals |
+|---------------|------------------------------------|-------------|------------------|
+| Documentation | DV_DOC_DRAFT_COMPLETED             | Done        | The [CVA6-CHERI DV document][cva6-cheri-dv] describes TestRIG and justifies why and how it is used to verify the core.
+| Documentation | TESTPLAN_COMPLETED                 | Done        | The [CVA6-CHERI Testplan][cva6-cheri-testplan] has a testpoint for each TestRIG suite; the V1 testpoints `arith`, `mem`, `control`, `capinspect` and `caparith` map to the TestRIG tests in the embargoed repository.
+| Testbench     | TB_TOP_CREATED                     | Waived      | The testbench exists and runs but is currently in an embargoed repository. `cva6_testrig_tb_top.sv` instantiates CVA6-CHERI with the RVFI-DII instruction injector, an AXI SRAM and the RVFI interface.
+| Testbench     | PRELIMINARY_ASSERTION_CHECKS_ADDED | Waived      | In the embargoed mocha repo, `cva6_rvfi_if.sv` checks that the RVFI outputs are known; the testbench checks that each test instruction retires once, in DII ID order, and fails a test on which the core stops retiring.
+| Integration   | PRE_VERIFIED_SUB_MODULES_V1        | Waived      | The HPDCache, CVFPU and `common_cells` have no V1 sign-off. Instead, the V2 `cache`, `capcache`, `atomic`, `capatomic` and `memAmo` testpoints of the [testplan][cva6-cheri-testplan] will cover the HPDCache in the configuration CVA6-CHERI uses, including the user bits and capability AMOs, and the V2 `float` and `double` testpoints will cover CVFPU. The common cells that are swapped out for lowRISC components are V1 or higher, and the other common cells are exercised by every testpoint.
+| Review        | DESIGN_SPEC_REVIEWED               | Done        | The design specification was reviewed as part of the D1 sign-off.
+| Review        | TESTPLAN_REVIEWED                  | Done        | The testplan is reviewed as part of this sign-off.
+| Review        | STD_TEST_CATEGORIES_PLANNED        | Done        | The testplan plans stress, security, interrupt, debug, AXI bus error and performance testpoints for V2, as well as the TestRIG suites for exceptions, speculation constraints and page tables.
+| Simulation    | SIM_TB_ENV_CREATED                 | Waived      | The UVM environment with the TestRIG agent, which drives instructions from QuickCheckVEngine over RVFI-DII and returns the RVFI trace to compare with the Sail model currently exists in the embargoed repository.
+| Tests         | SIM_SMOKE_TEST_PASSING             | Done        | `cva6_testrig_arith_smoke`, and the tests running the `arith`, `arith64`, `mem`, `mem64`, `control`, `capinspect` and `caparith` suites, passed with Xcelium on December 22, 2026 at commit `b28717c4`.
+| Regression    | SIM_SMOKE_REGRESSION_SETUP         | Waived      | The `smoke` regression in `cva6_testrig_sim_cfg.hjson` of the embargoed mocha repo selects `cva6_testrig_arith_smoke`; the aggregate Mocha config of the same repo imports the CVA6-CHERI TestRIG simulation config.
+| Regression    | SIM_NIGHTLY_REGRESSION_SETUP       | Done        | The CVA6-CHERI TestRIG results are published on the regression [dashboard][].
+| Coverage      | SIM_COVERAGE_MODEL_ADDED           | Waived      | In the embargoed mocha repo, `cva6_testrig_env_cov.svh` covers every RV64I base instruction, sampled from the RVFI trace. Coverage of the extensions, CHERI instructions and microarchitectural behaviours will be added as part of V2.
+| Tests         | FPV_MAIN_ASSERTIONS_PROVEN         | N/A         | Simulation-only (though note Sail equivalence proof)
+| Regression    | FPV_REGRESSION_SETUP               | N/A         | Simulation-only (though note Sail equivalence proof)
 
 ### V2
 
@@ -53,3 +73,8 @@ This signoff is based on commit [0c7b3ad][cva6-cheri-commit].
 [verification stages]: stages.md#verification-stages
 [cva6-cheri-commit]: https://github.com/lowRISC/cva6-cheri/commit/0c7b3adf3458012210a0612efba72058c1dbd84b
 [cva6-cheri-rvfi-x-issue]: https://github.com/Capabilities-Limited/cheri-cva6/issues/152
+[cva6-cheri-dv]: ../ref/cva6_cheri_dv.md
+[cva6-cheri-testplan]: ../../hw/ip/cva6_cheri/data/cva6_cheri_testplan.hjson
+[v1-commit-cva6]: https://github.com/lowRISC/cva6-cheri/commit/c1eda9b54e7684c2c39926118405f5b1b93e4f17
+[main-commit-cva6]: https://github.com/lowRISC/cva6-cheri/commit/a5a13f02a0a102cb8bcd70be030e69b21e44bcde
+[dashboard]: https://cosmic-project.lowrisc.org/dashboard/index.html
