@@ -1,0 +1,35 @@
+CAPI=2:
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+name: "lowrisc:mocha_dv:riscv_debug_module_env:0.1"
+description: "Debug module block-level UVM environment"
+
+filesets:
+  files_dv:
+    depend:
+      - lowrisc:dv:dv_utils
+      - lowrisc:dv:common_ifs
+      - lowrisc:dv:csr_utils
+      - lowrisc:dv:jtag_agent:0.1
+      - lowrisc:dv:jtag_dmi_agent
+      - lowrisc:mocha_dv:axi_agent:0.1
+    files:
+      - riscv_debug_module_env_pkg.sv
+      - riscv_debug_module_sys_mem.svh: {is_include_file: true}
+      - riscv_debug_module_env_cfg.svh: {is_include_file: true}
+      - riscv_debug_module_pins_item.svh: {is_include_file: true}
+      - riscv_debug_module_pins_monitor.svh: {is_include_file: true}
+      - riscv_debug_module_dm_state.svh: {is_include_file: true}
+      - riscv_debug_module_exp_item.svh: {is_include_file: true}
+      - riscv_debug_module_predictor.svh: {is_include_file: true}
+      - riscv_debug_module_scoreboard.svh: {is_include_file: true}
+      - riscv_debug_module_env_cov.svh: {is_include_file: true}
+      - riscv_debug_module_env.svh: {is_include_file: true}
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets:
+      - files_dv
