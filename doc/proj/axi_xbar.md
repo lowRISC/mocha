@@ -4,10 +4,10 @@ The AXI crossbar is vendored from the PULP platform [`axi` repository][pulp axi]
 [`0001_Primitives_from_lowRISC_used.patch`][prim patch] modifies `axi_demux.sv`, `axi_demux_simple.sv`, `axi_mux.sv`, `axi_xbar.sv` and `axi_xbar_unmuxed.sv`, and is where the lowRISC prim modules in the CLKRST_CONNECTED row come from.
 The documentation for the hardware IP block is located [in the vendored HW directory tree][block doc].
 It is a fully connected AXI4 crossbar.
-Mocha instantiates it in [`top_chip_system.sv`][instantiation] connecting two hosts to eight devices, with atomics supported and passed through, and the address map that routes the ROM, SRAM, debug memory, mailbox, software-DV window, TileLink crossbar, DRAM and the rest of the chip.
+Mocha instantiates it in [`top_chip_system.sv`][instantiation] connecting two hosts to nine devices, with atomics supported and passed through, and the address map that routes the ROM, SRAM, debug memory, mailbox, software-DV window, TileLink crossbar, DRAM, top port interface and the rest of the chip.
 D1 scope is this instance. [`chip_mocha_genesys2.sv`][genesys2 instantiation] also instantiates a one-host, one-device crossbar for Ethernet, which is not covered here.
 
-The rest of this document contains the design checklist for the AXI crossbar hardware IP block for the CHERI Mocha top.
+The rest of this document contains the design and verification checklists for the AXI crossbar hardware IP block for the CHERI Mocha top.
 For more details on the stages and the current state for each block, please refer to the [stages documentation][stages].
 
 ## Design sign-offs
@@ -41,7 +41,26 @@ This sign-off is based on commit [`97816a0`][d1-commit], the last of the output 
 
 ### V1
 
-*Not yet started - see [stages.md][verification stages].*
+All checklist items refer to the [V1 verification sign-off checklist][V1 checklist].
+This sign-off is based on commit [`da783f2`][v1-commit] (nightly 2026-12-18).
+
+| Type          | Item                               | Status | Note/Collaterals |
+|---------------|------------------------------------|--------|------------------|
+| Documentation | DV_DOC_DRAFT_COMPLETED             | Done   | [DV document][dv doc] |
+| Documentation | TESTPLAN_COMPLETED                 | Done   | [Testplan][testplan] defines the V1 smoke test and the V2 testpoints. The functional coverage plan is in the [Coverage section][dv coverage] of the DV document |
+| Testbench     | TB_TOP_CREATED                     | Done   | [`tb.sv`][tb] instantiates `axi_xbar` with the configuration and the address map of `u_axi_xbar` in `top_chip_system.sv`, `clk_rst_if` for the clock and reset, and the AXI interfaces of a manager agent on each host port and of a subordinate agent on each device port |
+| Testbench     | PRELIMINARY_ASSERTION_CHECKS_ADDED | Done   | [`axi_mgr_protocol_bind.sv`][mgr bind] and [`axi_sub_protocol_bind.sv`][sub bind] bind the AXI protocol assertions to every port, as manager and as subordinate. They check that the outputs of the DUT are known, except the USER, AxPROT, AxQOS and AxREGION signals, which the scoreboard compares across the crossbar |
+| Integration   | PRE_VERIFIED_SUB_MODULES_V1        | Waived | The OpenTitan primitives `prim_fifo_sync`, `prim_count` and `prim_flop`, which [patch 0001][prim patch] brings in, are unmodified in Mocha. `prim_count` and `prim_fifo_sync` are verified standalone upstream through FPV, and `prim_flop` through the OpenTitan IPs that instantiate it. The PULP cells of the vendored `axi` repository and of `hw/ip/common_cells`, which holds the lowRISC wrappers around these primitives, have no sign-off of their own. They are verified through the crossbar tests and waived for now |
+| Review        | DESIGN_SPEC_REVIEWED               | Done   | The [PULP crossbar documentation][block doc] was reviewed against the configuration and the address map of the Mocha instance when the [DV document][dv doc] and the [testplan][] were written in [#966][] |
+| Review        | TESTPLAN_REVIEWED                  | Done   | The [testplan][] was reviewed and approved in [#966][] |
+| Review        | STD_TEST_CATEGORIES_PLANNED        | Done   | Error scenarios and stress have V2 testpoints in the [testplan][]. The crossbar has no registers, interrupt, power management, performance requirement or debug feature |
+| Simulation    | SIM_TB_ENV_CREATED                 | Done   | The agents of all ports, the predictor and the scoreboard, which takes the monitors of all ports |
+| Tests         | SIM_SMOKE_TEST_PASSING             | Done   | `axi_xbar_smoke`: 5/5 passed, 5 seeds, with Xcelium in the nightly of 2026-12-18 at commit [`da783f2`][v1-commit] |
+| Regression    | SIM_SMOKE_REGRESSION_SETUP         | Done   | `smoke` regression in [`axi_xbar_sim_cfg.hjson`][sim cfg] |
+| Regression    | SIM_NIGHTLY_REGRESSION_SETUP       | Done   | The block is included in `mocha_sim_cfgs.hjson`, and its results are published on the [COSMIC reports dashboard][] |
+| Coverage      | SIM_COVERAGE_MODEL_ADDED           | Done   | Block-level coverage is in [`axi_xbar_env_cov.svh`][cov model], which samples `route_cg` with the host port, the device or the decode error, and the direction of each transaction |
+| Tests         | FPV_MAIN_ASSERTIONS_PROVEN         | N/A    | Simulation only |
+| Regression    | FPV_REGRESSION_SETUP               | N/A    | Simulation only |
 
 ### V2
 
@@ -59,9 +78,21 @@ This sign-off is based on commit [`97816a0`][d1-commit], the last of the output 
 [pulp hash]: https://github.com/pulp-platform/axi/tree/a256a3b86394fedf19e361047fccfdd7f6ef83e4
 [D1 checklist]: stages.md#d1-design-sign-off-checklist
 [d1-commit]: https://github.com/lowRISC/mocha/commit/97816a09b4bff4fa48c12e586a0fa71a1698836e
-[instantiation]: ../../hw/top_chip/rtl/top_chip_system.sv#L558
-[genesys2 instantiation]: ../../hw/top_chip/rtl/chip_mocha_genesys2.sv#L545
+[instantiation]: https://github.com/lowRISC/mocha/blob/da783f2fc8348c91705a02415d0765fd3839f626/hw/top_chip/rtl/top_chip_system.sv#L401
+[genesys2 instantiation]: https://github.com/lowRISC/mocha/blob/da783f2fc8348c91705a02415d0765fd3839f626/hw/top_chip/rtl/chip_mocha_genesys2.sv#L563
 [patches]: ../../hw/vendor/patches/pulp_axi
 [prim patch]: ../../hw/vendor/patches/pulp_axi/0001_Primitives_from_lowRISC_used.patch
 [assertions pr]: https://github.com/lowRISC/mocha/pull/734
 [lint waivers]: ../../hw/top_chip/lint/top_chip_system.vlt#L60-L69
+[V1 checklist]: stages.md#v1-verification-sign-off-checklist
+[v1-commit]: https://github.com/lowRISC/mocha/commit/da783f2fc8348c91705a02415d0765fd3839f626
+[dv doc]: ../../hw/ip/axi_xbar/dv/README.md
+[testplan]: ../../hw/ip/axi_xbar/data/axi_xbar_testplan.hjson
+[tb]: ../../hw/ip/axi_xbar/dv/tb/tb.sv
+[sim cfg]: ../../hw/ip/axi_xbar/dv/axi_xbar_sim_cfg.hjson
+[COSMIC reports dashboard]: https://dashboard.reports.lowrisc.org/cosmic/mocha/dashboard.html
+[#966]: https://github.com/lowRISC/mocha/pull/966
+[cov model]: ../../hw/ip/axi_xbar/dv/env/axi_xbar_env_cov.svh
+[dv coverage]: ../../hw/ip/axi_xbar/dv/README.md#coverage
+[mgr bind]: ../../hw/ip/dv/axi_agent/sva/axi_mgr_protocol_bind.sv
+[sub bind]: ../../hw/ip/dv/axi_agent/sva/axi_sub_protocol_bind.sv
