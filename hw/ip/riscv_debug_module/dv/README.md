@@ -134,7 +134,7 @@ It holds:
   The predictor is the only component that writes the registers it models into it, from what the monitors see, so the debugger steps take the other fields of a register they write from a mirror that follows the design.
 - `m_sys_cfg`, the settings and the memory of the subordinate agent on the host port.
   A byte of the memory that no write reached reads as a hash of its address.
-- `m_dm_base_addr` and `m_rom_image`, the parameters of the instance that `tb.sv` hands over.
+- `m_dm_base_addr`, the address of the module in the memory map, and `m_rom_image`, the ROM image of the instance, which `tb.sv` hands over.
 - `m_bus_bytes`, the width of the data buses in bytes, which the environment reads from the buses.
 - `m_min_checks`, the number of checks of each kind that the scoreboard must make before the test can pass, which the test sets so that a run cannot pass without checks.
 - `is_active`, which sets whether the environment is active or passive, and with it the mode of the JTAG agent.
@@ -275,7 +275,7 @@ The effects it applies, in the order the monitors report them:
 - A DMI write of a data, program buffer or `abstractauto` register updates it, and a write of `command` starts the command, both only while no command runs.
 - A write of HALTED through the device port marks the hart halted, a write of RESUMING marks it running and acknowledges the resume, a write of GOING marks the command started, a write of EXCEPTION ends it with the exception error, and writes of INTMODE and CAPMODE set the mode flag.
 - A write of a data register through the device port updates it.
-- An ndmreset request marks the reset pending, drops the halted and resuming state of the hart and ends any command.
+- An ndmreset request marks the reset pending, marks the hart running, as the debug spec 1.0 allows (3.2), drops its resume and ends any command.
   The acknowledgement, taken while the reset is pending and the request is low, sets `havereset`.
 - A reset of the wrapper returns everything to its reset state, with `havereset` set, and drops every access in flight.
 
@@ -286,7 +286,7 @@ Once a read shows the state after a write, the state before it is no longer poss
 
 From these, it predicts:
 
-- The response of every DMI access, and the value of every DMI read: `dmcontrol` with its write-only fields and reserved bits at 0, `dmstatus`, `hartinfo`, `abstractcs`, `haltsum0`, the data and program buffer registers, `abstractauto`, and 0 for every register the PULP module does not implement.
+- The response of every DMI access, and the value of every DMI read: `dmcontrol` with its write-only fields other than `resumereq` and its reserved bits at 0, `dmstatus`, `hartinfo`, `abstractcs`, `haltsum0`, the data and program buffer registers, `abstractauto`, and 0 for every register the PULP module does not implement.
 - The value of every DTM read: IDCODE from the JTAG identifier of the chip, and `dtmcs` with the version, the address width the agent shifts, and the status of the last DMI operation, which a scan of `dtmcs` that writes `dmireset` clears.
 - The response of every debug memory access, and the data of each read: the ROM image for the ROM, the flags byte of the hart, the data registers, the program buffer, the command words, and the jump that WHERETO holds for the command in progress.
 - One transaction on the host port for each system bus access: its direction, address and AXI size, the bytes of the access on the lanes of its address, the strobes of a write and the data of a read, the `sberror` that the bus response gives, and when it may take place: after the DMI request that triggered it and before the DTM returned the first read of `sbcs` that showed the block idle after that request, which bounds a read before the debugger reads `sbdata0`.
