@@ -53,15 +53,15 @@ Expected output:
 ```
 ./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/u_xlnx_mig_7_ddr3_synth_1/runme.log:Synthesis finished with 0 errors, 0 critical warnings and 1 warnings.
 ./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/u_xlnx_mig_7_ddr3_synth_1/runme.log:254 Infos, 34 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:10 Infos, 0 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:38 Infos, 0 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:81 Infos, 43 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:91 Infos, 43 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:108 Infos, 44 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:121 Infos, 45 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:13 Infos, 196 Warnings, 0 Critical Warnings and 0 Errors encountered.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/synth_1/runme.log:Synthesis finished with 0 errors, 0 critical warnings and 78187 warnings.
-./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/synth_1/runme.log:1189 Infos, 528 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/synth_1/runme.log:Synthesis finished with 0 errors, 0 critical warnings and 106040 warnings.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/synth_1/runme.log:1211 Infos, 485 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:11 Infos, 0 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:37 Infos, 2 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:88 Infos, 45 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:126 Infos, 46 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:149 Infos, 47 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:162 Infos, 51 Warnings, 0 Critical Warnings and 0 Errors encountered.
+./build/lowrisc_mocha_chip_mocha_genesys2_0/synth-vivado/lowrisc_mocha_chip_mocha_genesys2_0.runs/impl_1/runme.log:14 Infos, 229 Warnings, 0 Critical Warnings and 0 Errors encountered.
 ```
 
 Program the FPGA:
@@ -107,12 +107,12 @@ Check that OpenSBI still boots on Verilator:
 ```sh
 tail -f uart0.log
 # In a separate terminal run the simulator
-build/lowrisc_mocha_top_chip_verilator_0/sim-verilator/Vtop_chip_verilator -r build/sw/device/bootrom/bootrom_scrambled.vmem -E build/sw/opensbi_with_opensbi_test_payload/opensbi_with_opensbi_test_payload_fw_payload.elf
+build/lowrisc_mocha_top_chip_verilator_0/sim-verilator/Vtop_chip_verilator -r build/sw/device/bootrom/bootrom_scrambled.vmem -E build/sw/opensbi/opensbi_fw_jump.elf -E build/sw/device/tests/opensbi/opensbi_test_payload
 ```
 
 You should see the OpenSBI logo appear over UART:
 ```
-OpenSBI v1.5
+OpenSBI v1.8
    ____                    _____ ____ _____
   / __ \                  / ____|  _ \_   _|
  | |  | |_ __   ___ _ __ | (___ | |_) || |
