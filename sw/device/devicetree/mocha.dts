@@ -10,6 +10,14 @@
     compatible = "lowrisc,mocha";
     model = "lowrisc,mocha";
 
+    aliases {
+        serial0 = &uart0;
+    };
+
+    chosen {
+        stdout-path = "serial0:115200n8";
+    };
+
     memory@80000000 {
         device_type = "memory";
         reg = <0x0 0x80000000 0x0 0x3f800000>; // (1 GiB - 8 MiB)
@@ -24,9 +32,14 @@
             compatible = "riscv";
             device_type = "cpu";
             reg = <0>;
-            riscv,isa = "rv64imac_zcheripurecap_zcherihybrid_zicsr_zifencei";
+            riscv,isa = "rv64ymafdc_zyhybrid_zicsr_zifencei";
             mmu-type = "riscv,sv39";
             status = "okay";
+            riscv,base = "rv64y";
+            riscv,isa-extensions = "y", "m", "a", "c", "f", "d",
+                             "zifencei", "zicsr",
+                             "zyhybrid", "svyrg", "zylg";
+            tlb-split;
 
             cpu0intc: interrupt-controller {
                 interrupt-controller;
@@ -52,10 +65,11 @@
             compatible = "lowrisc,opentitan-gpio-v1";
             reg = <0x0 0x40000000 0x0 0x48>;
             gpio-controller;
+            #gpio-cells = <2>;
             ngpios = <32>;
         };
 
-        serial@41000000 {
+        uart0: serial@41000000 {
             compatible = "ns16550a";
             reg = <0x0 0x41000000 0x0 0x20>;
             clock-frequency = <50000000>;

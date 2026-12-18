@@ -9,6 +9,16 @@ function(mocha_opensbi OPENSBI_NAME)
   #TODO tag mocha-rc1 instead of using a development branch.
   set(OPENSBI_TAG mocha-devel-uart16550)
 
+  # Compile the Mocha devicetree for OpenSBI to embed in .rodata section
+  set(MOCHA_DTS ${PROJECT_SOURCE_DIR}/device/devicetree/mocha.dts)
+  set(MOCHA_DTB ${CMAKE_CURRENT_BINARY_DIR}/${OPENSBI_NAME}/mocha.dtb)
+  add_custom_command(
+      OUTPUT ${MOCHA_DTB}
+      COMMAND dtc -I dts -O dtb -o ${MOCHA_DTB} ${MOCHA_DTS}
+      DEPENDS ${MOCHA_DTS}
+  )
+  add_custom_target(${OPENSBI_NAME}_dtb DEPENDS ${MOCHA_DTB})
+
   # build command - run make with build options.
   set(BUILD_COMMAND
       make
@@ -32,6 +42,8 @@ function(mocha_opensbi OPENSBI_NAME)
       FW_TEXT_START=0x80000000
       # 0x2 bit = build with runtime debug printing.
       FW_OPTIONS=0x2
+      # Embed the device tree blob (the one provided in a1 is ignored)
+      FW_FDT_PATH=${MOCHA_DTB}
   )
 
   # Built firmware binary to copy into the root of the external project directory.
@@ -65,6 +77,8 @@ function(mocha_opensbi OPENSBI_NAME)
       LOG_INSTALL true
       LOG_MERGED_STDOUTERR true
       LOG_OUTPUT_ON_FAILURE true
+      DEPENDS ${OPENSBI_NAME}_dtb
+      BUILD_ALWAYS true
   )
 
   install(FILES
