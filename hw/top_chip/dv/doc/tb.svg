@@ -111,7 +111,7 @@
   <text x="502" y="693" font-size="10.5" fill="#37474f">entropy_src_rng_enable_o . entropy_src_rng_valid_i . entropy_src_rng_bits_i</text>
   <text x="502" y="712" font-size="10.5" fill="#37474f">mailbox_ext_irq_o . debug_en_i . key_o . rollback_counter_i . ethernet_irq_i (tied to 0)</text>
   <text x="502" y="731" font-size="10.5" fill="#37474f">clk_i and rst_ni, the one clock and the power-on reset . power_main_ok_i, held high</text>
-  <text x="502" y="748" font-size="10" fill="#607d8b">the main power domain is always powered, so there is no power model . the DFT controls are tied to functional mode</text>
+  <text x="502" y="748" font-size="10" fill="#607d8b">the main power domain is always powered, so there is no power model . the DFT and RAM/ROM configuration ports are tied off</text>
 
   <!-- ===== right column: AXI ports, memories, noise source and pins ===== -->
   <rect x="1242" y="180" width="410" height="74" rx="6" fill="#d6e4f5" stroke="#3b6ea5"/>
