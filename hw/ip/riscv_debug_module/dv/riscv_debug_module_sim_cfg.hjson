@@ -1,0 +1,58 @@
+// Copyright lowRISC and contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: riscv_debug_module
+
+  dut: riscv_debug_module
+
+  tb: tb
+
+  tool: xcelium
+
+  fusesoc_core: lowrisc:mocha_dv:riscv_debug_module_sim:0.1
+
+  testplan: "{self_dir}/../data/riscv_debug_module_testplan.hjson"
+
+  import_cfgs: [
+    "{proj_root}/hw/vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson"
+  ]
+
+  sim_tops: ["axi_mgr_protocol_bind", "axi_sub_protocol_bind"]
+
+  // USE_DMI_INTERFACE gives the DTM register model of the JTAG agent the DMI address width that the
+  // agent shifts to the debug module, as the top does
+  build_opts: ["+define+USE_DMI_INTERFACE"]
+
+  // The system bus is 64 bits wide
+  overrides: [
+    {
+      name: tl_dw
+      value: 64
+    }
+    {
+      name: tl_dbw
+      value: 8
+    }
+  ]
+
+  reseed: 1
+
+  uvm_test: riscv_debug_module_base_test
+  uvm_test_seq: ""
+
+  tests: [
+    {
+      name: riscv_debug_module_smoke
+      uvm_test: riscv_debug_module_smoke_test
+      reseed: 5
+    }
+  ]
+
+  regressions: [
+    {
+      name: smoke
+      tests: ["riscv_debug_module_smoke"]
+    }
+  ]
+}
