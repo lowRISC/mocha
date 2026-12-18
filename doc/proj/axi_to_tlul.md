@@ -44,7 +44,26 @@ This sign-off is based on commit [`aca297f`][d1-commit], plus the output known a
 
 ### V1
 
-*Not yet started - see [stages.md][verification stages].*
+All checklist items refer to the [V1 verification sign-off checklist][V1 checklist].
+This sign-off is based on commit [`da783f2`][v1-commit] (nightly 2026-12-18).
+
+| Type          | Item                               | Status | Note/Collaterals |
+|---------------|------------------------------------|--------|------------------|
+| Documentation | DV_DOC_DRAFT_COMPLETED             | Done   | [DV document][dv doc] |
+| Documentation | TESTPLAN_COMPLETED                 | Done   | [Testplan][testplan] defines the V1 smoke test and the V2 testpoints. The functional coverage plan is in the [Coverage section][dv coverage] of the DV document |
+| Testbench     | TB_TOP_CREATED                     | Done   | [`tb.sv`][tb] instantiates `axi_to_tlul` with the AXI widths and types of `top_pkg` and a 32-bit TL-UL port, `clk_rst_if` for the clock and reset, the AXI interface of a manager agent on its AXI port, the TL-UL interface of a device agent on its TL-UL port and a pin interface that drives `instr_type_i` |
+| Testbench     | PRELIMINARY_ASSERTION_CHECKS_ADDED | Done   | [`axi_mgr_protocol_bind.sv`][mgr bind] and [`axi_sub_protocol_bind.sv`][sub bind] bind the AXI protocol assertions to the AXI port, as manager and as subordinate, and they check that the AXI outputs of the DUT are known. `tlul_assert` checks the TL-UL port, where the DUT is the host |
+| Integration   | PRE_VERIFIED_SUB_MODULES_V1        | Waived | `tlul_adapter_host` comes unmodified from the vendored OpenTitan TL-UL IP, with the TL-UL integrity modules it instantiates, and is verified upstream through the IPs that instantiate it, such as `rv_dm` and `dma`. The PULP blocks `axi_dw_converter`, `axi_cut` and `axi_to_mem`, with `axi_to_detailed_mem` and the PULP and `hw/ip/common_cells` cells below them, have no sign-off of their own. They are verified at the widths of this converter through its tests, `axi_to_detailed_mem` also at 64 bits with the CHERI tag through the SRAM tests, and waived for now |
+| Review        | DESIGN_SPEC_REVIEWED               | Done   | The [converter specification][block doc], approved in [#948][], was reviewed against the two Mocha instances when the [DV document][dv doc] and the [testplan][] were written in [#950][]. The disagreements found with the RTL are open in [#829][], [#935][] and [#947][] |
+| Review        | TESTPLAN_REVIEWED                  | Done   | The [testplan][] was reviewed and approved in [#950][] |
+| Review        | STD_TEST_CATEGORIES_PLANNED        | Done   | Error scenarios and stress have V2 testpoints in the [testplan][]. The converter has no registers, interrupt, alert, power management, performance requirement or debug feature |
+| Simulation    | SIM_TB_ENV_CREATED                 | Done   | Both agents, the predictor, which takes the AXI transactions of the manager agent, and the scoreboard, which takes the TL-UL monitor and the predictions |
+| Tests         | SIM_SMOKE_TEST_PASSING             | Done   | `axi_to_tlul_smoke`: 5/5 passed, 5 seeds, with Xcelium in the nightly of 2026-12-18 at commit [`da783f2`][v1-commit] |
+| Regression    | SIM_SMOKE_REGRESSION_SETUP         | Done   | `smoke` regression in [`axi_to_tlul_sim_cfg.hjson`][sim cfg] |
+| Regression    | SIM_NIGHTLY_REGRESSION_SETUP       | Done   | The block is included in `mocha_sim_cfgs.hjson`, and its results are published on the [COSMIC reports dashboard][] |
+| Coverage      | SIM_COVERAGE_MODEL_ADDED           | Done   | Block-level coverage is in [`axi_to_tlul_env_cov.svh`][cov model], which samples `burst_cg` on each burst completed on the AXI port and `wstrb_cg` on each write beat of a supported burst |
+| Tests         | FPV_MAIN_ASSERTIONS_PROVEN         | N/A    | Simulation only |
+| Regression    | FPV_REGRESSION_SETUP               | N/A    | Simulation only |
 
 ### V2
 
@@ -70,3 +89,16 @@ This sign-off is based on commit [`aca297f`][d1-commit], plus the output known a
 [#829]: https://github.com/lowRISC/mocha/issues/829
 [#935]: https://github.com/lowRISC/mocha/issues/935
 [#947]: https://github.com/lowRISC/mocha/issues/947
+[V1 checklist]: stages.md#v1-verification-sign-off-checklist
+[v1-commit]: https://github.com/lowRISC/mocha/commit/da783f2fc8348c91705a02415d0765fd3839f626
+[dv doc]: ../../hw/ip/axi_to_tlul/dv/README.md
+[testplan]: ../../hw/ip/axi_to_tlul/data/axi_to_tlul_testplan.hjson
+[tb]: ../../hw/ip/axi_to_tlul/dv/tb/tb.sv
+[sim cfg]: ../../hw/ip/axi_to_tlul/dv/axi_to_tlul_sim_cfg.hjson
+[COSMIC reports dashboard]: https://dashboard.reports.lowrisc.org/cosmic/mocha/dashboard.html
+[#948]: https://github.com/lowRISC/mocha/pull/948
+[#950]: https://github.com/lowRISC/mocha/pull/950
+[cov model]: ../../hw/ip/axi_to_tlul/dv/env/axi_to_tlul_env_cov.svh
+[dv coverage]: ../../hw/ip/axi_to_tlul/dv/README.md#coverage
+[mgr bind]: ../../hw/ip/dv/axi_agent/sva/axi_mgr_protocol_bind.sv
+[sub bind]: ../../hw/ip/dv/axi_agent/sva/axi_sub_protocol_bind.sv
