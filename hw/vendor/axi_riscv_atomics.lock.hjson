@@ -9,6 +9,6 @@
   upstream:
   {
     url: https://github.com/lowRISC/axi_riscv_atomics.git
-    rev: 6b4a997cb92148d7d94b4692731dfa1495b4c72d
+    rev: 557178686518f108037e6bc4f52e87f152f69a94
   }
 }
