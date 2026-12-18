@@ -1,0 +1,3905 @@
+// Copyright lowRISC contributors (COSMIC project).
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: cva6-cheri
+  import_testplans: []
+  testpoints:
+  [
+    {
+      name: smoke
+      desc: Run the TestRIG arithmetic generator
+      stage: V1
+      tests: []
+    }
+    {
+      name: pipeline_stress
+      desc: Test the pipeline under a mix of high-throughput instructions, forwarding cases, and stalls.
+      stage: V2
+      tests: []
+    }
+    {
+      name: cache_stress
+      desc: Test the caches under load: many concurrent loads and stores, as well as mixes of fences and Zicbom operations.
+      stage: V2
+      tests: []
+    }
+    {
+      name: branch_predictor_stress
+      desc: Arrange for a mix of correct and incorrect branch predictions, covering predictions from the BTB, RAS, and DirPred under different control-flow instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: tlb_stress
+      desc: Arrange for many TLB misses, causing multiple page-table walks.
+      stage: V2
+      tests: []
+    }
+    {
+      name: pmp_security
+      desc: Test that PMP protections are correctly enforced, including configuring different regions, and testing under a mix of access types including atomics and with virtual memory enabled.
+      stage: V2
+      tests: []
+    }
+    {
+      name: page_table_security
+      desc: Test that page table protections are correctly enforced, including baseline permissions and RVY capability propagation, dirty, and load-side barrier bits.
+      stage: V2
+      tests: []
+    }
+    {
+      name: capability_dereference_security
+      desc: Test that capability dereferences are correctly protected, including by restricting the authorising capability's bounds, permissions, tag, and type.
+      stage: V2
+      tests: []
+    }
+    {
+      name: csr_access_security
+      desc: Test that CSR accessess follow capability, privilege mode, and WARL rules, preventing illegal modification of system state or leaking of capabilities.
+      stage: V2
+      tests: []
+    }
+    {
+      name: interrupt
+      desc: Test asynchronous interrupts while the core is in a range of different states, ensuring timely interrupt delivery and no side-effects leak from cancelled instructions.
+      stage: V2
+      tests: []
+    }
+    {
+      name: debug
+      desc: Test entry, exit, and code execution within debug mode.
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_bus_errors
+      desc: Test a range of AXI errors, including loads, stores, and atomics to unmapped addresses (DECERR) and unsupported subordinate transactions (SLVERR) and check that the core correctly raises a fault.
+      stage: V2
+      tests: []
+    }
+    {
+      name: performance
+      desc: Run test vectors to ensure they take the expected number of cycles, validating the performance of the processor.
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_LY
+      desc:
+        '''
+        Test the LY instruction matches the Sail model.
+        ly rd, offset(rs1) #Load capability
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SY
+      desc:
+        '''
+        Test the SY instruction matches the Sail model.
+        sy rs2, offset(rs1) #Store capability
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_ADDY
+      desc:
+        '''
+        Test the ADDY instruction matches the Sail model.
+        addy rd, rs1, rs2 #Capability pointer increment
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_ADDIY
+      desc:
+        '''
+        Test the ADDIY instruction matches the Sail model.
+        addiy sp, sp, nzimm #Capability pointer increment by immediate
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YADDRW
+      desc:
+        '''
+        Test the YADDRW instruction matches the Sail model.
+        yaddrw rd, rs1, rs2 #Write capability address
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YTAGR
+      desc:
+        '''
+        Test the YTAGR instruction matches the Sail model.
+        ytagr rd, rs1 #Read capability tag
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YPERMR
+      desc:
+        '''
+        Test the YPERMR instruction matches the Sail model.
+        ypermr rd, rs1 #Read capability permissions
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YMV
+      desc:
+        '''
+        Test the YMV instruction matches the Sail model.
+        ymv rd, rs1 #Capability register copy
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YPERMC
+      desc:
+        '''
+        Test the YPERMC instruction matches the Sail model.
+        ypermc rd, rs1, rs2 #Clear capability permissions
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YHIR
+      desc:
+        '''
+        Test the YHIR instruction matches the Sail model.
+        yhir rd, rs1 #Get capability metadata
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YTOPR
+      desc:
+        '''
+        Test the YTOPR instruction matches the Sail model.
+        ytopr rd, rs1 # Get capability top
+        From extension: RVY CHERI Extension
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_YHIW
+      desc:
+        '''
+        Test the YHIW instruction matches the Sail model.
+        yhiw rd, rs1, rs2 #Set capability metadata and clear tag
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SYEQ
+      desc:
+        '''
+        Test the SYEQ instruction matches the Sail model.
+        syeq rd, rs1, rs2 #Capability equality comparison including capability tag
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YSS
+      desc:
+        '''
+        Test the YSS instruction matches the Sail model.
+        yss rd, rs1, rs2 #Capability subset comparison including capability tag
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YBLD
+      desc:
+        '''
+        Test the YBLD instruction matches the Sail model.
+        ybld rd, rs1, rs2 #Build capability
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YUNSEALS
+      desc:
+        '''
+        Test the YUNSEALS instruction matches the Sail model.
+        yunseals rd, rs1, rs2 #Unseal by superset reconstruction
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YBNDSW
+      desc:
+        '''
+        Test the YBNDSW instruction matches the Sail model.
+        ybndsw rd, rs1, rs2 #Write capability bounds
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YBNDSWI
+      desc:
+        '''
+        Test the YBNDSWI instruction matches the Sail model.
+        ybndswi rd, rs1, imm #Write capability bounds by immediate
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YBNDSRW
+      desc:
+        '''
+        Test the YBNDSRW instruction matches the Sail model.
+        ybndsrw rd, rs1, rs2 #Write capability bounds, rounding up if required
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YAMASK
+      desc:
+        '''
+        Test the YAMASK instruction matches the Sail model.
+        yamask rd, rs1 #Capability alignment mask
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YBASER
+      desc:
+        '''
+        Test the YBASER instruction matches the Sail model.
+        ybaser rd, rs1 #Read capability base address
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YLENR
+      desc:
+        '''
+        Test the YLENR instruction matches the Sail model.
+        ylenr rd, rs1 #Read capability length
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YTYPER
+      desc:
+        '''
+        Test the YTYPER instruction matches the Sail model.
+        ytyper rd, rs1 #Read capability type
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_AUIPC_RVY
+      desc:
+        '''
+        Test the AUIPC (RVY) instruction matches the Sail model.
+        Add upper immediate to pc
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_JAL_RVY
+      desc:
+        '''
+        Test the JAL (RVY) instruction matches the Sail model.
+        Immediate offset jump, and link and seal to capability register
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_JALR_RVY
+      desc:
+        '''
+        Test the JALR (RVY) instruction matches the Sail model.
+        Jump to capability register, and link and seal to capability register
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CSRRW_RVY
+      desc:
+        '''
+        Test the CSRRW (RVY) instruction matches the Sail model.
+        CSR write
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CSRRS_RVY
+      desc:
+        '''
+        Test the CSRRS (RVY) instruction matches the Sail model.
+        CSR set
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CSRRC_RVY
+      desc:
+        '''
+        Test the CSRRC (RVY) instruction matches the Sail model.
+        CSR clear
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CSRRWI_RVY
+      desc:
+        '''
+        Test the CSRRWI (RVY) instruction matches the Sail model.
+        CSR write (immediate form)
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CSRRSI_RVY
+      desc:
+        '''
+        Test the CSRRSI (RVY) instruction matches the Sail model.
+        CSR set (immediate form)
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CSRRCI_RVY
+      desc:
+        '''
+        Test the CSRRCI (RVY) instruction matches the Sail model.
+        CSR clear (immediate form)
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YSEALE
+      desc:
+        '''
+        Test the YSEALE instruction matches the Sail model.
+        yseale rd, rs1 #Seal capability as a sentry
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.LYSP_64
+      desc:
+        '''
+        Test the C.LYSP_64 instruction matches the Sail model.
+        c.lysp rd', offset(sp) #Load capability stack pointer relative, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.SYSP_64
+      desc:
+        '''
+        Test the C.SYSP_64 instruction matches the Sail model.
+        c.sysp rs2', offset(sp) #Store capability stack pointer relative, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.LY_64
+      desc:
+        '''
+        Test the C.LY_64 instruction matches the Sail model.
+        c.ly rd', offset(rs1') #Load capability, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.SY_64
+      desc:
+        '''
+        Test the C.SY_64 instruction matches the Sail model.
+        c.sy rs2', offset(rs1') #Store capability, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.ADDI16SP_RVY
+      desc:
+        '''
+        Test the C.ADDI16SP (RVY) instruction matches the Sail model.
+        Stack pointer increment in blocks of 16, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.ADDI4SPN_RVY
+      desc:
+        '''
+        Test the C.ADDI4SPN (RVY) instruction matches the Sail model.
+        Stack pointer increment in blocks of 4, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.YMV
+      desc:
+        '''
+        Test the C.YMV instruction matches the Sail model.
+        c.ymv rd, rs2 #Capability register copy, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.JALR_RVY
+      desc:
+        '''
+        Test the C.JALR (RVY) instruction matches the Sail model.
+        Jump to capability register, and link and seal to capability register, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_C.JR_RVY
+      desc:
+        '''
+        Test the C.JR (RVY) instruction matches the Sail model.
+        Jump to capability register, 16-bit encoding
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LR.Y_64
+      desc:
+        '''
+        Test the LR.Y_64 instruction matches the Sail model.
+        lr.y rd, 0(rs1) #Load Reserved capability
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SC.Y
+      desc:
+        '''
+        Test the SC.Y instruction matches the Sail model.
+        sc.y rd, rs2, 0(rs1) #Store Conditional capability
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_AMOSWAP.Y
+      desc:
+        '''
+        Test the AMOSWAP.Y instruction matches the Sail model.
+        amoswap.y rd, rs2, 0(rs1) #Atomic swap of capabilities
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH1ADDY
+      desc:
+        '''
+        Test the SH1ADDY instruction matches the Sail model.
+        sh1addy rd, rs1, rs2 #shift and add, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH2ADDY
+      desc:
+        '''
+        Test the SH2ADDY instruction matches the Sail model.
+        sh2addy rd, rs1, rs2 #shift and add, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH3ADDY
+      desc:
+        '''
+        Test the SH3ADDY instruction matches the Sail model.
+        sh3addy rd, rs1, rs2 #shift and add, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH4ADDY_RV64Y
+      desc:
+        '''
+        Test the SH4ADDY (RV64Y) instruction matches the Sail model.
+        shift and add, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH1ADDY.UW_RV64Y
+      desc:
+        '''
+        Test the SH1ADDY.UW (RV64Y) instruction matches the Sail model.
+        shift and add unsigned word, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH2ADDY.UW_RV64Y
+      desc:
+        '''
+        Test the SH2ADDY.UW (RV64Y) instruction matches the Sail model.
+        shift and add unsigned word, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH3ADDY.UW_RV64Y
+      desc:
+        '''
+        Test the SH3ADDY.UW (RV64Y) instruction matches the Sail model.
+        shift and add unsigned word, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH4ADDY.UW_RV64Y
+      desc:
+        '''
+        Test the SH4ADDY.UW (RV64Y) instruction matches the Sail model.
+        shift and add unsigned word, representability check
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CBO.INVAL_RVY
+      desc:
+        '''
+        Test the CBO.INVAL (RVY) instruction matches the Sail model.
+        Cache block invalidate (implemented as clean)
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CBO.CLEAN_RVY
+      desc:
+        '''
+        Test the CBO.CLEAN (RVY) instruction matches the Sail model.
+        Cache block clean
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_CBO.FLUSH_RVY
+      desc:
+        '''
+        Test the CBO.FLUSH (RVY) instruction matches the Sail model.
+        Cache block flush
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_PREFETCH.R_RVY
+      desc:
+        '''
+        Test the PREFETCH.R (RVY) instruction matches the Sail model.
+        Prefetch read-only data cache line
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_PREFETCH.W_RVY
+      desc:
+        '''
+        Test the PREFETCH.W (RVY) instruction matches the Sail model.
+        Prefetch writable data cache line
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_PREFETCH.I_RVY
+      desc:
+        '''
+        Test the PREFETCH.I (RVY) instruction matches the Sail model.
+        Prefetch instruction cache line, always valid
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YMODEW
+      desc:
+        '''
+        Test the YMODEW instruction matches the Sail model.
+        ymodew rd, rs1, rs2 #Set capability execution mode
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YMODER
+      desc:
+        '''
+        Test the YMODER instruction matches the Sail model.
+        ymoder rd, rs1 #Read capability mode
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YMODESWY
+      desc:
+        '''
+        Test the YMODESWY instruction matches the Sail model.
+        Switch execution to (CHERI) Capability Mode
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_YMODESWI
+      desc:
+        '''
+        Test the YMODESWI instruction matches the Sail model.
+        Switch execution to (Non-CHERI) Address Mode
+        From extension: RVY CHERI Extension
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LUI
+      desc:
+        '''
+        Test the LUI instruction matches the Sail model.
+        LUI rd, imm #load upper immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_AUIPC
+      desc:
+        '''
+        Test the AUIPC instruction matches the Sail model.
+        AUIPC rd, imm #add upper immediate to PC
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_JAL
+      desc:
+        '''
+        Test the JAL instruction matches the Sail model.
+        JAL rd, imm #jump and link
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_JALR
+      desc:
+        '''
+        Test the JALR instruction matches the Sail model.
+        JALR rd, rs1, imm #jump and link register
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_BEQ
+      desc:
+        '''
+        Test the BEQ instruction matches the Sail model.
+        BEQ rs1, rs2, imm #branch if equal
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_BNE
+      desc:
+        '''
+        Test the BNE instruction matches the Sail model.
+        BNE rs1, rs2, imm #branch if not equal
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_BLT
+      desc:
+        '''
+        Test the BLT instruction matches the Sail model.
+        BLT rs1, rs2, imm #branch if less than signed
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_BGE
+      desc:
+        '''
+        Test the BGE instruction matches the Sail model.
+        BGE rs1, rs2, imm #branch if greater or equal signed
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_BLTU
+      desc:
+        '''
+        Test the BLTU instruction matches the Sail model.
+        BLTU rs1, rs2, imm #branch if less than unsigned
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_BGEU
+      desc:
+        '''
+        Test the BGEU instruction matches the Sail model.
+        BGEU rs1, rs2, imm #branch if greater or equal unsigned
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LB
+      desc:
+        '''
+        Test the LB instruction matches the Sail model.
+        LB rd, imm(rs1) #load byte signed
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LH
+      desc:
+        '''
+        Test the LH instruction matches the Sail model.
+        LH rd, imm(rs1) #load halfword signed
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LW
+      desc:
+        '''
+        Test the LW instruction matches the Sail model.
+        LW rd, imm(rs1) #load word
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LBU
+      desc:
+        '''
+        Test the LBU instruction matches the Sail model.
+        LBU rd, imm(rs1) #load byte unsigned
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LHU
+      desc:
+        '''
+        Test the LHU instruction matches the Sail model.
+        LHU rd, imm(rs1) #load halfword unsigned
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SB
+      desc:
+        '''
+        Test the SB instruction matches the Sail model.
+        SB rs2, imm(rs1) #store byte
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SH
+      desc:
+        '''
+        Test the SH instruction matches the Sail model.
+        SH rs2, imm(rs1) #store halfword
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SW
+      desc:
+        '''
+        Test the SW instruction matches the Sail model.
+        SW rs2, imm(rs1) #store word
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_ADDI
+      desc:
+        '''
+        Test the ADDI instruction matches the Sail model.
+        ADDI rd, rs1, imm #add immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SLTI
+      desc:
+        '''
+        Test the SLTI instruction matches the Sail model.
+        SLTI rd, rs1, imm #set less than immediate signed
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SLTIU
+      desc:
+        '''
+        Test the SLTIU instruction matches the Sail model.
+        SLTIU rd, rs1, imm #set less than immediate unsigned
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_XORI
+      desc:
+        '''
+        Test the XORI instruction matches the Sail model.
+        XORI rd, rs1, imm #XOR immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_ORI
+      desc:
+        '''
+        Test the ORI instruction matches the Sail model.
+        ORI rd, rs1, imm #OR immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_ANDI
+      desc:
+        '''
+        Test the ANDI instruction matches the Sail model.
+        ANDI rd, rs1, imm #AND immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SLLI
+      desc:
+        '''
+        Test the SLLI instruction matches the Sail model.
+        SLLI rd, rs1, shamt #shift left logical immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SRLI
+      desc:
+        '''
+        Test the SRLI instruction matches the Sail model.
+        SRLI rd, rs1, shamt #shift right logical immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SRAI
+      desc:
+        '''
+        Test the SRAI instruction matches the Sail model.
+        SRAI rd, rs1, shamt #shift right arithmetic immediate
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_ADD
+      desc:
+        '''
+        Test the ADD instruction matches the Sail model.
+        ADD rd, rs1, rs2 #add registers
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SUB
+      desc:
+        '''
+        Test the SUB instruction matches the Sail model.
+        SUB rd, rs1, rs2 #subtract registers
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SLL
+      desc:
+        '''
+        Test the SLL instruction matches the Sail model.
+        SLL rd, rs1, rs2 #shift left logical
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SLT
+      desc:
+        '''
+        Test the SLT instruction matches the Sail model.
+        SLT rd, rs1, rs2 #set less than signed
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SLTU
+      desc:
+        '''
+        Test the SLTU instruction matches the Sail model.
+        SLTU rd, rs1, rs2 #set less than unsigned
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_XOR
+      desc:
+        '''
+        Test the XOR instruction matches the Sail model.
+        XOR rd, rs1, rs2 #bitwise XOR
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SRL
+      desc:
+        '''
+        Test the SRL instruction matches the Sail model.
+        SRL rd, rs1, rs2 #shift right logical
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SRA
+      desc:
+        '''
+        Test the SRA instruction matches the Sail model.
+        SRA rd, rs1, rs2 #shift right arithmetic
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_OR
+      desc:
+        '''
+        Test the OR instruction matches the Sail model.
+        OR rd, rs1, rs2 #bitwise OR
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_AND
+      desc:
+        '''
+        Test the AND instruction matches the Sail model.
+        AND rd, rs1, rs2 #bitwise AND
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_FENCE
+      desc:
+        '''
+        Test the FENCE instruction matches the Sail model.
+        FENCE rd, pred, succ #memory ordering fence
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_FENCE.TSO
+      desc:
+        '''
+        Test the FENCE.TSO instruction matches the Sail model.
+        FENCE.TSO #memory fence TSO ordering
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_PAUSE
+      desc:
+        '''
+        Test the PAUSE instruction matches the Sail model.
+        PAUSE #hint pause execution
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_ECALL
+      desc:
+        '''
+        Test the ECALL instruction matches the Sail model.
+        ECALL #environment call trap
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_EBREAK
+      desc:
+        '''
+        Test the EBREAK instruction matches the Sail model.
+        EBREAK #environment breakpoint trap
+        From extension: RV32I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_MUL
+      desc:
+        '''
+        Test the MUL instruction matches the Sail model.
+        MUL rd, rs1, rs2 # Multiply lower XLEN bits
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MULH
+      desc:
+        '''
+        Test the MULH instruction matches the Sail model.
+        MULH rd, rs1, rs2 # Multiply High (signed x signed)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MULHSU
+      desc:
+        '''
+        Test the MULHSU instruction matches the Sail model.
+        MULHSU rd, rs1, rs2 # Multiply High (signed x unsigned)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MULHU
+      desc:
+        '''
+        Test the MULHU instruction matches the Sail model.
+        MULHU rd, rs1, rs2 # Multiply High (unsigned x unsigned)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_DIV
+      desc:
+        '''
+        Test the DIV instruction matches the Sail model.
+        DIV rd, rs1, rs2 # Divide (signed)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_DIVU
+      desc:
+        '''
+        Test the DIVU instruction matches the Sail model.
+        DIVU rd, rs1, rs2 # Divide (unsigned)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_REM
+      desc:
+        '''
+        Test the REM instruction matches the Sail model.
+        REM rd, rs1, rs2 # Remainder (signed)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_REMU
+      desc:
+        '''
+        Test the REMU instruction matches the Sail model.
+        REMU rd, rs1, rs2 # Remainder (unsigned)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MULW
+      desc:
+        '''
+        Test the MULW instruction matches the Sail model.
+        MULW rd, rs1, rs2 # Multiply word (lower 32 bits)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_DIVW
+      desc:
+        '''
+        Test the DIVW instruction matches the Sail model.
+        DIVW rd, rs1, rs2 # Divide word (signed)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_DIVUW
+      desc:
+        '''
+        Test the DIVUW instruction matches the Sail model.
+        DIVUW rd, rs1, rs2 # Divide word (unsigned)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_REMW
+      desc:
+        '''
+        Test the REMW instruction matches the Sail model.
+        REMW rd, rs1, rs2 # Remainder word (signed)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_REMUW
+      desc:
+        '''
+        Test the REMUW instruction matches the Sail model.
+        REMUW rd, rs1, rs2 # Remainder word (unsigned)
+        From extension: "M" Extension for Integer Multiplication and Division
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_LR.W
+      desc:
+        '''
+        Test the LR.W instruction matches the Sail model.
+        LR.W rd, (rs1) # Load-Reserved
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_LR.D
+      desc:
+        '''
+        Test the LR.D instruction matches the Sail model.
+        LR.D rd, (rs1) # Load-Reserved
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SC.W
+      desc:
+        '''
+        Test the SC.W instruction matches the Sail model.
+        SC.W rd, rs2, (rs1) # Store-Conditional
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SC.D
+      desc:
+        '''
+        Test the SC.D instruction matches the Sail model.
+        SC.D rd, rs2, (rs1) # Store-Conditional
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOSWAP.W
+      desc:
+        '''
+        Test the AMOSWAP.W instruction matches the Sail model.
+        AMOSWAP.W rd, rs2, (rs1) # Atomic Swap
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOSWAP.D
+      desc:
+        '''
+        Test the AMOSWAP.D instruction matches the Sail model.
+        AMOSWAP.D rd, rs2, (rs1) # Atomic Swap
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOADD.W
+      desc:
+        '''
+        Test the AMOADD.W instruction matches the Sail model.
+        AMOADD.W rd, rs2, (rs1) # Atomic Add
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOADD.D
+      desc:
+        '''
+        Test the AMOADD.D instruction matches the Sail model.
+        AMOADD.D rd, rs2, (rs1) # Atomic Add
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOXOR.W
+      desc:
+        '''
+        Test the AMOXOR.W instruction matches the Sail model.
+        AMOXOR.W rd, rs2, (rs1) # Atomic XOR
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOXOR.D
+      desc:
+        '''
+        Test the AMOXOR.D instruction matches the Sail model.
+        AMOXOR.D rd, rs2, (rs1) # Atomic XOR
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOAND.W
+      desc:
+        '''
+        Test the AMOAND.W instruction matches the Sail model.
+        AMOAND.W rd, rs2, (rs1) # Atomic AND
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOAND.D
+      desc:
+        '''
+        Test the AMOAND.D instruction matches the Sail model.
+        AMOAND.D rd, rs2, (rs1) # Atomic AND
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOOR.W
+      desc:
+        '''
+        Test the AMOOR.W instruction matches the Sail model.
+        AMOOR.W rd, rs2, (rs1) # Atomic OR
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOOR.D
+      desc:
+        '''
+        Test the AMOOR.D instruction matches the Sail model.
+        AMOOR.D rd, rs2, (rs1) # Atomic OR
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMIN.W
+      desc:
+        '''
+        Test the AMOMIN.W instruction matches the Sail model.
+        AMOMIN.W rd, rs2, (rs1) # Atomic Min (Signed)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMIN.D
+      desc:
+        '''
+        Test the AMOMIN.D instruction matches the Sail model.
+        AMOMIN.D rd, rs2, (rs1) # Atomic Min (Signed)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMAX.W
+      desc:
+        '''
+        Test the AMOMAX.W instruction matches the Sail model.
+        AMOMAX.W rd, rs2, (rs1) # Atomic Max (Signed)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMAX.D
+      desc:
+        '''
+        Test the AMOMAX.D instruction matches the Sail model.
+        AMOMAX.D rd, rs2, (rs1) # Atomic Max (Signed)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMINU.W
+      desc:
+        '''
+        Test the AMOMINU.W instruction matches the Sail model.
+        AMOMINU.W rd, rs2, (rs1) # Atomic Min (Unsigned)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMINU.D
+      desc:
+        '''
+        Test the AMOMINU.D instruction matches the Sail model.
+        AMOMINU.D rd, rs2, (rs1) # Atomic Min (Unsigned)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMAXU.W
+      desc:
+        '''
+        Test the AMOMAXU.W instruction matches the Sail model.
+        AMOMAXU.W rd, rs2, (rs1) # Atomic Max (Unsigned)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AMOMAXU.D
+      desc:
+        '''
+        Test the AMOMAXU.D instruction matches the Sail model.
+        AMOMAXU.D rd, rs2, (rs1) # Atomic Max (Unsigned)
+        From extension: "A" Extension for Atomic Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LDSP
+      desc:
+        '''
+        Test the C.LDSP instruction matches the Sail model.
+        C.LDSP rd, offset(sp) # Stack-relative Load
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SDSP
+      desc:
+        '''
+        Test the C.SDSP instruction matches the Sail model.
+        C.SDSP rs2, offset(sp) # Stack-relative Store
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LW
+      desc:
+        '''
+        Test the C.LW instruction matches the Sail model.
+        C.LW rd', offset(rs1') # Load Word
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SW
+      desc:
+        '''
+        Test the C.SW instruction matches the Sail model.
+        C.SW rs2', offset(rs1') # Store Word
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LD
+      desc:
+        '''
+        Test the C.LD instruction matches the Sail model.
+        C.LD rd', offset(rs1') # Load Doubleword
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SD
+      desc:
+        '''
+        Test the C.SD instruction matches the Sail model.
+        C.SD rs2', offset(rs1') # Store Doubleword
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.J
+      desc:
+        '''
+        Test the C.J instruction matches the Sail model.
+        C.J offset # Jump
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.JR
+      desc:
+        '''
+        Test the C.JR instruction matches the Sail model.
+        C.JR rs1 # Jump Register
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.JALR
+      desc:
+        '''
+        Test the C.JALR instruction matches the Sail model.
+        C.JALR rs1 # Jump and Link Register
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.BEQZ
+      desc:
+        '''
+        Test the C.BEQZ instruction matches the Sail model.
+        C.BEQZ rs1', offset # Branch Equal Zero
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.BNEZ
+      desc:
+        '''
+        Test the C.BNEZ instruction matches the Sail model.
+        C.BNEZ rs1', offset # Branch Not Equal Zero
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LI
+      desc:
+        '''
+        Test the C.LI instruction matches the Sail model.
+        C.LI rd, imm # Load Immediate
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LUI
+      desc:
+        '''
+        Test the C.LUI instruction matches the Sail model.
+        C.LUI rd, imm # Load Upper Immediate
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ADDI
+      desc:
+        '''
+        Test the C.ADDI instruction matches the Sail model.
+        C.ADDI rd, rd, imm # Add Immediate
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ADDI16SP
+      desc:
+        '''
+        Test the C.ADDI16SP instruction matches the Sail model.
+        C.ADDI16SP sp, sp, imm # Add Immediate 16 SP
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ADDI4SPN
+      desc:
+        '''
+        Test the C.ADDI4SPN instruction matches the Sail model.
+        C.ADDI4SPN rd', sp, imm # Add Immediate 4 SPN
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SLLI
+      desc:
+        '''
+        Test the C.SLLI instruction matches the Sail model.
+        C.SLLI rd, rd, shamt # Shift Left Logical Immediate
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SRLI
+      desc:
+        '''
+        Test the C.SRLI instruction matches the Sail model.
+        C.SRLI rd', rd', shamt # Shift Right Logical Immediate
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SRAI
+      desc:
+        '''
+        Test the C.SRAI instruction matches the Sail model.
+        C.SRAI rd', rd', shamt # Shift Right Arithmetic Immediate
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ANDI
+      desc:
+        '''
+        Test the C.ANDI instruction matches the Sail model.
+        C.ANDI rd', rd', imm # AND Immediate
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.MV
+      desc:
+        '''
+        Test the C.MV instruction matches the Sail model.
+        C.MV rd, rs2
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ADD
+      desc:
+        '''
+        Test the C.ADD instruction matches the Sail model.
+        C.ADD rd, rd, rs2 
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.AND
+      desc:
+        '''
+        Test the C.AND instruction matches the Sail model.
+        C.AND rd', rd', rs2'
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.OR
+      desc:
+        '''
+        Test the C.OR instruction matches the Sail model.
+        C.OR rd', rd', rs2'
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.XOR
+      desc:
+        '''
+        Test the C.XOR instruction matches the Sail model.
+        C.XOR rd', rd', rs2'
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SUB
+      desc:
+        '''
+        Test the C.SUB instruction matches the Sail model.
+        C.SUB rd', rd', rs2' # Subtract
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ADDW
+      desc:
+        '''
+        Test the C.ADDW instruction matches the Sail model.
+        C.ADDW rd', rd', rs2' # Add Word
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SUBW
+      desc:
+        '''
+        Test the C.SUBW instruction matches the Sail model.
+        C.SUBW rd', rd', rs2' # Subtract word
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.NOP
+      desc:
+        '''
+        Test the C.NOP instruction matches the Sail model.
+        C.NOP # No Operation
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.EBREAK
+      desc:
+        '''
+        Test the C.EBREAK instruction matches the Sail model.
+        C.EBREAK
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ADDIW
+      desc:
+        '''
+        Test the C.ADDIW instruction matches the Sail model.
+        C.ADDIW rd, rd, imm # Add Immediate Word
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LWSP
+      desc:
+        '''
+        Test the C.LWSP instruction matches the Sail model.
+        C.LWSP rd, offset(sp) # Load Word SP-relative
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SWSP
+      desc:
+        '''
+        Test the C.SWSP instruction matches the Sail model.
+        C.SWSP rs2, offset(sp) # Store Word SP-relative
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.FLD
+      desc:
+        '''
+        Test the C.FLD instruction matches the Sail model.
+        C.FLD fd', offset(rs1') # Load Double (FP)
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.FSD
+      desc:
+        '''
+        Test the C.FSD instruction matches the Sail model.
+        C.FSD fs2', offset(rs1') # Store Double (FP)
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.FLDSP
+      desc:
+        '''
+        Test the C.FLDSP instruction matches the Sail model.
+        C.FLDSP fd, offset(x2) # Load Double (FP Stack-Pointer)
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.FSDSP
+      desc:
+        '''
+        Test the C.FSDSP instruction matches the Sail model.
+        C.FSDSP fs2, offset(x2) # Store Double (FP Stack-Pointer)
+        From extension: "C" Extension for Compressed Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FLW
+      desc:
+        '''
+        Test the FLW instruction matches the Sail model.
+        FLW fd, offset(rs1)  # Load FP Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSW
+      desc:
+        '''
+        Test the FSW instruction matches the Sail model.
+        FSW fs2, offset(rs1)  # Store FP Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FADD.S
+      desc:
+        '''
+        Test the FADD.S instruction matches the Sail model.
+        FADD.S fd, fs1, fs2  # FP Add Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSUB.S
+      desc:
+        '''
+        Test the FSUB.S instruction matches the Sail model.
+        FSUB.S fd, fs1, fs2  # FP Subtract Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMUL.S
+      desc:
+        '''
+        Test the FMUL.S instruction matches the Sail model.
+        FMUL.S fd, fs1, fs2  # FP Multiply Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FDIV.S
+      desc:
+        '''
+        Test the FDIV.S instruction matches the Sail model.
+        FDIV.S fd, fs1, fs2  # FP Divide Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSQRT.S
+      desc:
+        '''
+        Test the FSQRT.S instruction matches the Sail model.
+        FSQRT.S fd, fs1  # FP Square Root Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSGNJ.S
+      desc:
+        '''
+        Test the FSGNJ.S instruction matches the Sail model.
+        FSGNJ.S fd, fs1, fs2  # FP Sign Inject Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSGNJN.S
+      desc:
+        '''
+        Test the FSGNJN.S instruction matches the Sail model.
+        FSGNJN.S fd, fs1, fs2  # FP Sign Inject Negated Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSGNJX.S
+      desc:
+        '''
+        Test the FSGNJX.S instruction matches the Sail model.
+        FSGNJX.S fd, fs1, fs2  # FP Sign Inject XOR Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMIN.S
+      desc:
+        '''
+        Test the FMIN.S instruction matches the Sail model.
+        FMIN.S fd, fs1, fs2  # FP Minimum Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMAX.S
+      desc:
+        '''
+        Test the FMAX.S instruction matches the Sail model.
+        FMAX.S fd, fs1, fs2  # FP Maximum Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.S.W
+      desc:
+        '''
+        Test the FCVT.S.W instruction matches the Sail model.
+        FCVT.S.W fd, rs1  # FP Convert Word to Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.S.WU
+      desc:
+        '''
+        Test the FCVT.S.WU instruction matches the Sail model.
+        FCVT.S.WU fd, rs1  # FP Convert Word Unsigned to Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.W.S
+      desc:
+        '''
+        Test the FCVT.W.S instruction matches the Sail model.
+        FCVT.W.S rd, fs1  # FP Convert Single to Word
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.WU.S
+      desc:
+        '''
+        Test the FCVT.WU.S instruction matches the Sail model.
+        FCVT.WU.S rd, fs1  # FP Convert Single to Word Unsigned
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMV.W.X
+      desc:
+        '''
+        Test the FMV.W.X instruction matches the Sail model.
+        FMV.W.X fd, rs1  # FP Move from Integer
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMV.X.W
+      desc:
+        '''
+        Test the FMV.X.W instruction matches the Sail model.
+        FMV.X.W rd, fs1  # FP Move to Integer
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FEQ.S
+      desc:
+        '''
+        Test the FEQ.S instruction matches the Sail model.
+        FEQ.S rd, fs1, fs2  # FP Compare Equal Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FLT.S
+      desc:
+        '''
+        Test the FLT.S instruction matches the Sail model.
+        FLT.S rd, fs1, fs2  # FP Compare Less Than Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FLE.S
+      desc:
+        '''
+        Test the FLE.S instruction matches the Sail model.
+        FLE.S rd, fs1, fs2  # FP Compare Less or Equal Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCLASS.S
+      desc:
+        '''
+        Test the FCLASS.S instruction matches the Sail model.
+        FCLASS.S rd, fs1  # FP Classify Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMADD.S
+      desc:
+        '''
+        Test the FMADD.S instruction matches the Sail model.
+        FMADD.S fd, fs1, fs2, fs3  # FP Fused Multiply-Add Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMSUB.S
+      desc:
+        '''
+        Test the FMSUB.S instruction matches the Sail model.
+        FMSUB.S fd, fs1, fs2, fs3  # FP Fused Multiply-Subtract Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FNMADD.S
+      desc:
+        '''
+        Test the FNMADD.S instruction matches the Sail model.
+        FNMADD.S fd, fs1, fs2, fs3  # FP Fused Negate Multiply-Add Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FNMSUB.S
+      desc:
+        '''
+        Test the FNMSUB.S instruction matches the Sail model.
+        FNMSUB.S fd, fs1, fs2, fs3  # FP Fused Negate Multiply-Sub Single
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.S.L
+      desc:
+        '''
+        Test the FCVT.S.L instruction matches the Sail model.
+        FCVT.S.L fd, rs1  # FP Convert Long to Single (RV64 only)
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.S.LU
+      desc:
+        '''
+        Test the FCVT.S.LU instruction matches the Sail model.
+        FCVT.S.LU fd, rs1  # FP Convert Long Unsigned to Single (RV64 only)
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.L.S
+      desc:
+        '''
+        Test the FCVT.L.S instruction matches the Sail model.
+        FCVT.L.S rd, fs1  # FP Convert Single to Long (RV64 only)
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.LU.S
+      desc:
+        '''
+        Test the FCVT.LU.S instruction matches the Sail model.
+        FCVT.LU.S rd, fs1  # FP Convert Single to Long Unsigned (RV64 only)
+        From extension: "F" Extension for Single-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FLD
+      desc:
+        '''
+        Test the FLD instruction matches the Sail model.
+        FLD fd, offset(rs1)  # Load FP Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSD
+      desc:
+        '''
+        Test the FSD instruction matches the Sail model.
+        FSD fs2, offset(rs1)  # Store FP Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FADD.D
+      desc:
+        '''
+        Test the FADD.D instruction matches the Sail model.
+        FADD.D fd, fs1, fs2  # FP Add Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSUB.D
+      desc:
+        '''
+        Test the FSUB.D instruction matches the Sail model.
+        FSUB.D fd, fs1, fs2  # FP Subtract Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMUL.D
+      desc:
+        '''
+        Test the FMUL.D instruction matches the Sail model.
+        FMUL.D fd, fs1, fs2  # FP Multiply Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FDIV.D
+      desc:
+        '''
+        Test the FDIV.D instruction matches the Sail model.
+        FDIV.D fd, fs1, fs2  # FP Divide Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSQRT.D
+      desc:
+        '''
+        Test the FSQRT.D instruction matches the Sail model.
+        FSQRT.D fd, fs1  # FP Square Root Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSGNJ.D
+      desc:
+        '''
+        Test the FSGNJ.D instruction matches the Sail model.
+        FSGNJ.D fd, fs1, fs2  # FP Sign Inject Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSGNJN.D
+      desc:
+        '''
+        Test the FSGNJN.D instruction matches the Sail model.
+        FSGNJN.D fd, fs1, fs2  # FP Sign Inject Negated Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FSGNJX.D
+      desc:
+        '''
+        Test the FSGNJX.D instruction matches the Sail model.
+        FSGNJX.D fd, fs1, fs2  # FP Sign Inject XOR Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMIN.D
+      desc:
+        '''
+        Test the FMIN.D instruction matches the Sail model.
+        FMIN.D fd, fs1, fs2  # FP Minimum Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMAX.D
+      desc:
+        '''
+        Test the FMAX.D instruction matches the Sail model.
+        FMAX.D fd, fs1, fs2  # FP Maximum Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.D.W
+      desc:
+        '''
+        Test the FCVT.D.W instruction matches the Sail model.
+        FCVT.D.W fd, rs1  # FP Convert Word to Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.D.WU
+      desc:
+        '''
+        Test the FCVT.D.WU instruction matches the Sail model.
+        FCVT.D.WU fd, rs1  # FP Convert Word Unsigned to Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.W.D
+      desc:
+        '''
+        Test the FCVT.W.D instruction matches the Sail model.
+        FCVT.W.D rd, fs1  # FP Convert Double to Word
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.WU.D
+      desc:
+        '''
+        Test the FCVT.WU.D instruction matches the Sail model.
+        FCVT.WU.D rd, fs1  # FP Convert Double to Word Unsigned
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FEQ.D
+      desc:
+        '''
+        Test the FEQ.D instruction matches the Sail model.
+        FEQ.D rd, fs1, fs2  # FP Compare Equal Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FLT.D
+      desc:
+        '''
+        Test the FLT.D instruction matches the Sail model.
+        FLT.D rd, fs1, fs2  # FP Compare Less Than Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FLE.D
+      desc:
+        '''
+        Test the FLE.D instruction matches the Sail model.
+        FLE.D rd, fs1, fs2  # FP Compare Less or Equal Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCLASS.D
+      desc:
+        '''
+        Test the FCLASS.D instruction matches the Sail model.
+        FCLASS.D rd, fs1  # FP Classify Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMADD.D
+      desc:
+        '''
+        Test the FMADD.D instruction matches the Sail model.
+        FMADD.D fd, fs1, fs2, fs3  # FP Fused Multiply-Add Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMSUB.D
+      desc:
+        '''
+        Test the FMSUB.D instruction matches the Sail model.
+        FMSUB.D fd, fs1, fs2, fs3  # FP Fused Multiply-Subtract Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FNMADD.D
+      desc:
+        '''
+        Test the FNMADD.D instruction matches the Sail model.
+        FNMADD.D fd, fs1, fs2, fs3  # FP Fused Negate Multiply-Add Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FNMSUB.D
+      desc:
+        '''
+        Test the FNMSUB.D instruction matches the Sail model.
+        FNMSUB.D fd, fs1, fs2, fs3  # FP Fused Negate Multiply-Sub Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.D.L
+      desc:
+        '''
+        Test the FCVT.D.L instruction matches the Sail model.
+        FCVT.D.L fd, rs1  # FP Convert Long to Double (RV64 only)
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.D.LU
+      desc:
+        '''
+        Test the FCVT.D.LU instruction matches the Sail model.
+        FCVT.D.LU fd, rs1  # FP Convert Long Unsigned to Double (RV64 only)
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.L.D
+      desc:
+        '''
+        Test the FCVT.L.D instruction matches the Sail model.
+        FCVT.L.D rd, fs1  # FP Convert Double to Long (RV64 only)
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.LU.D
+      desc:
+        '''
+        Test the FCVT.LU.D instruction matches the Sail model.
+        FCVT.LU.D rd, fs1  # FP Convert Double to Long Unsigned (RV64 only)
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMV.D.X
+      desc:
+        '''
+        Test the FMV.D.X instruction matches the Sail model.
+        FMV.D.X fd, rs1  # FP Move from Integer (RV64 only)
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FMV.X.D
+      desc:
+        '''
+        Test the FMV.X.D instruction matches the Sail model.
+        FMV.X.D rd, fs1  # FP Move to Integer (RV64 only)
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.S.D
+      desc:
+        '''
+        Test the FCVT.S.D instruction matches the Sail model.
+        FCVT.S.D fd, fs1  # FP Convert Double to Single
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FCVT.D.S
+      desc:
+        '''
+        Test the FCVT.D.S instruction matches the Sail model.
+        FCVT.D.S fd, fs1  # FP Convert Single to Double
+        From extension: "D" Extension for Double-Precision Floating-Point
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ADD.UW
+      desc:
+        '''
+        Test the ADD.UW instruction matches the Sail model.
+        add.uw rd, rs1, rs2 # Add unsigned word
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SH1ADD
+      desc:
+        '''
+        Test the SH1ADD instruction matches the Sail model.
+        sh1add rd, rs1, rs2 # Shift left by 1 and add
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SH1ADD.UW
+      desc:
+        '''
+        Test the SH1ADD.UW instruction matches the Sail model.
+        sh1add.uw rd, rs1, rs2 # Shift unsigned word left by 1 and add
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SH2ADD
+      desc:
+        '''
+        Test the SH2ADD instruction matches the Sail model.
+        sh2add rd, rs1, rs2 # Shift left by 2 and add
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SH2ADD.UW
+      desc:
+        '''
+        Test the SH2ADD.UW instruction matches the Sail model.
+        sh2add.uw rd, rs1, rs2 # Shift unsigned word left by 2 and add
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SH3ADD
+      desc:
+        '''
+        Test the SH3ADD instruction matches the Sail model.
+        sh3add rd, rs1, rs2 # Shift left by 3 and add
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SH3ADD.UW
+      desc:
+        '''
+        Test the SH3ADD.UW instruction matches the Sail model.
+        sh3add.uw rd, rs1, rs2 # Shift unsigned word left by 3 and add
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SLLI.UW
+      desc:
+        '''
+        Test the SLLI.UW instruction matches the Sail model.
+        slli.uw rd, rs1, shamt # Immediate shift-left unsigned word
+        From extension: Zba - Address generation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ORCB
+      desc:
+        '''
+        Test the ORCB instruction matches the Sail model.
+        ORCB rd, rs1  # OR-combine bytes
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_REV8
+      desc:
+        '''
+        Test the REV8 instruction matches the Sail model.
+        REV8 rd, rs1  # Byte-reverse register
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ROL
+      desc:
+        '''
+        Test the ROL instruction matches the Sail model.
+        ROL rd, rs1, rs2  # Rotate left
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ROLW
+      desc:
+        '''
+        Test the ROLW instruction matches the Sail model.
+        ROLW rd, rs1, rs2  # Rotate left word (RV64)
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ROR
+      desc:
+        '''
+        Test the ROR instruction matches the Sail model.
+        ROR rd, rs1, rs2  # Rotate right
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_RORI
+      desc:
+        '''
+        Test the RORI instruction matches the Sail model.
+        RORI rd, rs1, shamt  # Rotate right immediate
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_RORIW
+      desc:
+        '''
+        Test the RORIW instruction matches the Sail model.
+        RORIW rd, rs1, shamt  # Rotate right word immediate (RV64)
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_RORW
+      desc:
+        '''
+        Test the RORW instruction matches the Sail model.
+        RORW rd, rs1, rs2  # Rotate right word (RV64)
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SEXTB
+      desc:
+        '''
+        Test the SEXTB instruction matches the Sail model.
+        SEXTB rd, rs1  # Sign-extend byte
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SEXTH
+      desc:
+        '''
+        Test the SEXTH instruction matches the Sail model.
+        SEXTH rd, rs1  # Sign-extend halfword
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ZEXTH
+      desc:
+        '''
+        Test the ZEXTH instruction matches the Sail model.
+        ZEXTH rd, rs1  # Zero-extend halfword (RV64)
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CPOP
+      desc:
+        '''
+        Test the CPOP instruction matches the Sail model.
+        CPOP rd, rs1  # Count population
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CPOPW
+      desc:
+        '''
+        Test the CPOPW instruction matches the Sail model.
+        CPOPW rd, rs1  # Count population word (RV64)
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CLZ
+      desc:
+        '''
+        Test the CLZ instruction matches the Sail model.
+        CLZ rd, rs1  # Count leading zeros
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CLZW
+      desc:
+        '''
+        Test the CLZW instruction matches the Sail model.
+        CLZW rd, rs1  # Count leading zeros word (RV64)
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CTZ
+      desc:
+        '''
+        Test the CTZ instruction matches the Sail model.
+        CTZ rd, rs1  # Count trailing zeros
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CTZW
+      desc:
+        '''
+        Test the CTZW instruction matches the Sail model.
+        CTZW rd, rs1  # Count trailing zeros word (RV64)
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MAX
+      desc:
+        '''
+        Test the MAX instruction matches the Sail model.
+        MAX rd, rs1, rs2  # Maximum signed
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MAXU
+      desc:
+        '''
+        Test the MAXU instruction matches the Sail model.
+        MAXU rd, rs1, rs2  # Maximum unsigned
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MIN
+      desc:
+        '''
+        Test the MIN instruction matches the Sail model.
+        MIN rd, rs1, rs2  # Minimum signed
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MINU
+      desc:
+        '''
+        Test the MINU instruction matches the Sail model.
+        MINU rd, rs1, rs2  # Minimum unsigned
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ANDN
+      desc:
+        '''
+        Test the ANDN instruction matches the Sail model.
+        ANDN rd, rs1, rs2  # AND with inverted operand
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ORN
+      desc:
+        '''
+        Test the ORN instruction matches the Sail model.
+        ORN rd, rs1, rs2  # OR with inverted operand
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_XNOR
+      desc:
+        '''
+        Test the XNOR instruction matches the Sail model.
+        XNOR rd, rs1, rs2  # XOR with inverted result
+        From extension: Zbb - Basic bit manipulation
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CLMUL
+      desc:
+        '''
+        Test the CLMUL instruction matches the Sail model.
+        CLMUL rd, rs1, rs2  # Carry-less multiply (lower)
+        From extension: Zbc - Carry-less multiplication
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CLMULH
+      desc:
+        '''
+        Test the CLMULH instruction matches the Sail model.
+        CLMULH rd, rs1, rs2  # Carry-less multiply (upper)
+        From extension: Zbc - Carry-less multiplication
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CLMULR
+      desc:
+        '''
+        Test the CLMULR instruction matches the Sail model.
+        CLMULR rd, rs1, rs2  # Carry-less multiply (reversed)
+        From extension: Zbc - Carry-less multiplication
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BCLR
+      desc:
+        '''
+        Test the BCLR instruction matches the Sail model.
+        BCLR rd, rs1, rs2  # Clear bit
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BCLRI
+      desc:
+        '''
+        Test the BCLRI instruction matches the Sail model.
+        BCLRI rd, rs1, shamt  # Clear bit immediate
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BEXT
+      desc:
+        '''
+        Test the BEXT instruction matches the Sail model.
+        BEXT rd, rs1, rs2  # Extract bit
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BEXTI
+      desc:
+        '''
+        Test the BEXTI instruction matches the Sail model.
+        BEXTI rd, rs1, shamt  # Extract bit immediate
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BINV
+      desc:
+        '''
+        Test the BINV instruction matches the Sail model.
+        BINV rd, rs1, rs2  # Invert bit
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BINVI
+      desc:
+        '''
+        Test the BINVI instruction matches the Sail model.
+        BINVI rd, rs1, shamt  # Invert bit immediate
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BSET
+      desc:
+        '''
+        Test the BSET instruction matches the Sail model.
+        BSET rd, rs1, rs2  # Set bit
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BSETI
+      desc:
+        '''
+        Test the BSETI instruction matches the Sail model.
+        BSETI rd, rs1, shamt  # Set bit immediate
+        From extension: Zbs - Single-bit instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_PACK
+      desc:
+        '''
+        Test the PACK instruction matches the Sail model.
+        PACK rd, rs1, rs2  # Pack lower halves
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_PACK_H
+      desc:
+        '''
+        Test the PACK_H instruction matches the Sail model.
+        PACKH rd, rs1, rs2  # Pack halfwords
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_PACK_W
+      desc:
+        '''
+        Test the PACK_W instruction matches the Sail model.
+        PACKW rd, rs1, rs2  # Pack words (RV64)
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_BREV8
+      desc:
+        '''
+        Test the BREV8 instruction matches the Sail model.
+        BREV8 rd, rs1  # Reverse bits in bytes
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_UNZIP
+      desc:
+        '''
+        Test the UNZIP instruction matches the Sail model.
+        UNZIP rd, rs1  # Unzip bits
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ZIP
+      desc:
+        '''
+        Test the ZIP instruction matches the Sail model.
+        ZIP rd, rs1  # Zip bits
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_XPERM8
+      desc:
+        '''
+        Test the XPERM8 instruction matches the Sail model.
+        XPERM8 rd, rs1, rs2  # Crossbar permute bytes
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_XPERM4
+      desc:
+        '''
+        Test the XPERM4 instruction matches the Sail model.
+        XPERM4 rd, rs1, rs2  # Crossbar permute nibbles
+        From extension: Zbkb - Bit-manipulation for Cryptography
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CZERO_EQZ
+      desc:
+        '''
+        Test the CZERO_EQZ instruction matches the Sail model.
+        CZERO_EQZ rd, rs1, rs2  # Conditional zero if equal
+        From extension: "Zicond" Extension for Integer Conditional Operations
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_CZERO_NEZ
+      desc:
+        '''
+        Test the CZERO_NEZ instruction matches the Sail model.
+        CZERO_NEZ rd, rs1, rs2  # Conditional zero if not equal
+        From extension: "Zicond" Extension for Integer Conditional Operations
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES32ESI
+      desc:
+        '''
+        Test the AES32ESI instruction matches the Sail model.
+        AES32ESI rd, rs1, rs2, bs  # AES Encrypt SubBytes and ShiftRows (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES32ESMI
+      desc:
+        '''
+        Test the AES32ESMI instruction matches the Sail model.
+        AES32ESMI rd, rs1, rs2, bs  # AES Encrypt SubBytes, ShiftRows and MixColumns (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES64ES
+      desc:
+        '''
+        Test the AES64ES instruction matches the Sail model.
+        AES64ES rd, rs1, rs2  # AES Encrypt final round (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES64ESM
+      desc:
+        '''
+        Test the AES64ESM instruction matches the Sail model.
+        AES64ESM rd, rs1, rs2  # AES Encrypt middle round (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES32DSI
+      desc:
+        '''
+        Test the AES32DSI instruction matches the Sail model.
+        AES32DSI rd, rs1, rs2, bs  # AES Decrypt SubBytes and ShiftRows (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES32DSMI
+      desc:
+        '''
+        Test the AES32DSMI instruction matches the Sail model.
+        AES32DSMI rd, rs1, rs2, bs  # AES Decrypt SubBytes, ShiftRows and MixColumns (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES64DS
+      desc:
+        '''
+        Test the AES64DS instruction matches the Sail model.
+        AES64DS rd, rs1, rs2  # AES Decrypt final round (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES64DSM
+      desc:
+        '''
+        Test the AES64DSM instruction matches the Sail model.
+        AES64DSM rd, rs1, rs2  # AES Decrypt middle round (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES64IM
+      desc:
+        '''
+        Test the AES64IM instruction matches the Sail model.
+        AES64IM rd, rs1  # AES Inverse MixColumns (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES64KS1I
+      desc:
+        '''
+        Test the AES64KS1I instruction matches the Sail model.
+        AES64KS1I rd, rs1, rnum  # AES Key Schedule 1 immediate (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_AES64KS2
+      desc:
+        '''
+        Test the AES64KS2 instruction matches the Sail model.
+        AES64KS2 rd, rs1, rs2  # AES Key Schedule 2 (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA256SIG0
+      desc:
+        '''
+        Test the SHA256SIG0 instruction matches the Sail model.
+        SHA256SIG0 rd, rs1  # SHA-256 Sigma0 transform
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA256SIG1
+      desc:
+        '''
+        Test the SHA256SIG1 instruction matches the Sail model.
+        SHA256SIG1 rd, rs1  # SHA-256 Sigma1 transform
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA256SUM0
+      desc:
+        '''
+        Test the SHA256SUM0 instruction matches the Sail model.
+        SHA256SUM0 rd, rs1  # SHA-256 Sum0 transform
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA256SUM1
+      desc:
+        '''
+        Test the SHA256SUM1 instruction matches the Sail model.
+        SHA256SUM1 rd, rs1  # SHA-256 Sum1 transform
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SIG0H
+      desc:
+        '''
+        Test the SHA512SIG0H instruction matches the Sail model.
+        SHA512SIG0H rd, rs1, rs2  # SHA-512 Sigma0 high (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SIG0L
+      desc:
+        '''
+        Test the SHA512SIG0L instruction matches the Sail model.
+        SHA512SIG0L rd, rs1, rs2  # SHA-512 Sigma0 low (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SIG1H
+      desc:
+        '''
+        Test the SHA512SIG1H instruction matches the Sail model.
+        SHA512SIG1H rd, rs1, rs2  # SHA-512 Sigma1 high (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SIG1L
+      desc:
+        '''
+        Test the SHA512SIG1L instruction matches the Sail model.
+        SHA512SIG1L rd, rs1, rs2  # SHA-512 Sigma1 low (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SUM0R
+      desc:
+        '''
+        Test the SHA512SUM0R instruction matches the Sail model.
+        SHA512SUM0R rd, rs1, rs2  # SHA-512 Sum0 (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SUM1R
+      desc:
+        '''
+        Test the SHA512SUM1R instruction matches the Sail model.
+        SHA512SUM1R rd, rs1, rs2  # SHA-512 Sum1 (RV32)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SIG0
+      desc:
+        '''
+        Test the SHA512SIG0 instruction matches the Sail model.
+        SHA512SIG0 rd, rs1  # SHA-512 Sigma0 (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SIG1
+      desc:
+        '''
+        Test the SHA512SIG1 instruction matches the Sail model.
+        SHA512SIG1 rd, rs1  # SHA-512 Sigma1 (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SUM0
+      desc:
+        '''
+        Test the SHA512SUM0 instruction matches the Sail model.
+        SHA512SUM0 rd, rs1  # SHA-512 Sum0 (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SHA512SUM1
+      desc:
+        '''
+        Test the SHA512SUM1 instruction matches the Sail model.
+        SHA512SUM1 rd, rs1  # SHA-512 Sum1 (RV64)
+        From extension: Cryptography Extensions: Scalar & Entropy Source Instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ADDIW
+      desc:
+        '''
+        Test the ADDIW instruction matches the Sail model.
+        ADDIW rd, rs1, imm # 32-bit add immediate
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SLLIW
+      desc:
+        '''
+        Test the SLLIW instruction matches the Sail model.
+        SLLIW rd, rs1, imm # 32-bit left shift immediate
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SRLIW
+      desc:
+        '''
+        Test the SRLIW instruction matches the Sail model.
+        SRLIW rd, rs1, imm # 32-bit logical right shift immediate
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SRAIW
+      desc:
+        '''
+        Test the SRAIW instruction matches the Sail model.
+        SRAIW rd, rs1, imm # 32-bit arithmetic right shift immediate
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_ADDW
+      desc:
+        '''
+        Test the ADDW instruction matches the Sail model.
+        ADDW rd, rs1, rs2 # 32-bit add
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SLLW
+      desc:
+        '''
+        Test the SLLW instruction matches the Sail model.
+        SLLW rd, rs1, rs2 # 32-bit left shift
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SRLW
+      desc:
+        '''
+        Test the SRLW instruction matches the Sail model.
+        SRLW rd, rs1, rs2 # 32-bit logical right shift
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SRAW
+      desc:
+        '''
+        Test the SRAW instruction matches the Sail model.
+        SRAW rd, rs1, rs2 # 32-bit arithmetic right shift
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SUBW
+      desc:
+        '''
+        Test the SUBW instruction matches the Sail model.
+        SUBW rd, rs1, rs2 # 32-bit subtract
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_LD
+      desc:
+        '''
+        Test the LD instruction matches the Sail model.
+        LD rd, imm(rs1) #load double word
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_LWU
+      desc:
+        '''
+        Test the LWU instruction matches the Sail model.
+        LWU rd, imm(rs1) #load unsigned word
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_SD
+      desc:
+        '''
+        Test the SD instruction matches the Sail model.
+        SD rs2, imm(rs1) # Store
+        From extension: RV64I Base Integer instruction Set
+        '''
+      stage: V1
+      tests: []
+    }
+    {
+      name: INST_DRET
+      desc:
+        '''
+        Test the DRET instruction matches the Sail model.
+        DRET # Return from debug mode
+        From extension: Sdext Debug Extension
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_MRET
+      desc:
+        '''
+        Test the MRET instruction matches the Sail model.
+        MRET # Return from machine mode
+        From extension: Privileged instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SRET
+      desc:
+        '''
+        Test the SRET instruction matches the Sail model.
+        SRET # Return from supervisor mode
+        From extension: Privileged instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_WFI
+      desc:
+        '''
+        Test the WFI instruction matches the Sail model.
+        WFI # Wait for interrupt
+        From extension: Privileged instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_SFENCE.VMA
+      desc:
+        '''
+        Test the SFENCE.VMA instruction matches the Sail model.
+        SFENCE.VMA rs1, rs2 # Synchronise TLBs
+        From extension: Privileged instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LBU
+      desc:
+        '''
+        Test the C.LBU instruction matches the Sail model.
+        C.LBU rd', uimm(rs1') # Load unsigned byte
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LHU
+      desc:
+        '''
+        Test the C.LHU instruction matches the Sail model.
+        C.LHU rd', uimm(rs1') # Load unsigned halfword
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.LH
+      desc:
+        '''
+        Test the C.LH instruction matches the Sail model.
+        C.LH rd', uimm(rs1') # Load signed halfword
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SB
+      desc:
+        '''
+        Test the C.SB instruction matches the Sail model.
+        C.SB rs2', uimm(rs1') # Store byte
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SH
+      desc:
+        '''
+        Test the C.SH instruction matches the Sail model.
+        C.SH rs2', uimm(rs1') # Store halfword
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ZEXT.B
+      desc:
+        '''
+        Test the C.ZEXT.B instruction matches the Sail model.
+        C.ZEXT.B rsd' # Zero extend byte
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SEXT.B
+      desc:
+        '''
+        Test the C.SEXT.B instruction matches the Sail model.
+        C.SEXT.B rsd' # Sign extend byte
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ZEXT.H
+      desc:
+        '''
+        Test the C.ZEXT.H instruction matches the Sail model.
+        C.ZEXT.H rsd' # Zero extend halfword
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.SEXT.H
+      desc:
+        '''
+        Test the C.SEXT.H instruction matches the Sail model.
+        C.SEXT.H rsd' # Sign extend halfword
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.ZEXT.W
+      desc:
+        '''
+        Test the C.ZEXT.W instruction matches the Sail model.
+        C.ZEXT.W rsd' # Zero extend word
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.NOT
+      desc:
+        '''
+        Test the C.NOT instruction matches the Sail model.
+        C.NOT rsd' # Bitwise not
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_C.MUL
+      desc:
+        '''
+        Test the C.MUL instruction matches the Sail model.
+        C.MUL rsd', rs2' # Multiply
+        From extension: Zcb Compressed instructions
+        '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: INST_FENCE.I
+      desc:
+        '''
+        Test the FENCE.I instruction matches the Sail model.
+        FENCE.I # Synchronise ICache
+        From extension: Zifencei Instruction Fence
+        '''
+      stage: V2
+      tests: []
+    }
+  ]
+}
