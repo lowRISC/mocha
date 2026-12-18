@@ -25,6 +25,7 @@ filesets:
       - uart16550_virtual_sequencer.sv: {is_include_file: true}
       - uart16550_predictor.sv: {is_include_file: true}
       - uart16550_scoreboard.sv: {is_include_file: true}
+      - uart16550_env_cov.sv: {is_include_file: true}
       - uart16550_env.sv: {is_include_file: true}
     file_type: systemVerilogSource
 
