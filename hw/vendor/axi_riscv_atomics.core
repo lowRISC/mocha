@@ -9,6 +9,7 @@ description: "Wrapper for RISC-V atomics over AXI."
 filesets:
   files_rtl:
     depend:
+      - lowrisc:prim:assert
       - lowrisc:common_cells:all # stream_arbiter for lrsc
       - pulp-platform.org::axi # axi_pkg
     files:

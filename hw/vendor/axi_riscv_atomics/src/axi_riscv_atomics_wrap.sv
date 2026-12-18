@@ -15,6 +15,8 @@
 //
 // Maintainer: Andreas Kurth <akurth@iis.ee.ethz.ch>
 
+`include "prim_assert.sv"
+
 module axi_riscv_atomics_wrap #(
     /// AXI Parameters
     parameter int unsigned AXI_ADDR_WIDTH = 0,
@@ -147,5 +149,51 @@ module axi_riscv_atomics_wrap #(
     end
 `endif
 // pragma translate_on
+
+    // Assert knowns
+    // slv.r_data and mst.w_data are not checked in case of uninitialised reads
+    `ASSERT_KNOWN(AwReadyKnownO_A, slv.aw_ready)
+    `ASSERT_KNOWN(WReadyKnownO_A, slv.w_ready)
+    `ASSERT_KNOWN(BValidKnownO_A, slv.b_valid)
+    `ASSERT_KNOWN_IF(BIdKnownO_A, slv.b_id, slv.b_valid)
+    `ASSERT_KNOWN_IF(BRespKnownO_A, slv.b_resp, slv.b_valid)
+    `ASSERT_KNOWN_IF(BUserKnownO_A, slv.b_user, slv.b_valid)
+    `ASSERT_KNOWN(ArReadyKnownO_A, slv.ar_ready)
+    `ASSERT_KNOWN(RValidKnownO_A, slv.r_valid)
+    `ASSERT_KNOWN_IF(RIdKnownO_A, slv.r_id, slv.r_valid)
+    `ASSERT_KNOWN_IF(RRespKnownO_A, slv.r_resp, slv.r_valid)
+    `ASSERT_KNOWN_IF(RLastKnownO_A, slv.r_last, slv.r_valid)
+    `ASSERT_KNOWN_IF(RUserKnownO_A, slv.r_user, slv.r_valid)
+    `ASSERT_KNOWN(AwValidKnownO_A, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwIdKnownO_A, mst.aw_id, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwAddrKnownO_A, mst.aw_addr, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwLenKnownO_A, mst.aw_len, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwSizeKnownO_A, mst.aw_size, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwBurstKnownO_A, mst.aw_burst, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwLockKnownO_A, mst.aw_lock, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwCacheKnownO_A, mst.aw_cache, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwProtKnownO_A, mst.aw_prot, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwQosKnownO_A, mst.aw_qos, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwRegionKnownO_A, mst.aw_region, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwAtopKnownO_A, mst.aw_atop, mst.aw_valid)
+    `ASSERT_KNOWN_IF(AwUserKnownO_A, mst.aw_user, mst.aw_valid)
+    `ASSERT_KNOWN(WValidKnownO_A, mst.w_valid)
+    `ASSERT_KNOWN_IF(WStrbKnownO_A, mst.w_strb, mst.w_valid)
+    `ASSERT_KNOWN_IF(WLastKnownO_A, mst.w_last, mst.w_valid)
+    `ASSERT_KNOWN_IF(WUserKnownO_A, mst.w_user, mst.w_valid)
+    `ASSERT_KNOWN(BReadyKnownO_A, mst.b_ready)
+    `ASSERT_KNOWN(ArValidKnownO_A, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArIdKnownO_A, mst.ar_id, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArAddrKnownO_A, mst.ar_addr, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArLenKnownO_A, mst.ar_len, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArSizeKnownO_A, mst.ar_size, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArBurstKnownO_A, mst.ar_burst, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArLockKnownO_A, mst.ar_lock, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArCacheKnownO_A, mst.ar_cache, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArProtKnownO_A, mst.ar_prot, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArQosKnownO_A, mst.ar_qos, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArRegionKnownO_A, mst.ar_region, mst.ar_valid)
+    `ASSERT_KNOWN_IF(ArUserKnownO_A, mst.ar_user, mst.ar_valid)
+    `ASSERT_KNOWN(RReadyKnownO_A, mst.r_ready)
 
 endmodule
