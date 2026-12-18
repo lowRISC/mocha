@@ -79,6 +79,7 @@ Key, rollback counter and test controls:
   Firmware writes the memory encryption key into its `KEY` window, and `key_o` gives that key to the AES engine outside the chip.
   Firmware reads `rollback_counter_i`, the rollback counter backed by OTP, through its `ROLLBACK_COUNTER` window.
 - `scan_clk_i`, `scan_rst_ni`, `scanmode_i` and `mbist_en_i` are the design for test (DFT) controls, which switch the chip to scan or memory built-in self-test (BIST) mode.
+- The RAM and ROM configuration ports, each `*_ram_cfg_i` with its `*_ram_cfg_rsp_o` response and `rom_cfg_i`, configure the memory macros of CVA6, the tag controller, the SRAM, `i2c`, `spi_device` and `rom_ctrl`.
 
 The chip ports and the component connected to each are listed under [Top level testbench](#top-level-testbench).
 
@@ -183,6 +184,7 @@ The components come from the following sources:
 | `key_o` | [A pin driver](#pin-drivers) | The AES engine outside the chip, which takes the memory encryption key |
 | `rollback_counter_i` | [A pin driver](#pin-drivers) | The OTP fuses of the rollback counter |
 | `scan_clk_i`, `scan_rst_ni`, `scanmode_i`, `mbist_en_i` | Tied in `tb.sv` to 0, 1, `MuBi4False` and 0 | The DFT controls, held in functional mode, since no testpoint covers scan or memory BIST |
+| `*_ram_cfg_i`, `*_ram_cfg_rsp_o`, `rom_cfg_i` | Inputs tied in `tb.sv` to the default configuration, responses left open | The configuration of the memory macros, which the generic RAM and ROM models of simulation ignore |
 
 Clocks and resets in the testbench:
 
