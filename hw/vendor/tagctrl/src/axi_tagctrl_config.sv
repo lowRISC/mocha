@@ -240,28 +240,27 @@ module axi_tagctrl_config #(
   // (read reqs are smaller than read resps)
   ar_chan_t read_req_q, read_req_d;
   logic read_req_valid_q, read_req_valid_d;
+  r_chan_t read_resp_q, read_resp_d;
   `FFL(read_req_q, read_req_d, 1'b1, slv_req_t'{default: '0}, clk_i, rst_ni)
   `FFL(read_req_valid_q, read_req_valid_d, 1'b1, 1'b0, clk_i, rst_ni)
+  `FFL(read_resp_q, read_resp_d, 1'b1, r_chan_t'{default: '0}, clk_i, rst_ni)
   always_comb begin : config_read
     automatic logic [11:0] addr_masked;
-    addr_masked = mask_addr(read_req_q.addr);
+    addr_masked = mask_addr(slv_req_i.ar.addr);
     // accept incoming request
     read_req_valid_d = read_req_valid_q;
     read_req_d = read_req_q;
+    read_resp_d = read_resp_q;
     slv_resp_o.ar_ready = 1'b0;
     if (slv_req_i.ar_valid && !read_req_valid_q) begin
       read_req_valid_d = 1'b1;
       read_req_d = slv_req_i.ar;
       slv_resp_o.ar_ready = 1'b1;
-    end
-    // handle previously accepted request
-    slv_resp_o.r_valid = 1'b0;
-    slv_resp_o.r.data = '0;
-    slv_resp_o.r.id = read_req_q.id;
-    slv_resp_o.r.resp = axi_pkg::RESP_OKAY;
-    slv_resp_o.r.last = 1'b1;
-    slv_resp_o.r.user = '0;
-    if (read_req_valid_q) begin
+      read_resp_d.data = '0;
+      read_resp_d.id = slv_req_i.ar.id;
+      read_resp_d.resp = axi_pkg::RESP_OKAY;
+      read_resp_d.last = 1'b1;
+      read_resp_d.user = '0;
       case (addr_masked)
         ADDR_STATUS: begin
           automatic status_t status = status_t'{default: '0};
@@ -271,12 +270,12 @@ module axi_tagctrl_config #(
           status.flushing = (fsm_state_q inside {PRE_FLUSHING, FLUSHING});
           status.zeroing = (fsm_state_q inside {PRE_ZEROING, ZEROING});
           status.serving = (fsm_state_q == SERVING);
-          slv_resp_o.r.data = status;
+          read_resp_d.data = status;
         end
-        ADDR_COVERED_BASE: slv_resp_o.r.data = covered_base_q;
-        ADDR_COVERED_TOP: slv_resp_o.r.data = covered_top_q;
-        ADDR_TABLE_BASE: slv_resp_o.r.data = table_base_q;
-        ADDR_TABLE_TOP: slv_resp_o.r.data = tag_store_top_addr_o;
+        ADDR_COVERED_BASE: read_resp_d.data = covered_base_q;
+        ADDR_COVERED_TOP: read_resp_d.data = covered_top_q;
+        ADDR_TABLE_BASE: read_resp_d.data = table_base_q;
+        ADDR_TABLE_TOP: read_resp_d.data = tag_store_top_addr_o;
       endcase
       if (perf_counters > 0) begin
         // Read of counter state from config interface
@@ -285,7 +284,7 @@ module axi_tagctrl_config #(
 
         // Reads of inhibit register
         if (addr_masked == ADDR_PERF_INHIBIT) begin
-          slv_resp_o.r.data = perf_inhibit_q;
+          read_resp_d.data = perf_inhibit_q;
         end
         // Reads of select registers
         if (addr_masked >= ADDR_PERF_SELECT && addr_masked <= ADDR_PERF_SELECT + (PERF_COUNTERS_MAX - 1)) begin
@@ -294,7 +293,7 @@ module axi_tagctrl_config #(
           for (int unsigned chunk = 0; chunk < 1 << $bits(perf_counter_chunk); chunk = chunk + 1) begin
             if (chunk == perf_counter_chunk) begin
               for (int unsigned b = 0; b < 8; b = b + 1) begin
-                slv_resp_o.r.data[b*8+:8] = perf_select_q[chunk * 8 + b];
+                read_resp_d.data[b*8+:8] = perf_select_q[chunk * 8 + b];
               end
             end
           end
@@ -302,9 +301,14 @@ module axi_tagctrl_config #(
         // Data reads of the counters
         if (addr_masked >= ADDR_PERF_COUNTER && addr_masked <= ADDR_PERF_COUNTER + ((PERF_COUNTERS_MAX - 1) * 8)) begin
           automatic logic[4:0] perf_counter_idx = addr_masked[7:3];
-          slv_resp_o.r.data = perf_counters_q[perf_counter_idx];
+          read_resp_d.data = perf_counters_q[perf_counter_idx];
         end
       end
+    end
+    // handle previously accepted request
+    slv_resp_o.r_valid = 1'b0;
+    slv_resp_o.r = read_resp_q;
+    if (read_req_valid_q) begin
       // send response
       slv_resp_o.r_valid = 1'b1;
       // if the response is accepted, reset read interface state
