@@ -86,4 +86,9 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           prerelease: true
-          files: ${{ env.ARTEFACT }}
+          files: |
+            ${{ env.ARTEFACT }}
+            util/99-openfpgaloader.rules
+            util/flake.lock
+            util/flake.nix
+            util/fpga_runner.py
