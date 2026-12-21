@@ -1,9 +1,13 @@
+# Copyright lowRISC and contributors (COSMIC project).
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
 # Licenses and Copyright information for top-level files and directories that
 # couldn't otherwise contain it.
 
 version = 1
 
 [[annotations]]
-path = ["*", "doc/**"]
+path = ["*.lock", "*.json", "*.md", "NOTICE", "doc/**.md", "doc/**.svg", "util/*.lock"]
 SPDX-FileCopyrightText = "lowRISC and contributors (COSMIC project)."
 SPDX-License-Identifier = "Apache-2.0"
