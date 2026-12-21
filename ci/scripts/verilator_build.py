@@ -33,17 +33,27 @@ def main() -> None:
         action="store_true",
         help="build with tracing enabled, for the nightly slow tests",
     )
+    parser.add_argument(
+        "--static",
+        action="store_true",
+        help="link the model statically for increased portability",
+    )
     # Anything this parser does not recognise is passed straight to fusesoc.
     args, fusesoc_args = parser.parse_known_args()
 
     jobs = max(1, lib.jobs() // max(1, args.jobs_divisor))
 
-    traced = []
+    verilator_options = []
+    extra_flags = []
     if args.traced:
-        traced = [
-            f"--verilator_options=-j {jobs} --threads 2",
-            f"--make_options=-j {jobs}",
-        ]
+        verilator_options += [f"-j {jobs}", "--threads 2"]
+        extra_flags.append(f"--make_options=-j {jobs}")
+    if args.static:
+        # The libelf.a the devshell links is elfutils', which needs zlib and
+        # zstd. fusesoc splits options on spaces, hence one -LDFLAGS per flag.
+        verilator_options += ["-LDFLAGS -static", "-LDFLAGS -lz", "-LDFLAGS -lzstd"]
+    if verilator_options:
+        extra_flags.insert(0, f"--verilator_options={' '.join(verilator_options)}")
 
     if not args.dry_run:
         print(f"Building the Verilator model with {jobs} job(s).")
@@ -57,7 +67,7 @@ def main() -> None:
         "--setup",
         "--build",
         CORE,
-        *traced,
+        *extra_flags,
         *fusesoc_args,
         env={"MAKEFLAGS": f"-j{jobs}"},
         dry_run=args.dry_run,
