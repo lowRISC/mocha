@@ -227,12 +227,6 @@ module tb;
     end
 
     clk_rst_if.set_active();
-    // The hart agent leaves its idle channels unknown, as the AXI contract allows. The request
-    // register of the device port adapter asserts every bit of a request known, the write data of
-    // a read included, so that one assertion is off here.
-    // TODO(lowRISC/mocha#978): turn it back on once the adapter no longer checks that data.
-    $assertoff(0, tb.dut.u_dm_device_axi_to_mem.i_axi_to_detailed_mem.i_mem_to_banks.gen_reqs[0]
-                  .i_ft_reg.DataKnown_A);
     // The control inputs hold their inactive values until a sequence drives them
     pins_if.set_pulldown_en((1 << PinDebugEnI) | (1 << PinNdmresetAckI) | (1 << PinTestmodeI));
     pins_if.set_pullup_en(1 << PinTestRstNI);
