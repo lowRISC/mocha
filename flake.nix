@@ -122,6 +122,11 @@
               pkg-config
               zlib
               zlib.dev
+              # Static libraries
+              glibc.static
+              (lz4.override {stdenv = stdenvAdapters.makeStaticLibraries stdenv;}).lib
+              zlib.static
+              (zstd.override {enableStatic = true;})
             ])
             ++ [lrPkgs.verilator_5_054 llvm_cheri pkgs.mdbook];
           # Project env, appended after the EDA setup (mkEdaShell has no `env`

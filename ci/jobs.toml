@@ -82,9 +82,10 @@ steps = [
 ]
 
 # Releases get a faster model build than CI: nothing shares the machine.
+# The model is linked statically for portability.
 [jobs.verilator-release]
 steps = [
-  { run = "verilator-build --jobs-divisor 2", required = true },
+  { run = "verilator-build --jobs-divisor 2 --static", required = true },
 ]
 
 [jobs.software-release]
