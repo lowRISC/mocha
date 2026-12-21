@@ -19,6 +19,7 @@ COMMANDS: list[list[str]] = [
     # lockfiles
     ["uv", "lock"],
     ["nix", "flake", "lock"],
+    ["nix", "flake", "lock", "./util"],
     # rdl code gen
     ["mkdir", "-p", "build/rdl"],
     ["rdl2ot", "export-rtl", "--soc", "rdl/mocha.rdl", "build/rdl"],
