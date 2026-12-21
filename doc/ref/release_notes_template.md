@@ -9,11 +9,11 @@ The release contains a bitstream which you can flash on the Genesys 2 board `low
 Firstly download all the artefacts to the same directory and change to that directory. Then follow these steps to test on FPGA:
 
 1. Install dependencies:
-    - OpenFPGALoader, for example: `apt install openfpgaloader`
-    - Picocom, for example: `apt install picocom`
-    - Nix, for example: `curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon` and adding support for Flake  by adding `experimental-features = nix-command flakes` to your Nix configuration (e.g. `/etc/nix/nix.conf`)
+    - OpenFPGALoader, for example: `apt install openfpgaloader` or install it from [source](https://github.com/trabucayre/openFPGALoader).
+    - Picocom, for example: `apt install picocom` or install it from [source](https://github.com/npat-efault/picocom).
+    - Nix, for example: `curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon` and adding support for Flake by adding `experimental-features = nix-command flakes` to your Nix configuration (e.g. `/etc/nix/nix.conf`)
 1. Connect your Genesys 2 board with the POWER, UART and JTAG. Make sure to turn on the board using SW8.
-1. Configure udev rules:
+1. Configure udev rules (you may need root privileges for these commands):
     ```sh
     cp 99-openfpgaloader.rules /etc/udev/rules.d/99-openfpgaloader.rules
     udevadm control --reload-rules
@@ -24,11 +24,12 @@ Firstly download all the artefacts to the same directory and change to that dire
     ```sh
     openFPGALoader -b genesys2 lowrisc_mocha_chip_mocha_genesys2_0.bit
     ```
+    You should see blinking LEDs.
 1. Extract the example software:
     ```sh
     tar -xzvf release_software.tar.gz
     ```
-1. Look at UART output:
+1. Start capturing the UART output:
     ```sh
     picocom $(ls /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_*-port0) -b 1000000 --imap lfcrlf
     ```
@@ -36,7 +37,7 @@ Firstly download all the artefacts to the same directory and change to that dire
     ```sh
     nix run .#fpga-runner -- run -e release/opensbi_with_uboot_fw_payload.elf -f release/linux_image 0x90000000 -f release/rootfs_uboot_image 0xa0000000
     ```
-    You should see lots of output including `Welcome to CHERI Mocha!`. You can then use any command supported by busybox, such as:
+    You should see lots of output from picocom including `Welcome to CHERI Mocha!`. You can then use any command supported by busybox, such as:
     ```
     ~ # uname -a
     Linux Mocha <version>-<hash> #1 <date> <time> <year> riscv64 riscv64 riscv64 GNU/Linux
