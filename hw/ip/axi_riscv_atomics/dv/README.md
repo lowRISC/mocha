@@ -222,6 +222,7 @@ It pairs each transaction on the manager port with the access that needs it and 
 The checks of the request and of its timing follow the memory type of the access (A4.3.1, A4.4).
 For a Device Non-bufferable access, the request keeps the attributes that A4.3.1 protects for a Non-modifiable access, and the transaction is not presented before the access is on the subordinate port and completes no later than the access, since such an access is neither prefetched nor answered before its final destination answers (A4.4.1).
 A failed SC therefore never reaches memory, and an AMO writes its result once.
+It times each AMO that has no other access in flight, from its AW handshake to its last response, and checks that it takes no longer than twice its read plus its write on the manager port.
 A reset cancels the expectations in flight and their counts and clears the reservations.
 A write in flight at the reset leaves its bytes and tags unknown, and their next successful read sets them, as for a first read.
 

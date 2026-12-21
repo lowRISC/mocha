@@ -6,8 +6,8 @@
 // results come from AMBA AXI H.c, the RISC-V A extension, the CHERI capability AMOs and the PULP
 // documentation (see dv/README.md).
 //
-// Error scenarios and stress have V2 testpoints. The adapter has no registers, no power
-// management, no performance requirement and no debug feature.
+// Error scenarios, stress and the latency of AMOs have V2 testpoints. The adapter has no
+// registers, no power management and no debug feature.
 {
   name: "axi_riscv_atomics"
 
@@ -77,6 +77,18 @@
 
             The subordinate agent answers some reads and writes with SLVERR or DECERR. Loads,
             stores, LR, SC and AMOs return the error, and a failed write leaves memory unchanged.
+            '''
+      stage: V2
+      tests: []
+    }
+    {
+      name: axi_riscv_atomics_perf
+      desc: '''Latency of each AMO.
+
+            AMOs of every opcode, one at a time, with random READY and response delays on the
+            manager port. From its AW handshake to its last response on the subordinate port, each
+            AMO takes no longer than one read followed by one write and another read on the
+            manager port.
             '''
       stage: V2
       tests: []
