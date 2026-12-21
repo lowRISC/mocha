@@ -73,6 +73,8 @@ module riscv_debug_module #(
   logic              dm_host_gnt;
   logic              dm_host_r_valid;
   logic [XLen-1:0]   dm_host_r_rdata;
+  logic              dm_host_slverr;
+  logic              dm_host_decerr;
 
   // Debug module host derived signals
   logic [$clog2((XLen/8)+1)-1:0] dm_host_be_popc; // Population count of byte enable
@@ -167,6 +169,8 @@ module riscv_debug_module #(
     .valid_o               (dm_host_r_valid),
     .rdata_o               (dm_host_r_rdata),
     .id_o                  ( ),
+    .resp_slverr_o         (dm_host_slverr),
+    .resp_decerr_o         (dm_host_decerr),
     .critical_word_o       ( ),
     .critical_word_valid_o ( ),
     .axi_req_o             (axi_host_req),
@@ -258,8 +262,8 @@ module riscv_debug_module #(
     .master_be_o          (dm_host_be),
     .master_gnt_i         (dm_host_gnt),
     .master_r_valid_i     (dm_host_r_valid),
-    .master_r_err_i       ('0),
-    .master_r_other_err_i ('0),
+    .master_r_err_i       (dm_host_decerr), // sberror 2: bad address
+    .master_r_other_err_i (dm_host_slverr), // sberror 7: other
     .master_r_rdata_i     (dm_host_r_rdata),
     .dmi_rst_ni           (debug_rst_n),
     .dmi_req_valid_i      (debug_req_valid),
