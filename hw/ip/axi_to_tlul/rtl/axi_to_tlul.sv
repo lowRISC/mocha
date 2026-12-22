@@ -64,6 +64,10 @@ module axi_to_tlul #(
   `AXI_TYPEDEF_REQ_T(axi_dw_req_t, aw_chan_t, axi_dw_w_chan_t, ar_chan_t)
   `AXI_TYPEDEF_RESP_T(axi_dw_resp_t, b_chan_t, axi_dw_r_chan_t)
 
+  // Filtered AXI requests without ATOPs
+  axi_req_t  axi_filtered_req;
+  axi_resp_t axi_filtered_resp;
+
   // 32-bit AXI requests
   axi_dw_req_t  axi_dw_req;
   axi_dw_resp_t axi_dw_resp;
@@ -83,6 +87,22 @@ module axi_to_tlul #(
   // Truncated address bits are not used
   logic unused_mem_addr_bits;
   assign unused_mem_addr_bits = |mem32_addr[AxiAddrWidth-1:TlAddrWidth];
+
+  // ATOP filtering
+  // Returns SLVERR on receiving an ATOP request
+  axi_atop_filter #(
+    .AxiIdWidth      ( AxiIdWidth ),
+    .AxiMaxWriteTxns ( 1          ),
+    .axi_req_t       ( axi_req_t  ),
+    .axi_resp_t      ( axi_resp_t )
+  ) u_atop_filter (
+    .clk_i      (clk_i),
+    .rst_ni     (rst_ni),
+    .slv_req_i  (axi_req_i),
+    .slv_resp_o (axi_resp_o),
+    .mst_req_o  (axi_filtered_req),
+    .mst_resp_i (axi_filtered_resp)
+  );
 
   // AXI to 32-bit AXI
   axi_dw_converter #(
@@ -107,8 +127,8 @@ module axi_to_tlul #(
     .rst_ni (rst_ni),
 
     // External AXI interface
-    .slv_req_i  (axi_req_i),
-    .slv_resp_o (axi_resp_o),
+    .slv_req_i  (axi_filtered_req),
+    .slv_resp_o (axi_filtered_resp),
 
     // 32-bit AXI interface
     .mst_req_o  (axi_dw_req),

@@ -64,7 +64,7 @@
 
             Every atomic transaction encoding that AMBA AXI H.c E1.1.6 defines. Each one makes no
             TL-UL access and gets SLVERR on its write response, and on its read data for
-            AtomicLoad, AtomicSwap and AtomicCompare (#935).
+            AtomicLoad, AtomicSwap and AtomicCompare.
             '''
       stage: V2
       tests: []

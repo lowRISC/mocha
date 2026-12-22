@@ -55,6 +55,10 @@ module riscv_debug_module #(
   logic                   ndmreset_req;
   logic                   proc_debug_req;
 
+  // Filtered AXI device requests without ATOPs
+  top_pkg::axi_dev_req_t  axi_device_filtered_req;
+  top_pkg::axi_dev_resp_t axi_device_filtered_resp;
+
   // JTAG to DMI signals
   logic          debug_rst_n;
   logic          debug_req_valid;
@@ -190,6 +194,22 @@ module riscv_debug_module #(
     else                           dm_host_size = 2'h3;
   end
 
+  // ATOP filtering
+  // Return SLVERR for ATOP requests from the device port
+  axi_atop_filter #(
+    .AxiIdWidth      ( top_pkg::AxiDevIdWidth  ),
+    .AxiMaxWriteTxns ( 1                       ),
+    .axi_req_t       ( top_pkg::axi_dev_req_t  ),
+    .axi_resp_t      ( top_pkg::axi_dev_resp_t )
+  ) u_atop_filter (
+    .clk_i      (clk_i),
+    .rst_ni     (rst_ni),
+    .slv_req_i  (axi_device_req_masked),
+    .slv_resp_o (axi_device_resp),
+    .mst_req_o  (axi_device_filtered_req),
+    .mst_resp_i (axi_device_filtered_resp)
+  );
+
   // Debug module AXI device adapter
   axi_to_mem #(
     .axi_req_t  ( top_pkg::axi_dev_req_t  ),
@@ -204,8 +224,8 @@ module riscv_debug_module #(
 
     // AXI interface.
     .busy_o     ( ),
-    .axi_req_i  (axi_device_req_masked),
-    .axi_resp_o (axi_device_resp),
+    .axi_req_i  (axi_device_filtered_req),
+    .axi_resp_o (axi_device_filtered_resp),
 
     // Memory interface.
     .mem_req_o    (dm_device_req),
