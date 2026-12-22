@@ -1175,7 +1175,8 @@ module top_chip_system #(
   // AXI isolator
   axi_isolate #(
     .TerminateTransaction ( 1'b0                    ),
-    .AtopSupport          ( 1'b0                    ),
+    // Allow ATOPs to pass through so SLVERR can be returned by axi_to_tlul
+    .AtopSupport          ( 1'b1                    ),
     .AxiAddrWidth         ( top_pkg::AxiAddrWidth   ),
     .AxiDataWidth         ( top_pkg::AxiDataWidth   ),
     .AxiIdWidth           ( top_pkg::AxiDevIdWidth  ),
