@@ -6,12 +6,12 @@
 function(mocha_uboot UBOOT_NAME)
   # U-Boot repository and tag to use.
   set(UBOOT_REPOSITORY https://github.com/lowRISC/u-boot)
-  set(UBOOT_TAG mocha-mvp2)
+  set(UBOOT_BRANCH mocha-devel)
 
   # configure command - load Mocha defconfig file.
   set(CONFIGURE_COMMAND
       make
-      lowrisc_mocha_cheri_smode_defconfig
+      lowrisc_mocha_defconfig
   )
 
   # build command.
@@ -31,7 +31,7 @@ function(mocha_uboot UBOOT_NAME)
       ${UBOOT_NAME}
       PREFIX ${UBOOT_NAME}
       GIT_REPOSITORY ${UBOOT_REPOSITORY}
-      GIT_TAG ${UBOOT_TAG}
+      GIT_TAG ${UBOOT_BRANCH}
       GIT_SHALLOW true
       # U-boot builds in it's own source tree.
       BUILD_IN_SOURCE true
