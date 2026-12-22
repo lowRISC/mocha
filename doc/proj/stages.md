@@ -14,7 +14,7 @@ This table shows the current design and verification stage for each block in Moc
 |------------------------|------------------|------------------------|
 | [AXI crossbar][]       | D1               | V1                     |
 | [AXI RISC-V atomics][] | D1               | V1                     |
-| [AXI to TL-UL][]       | D1               | V0                     |
+| [AXI to TL-UL][]       | D1               | V1                     |
 | [Clock manager][]      | D1               | V1                     |
 | [CVA6-CHERI][]         | D1               | V0                     |
 | [Debug module][]       | D1               | V1                     |
