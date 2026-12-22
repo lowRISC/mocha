@@ -312,3 +312,9 @@ lint_off -rule UNUSEDPARAM -file "*/tagctrl/src/tag_lookup_engine/tag_lookup_eng
 lint_off -rule UNUSEDPARAM -file "*/tagctrl/src/tag_lookup_engine/tag_lookup_engine_table_lookups_write.sv" -match "*BITS_PER_ROOT_FLIT*"
 // Some bits are not driven
 lint_off -rule UNDRIVEN -file "*/tagctrl/src/tag_lookup_engine/tag_lookup_engine_hpdcache_read_req_rsp_wrapper.sv" -match "*req*"
+
+// Mocha top circular combinational path false positives
+// ROM axi_isolate and axi_atop_filter
+lint_off -rule UNOPTFLAT -file "*/lowrisc_prim_fifo*/rtl/prim_fifo_sync.sv" -match "*u_rom_axi_to_tlul.u_axi_downsize.gen_dw_downsize.i_axi_dw_downsizer.i_forward_b_beats_queue.u_prim_fifo_sync.gen_singleton_fifo.rdata_int*"
+// RISC-V debug module axi_atop_filter and axi_to_mem
+lint_off -rule UNOPTFLAT -file "*/lowrisc_common_cells_all*/rtl/stream_mux.sv" -match "*u_riscv_debug_module.u_dm_device_axi_to_mem.i_axi_to_detailed_mem.i_ax_mux.inp_ready_o*"
