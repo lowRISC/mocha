@@ -443,13 +443,37 @@ module top_chip_system #(
     .data_cfg_rsp_o (sram_data_ram_cfg_rsp_o)
   );
 
-  // SW-DV window AXI passthrough
-  assign sw_dv_req_o                           = xbar_device_req[top_pkg::SwDvWindow];
-  assign xbar_device_resp[top_pkg::SwDvWindow] = sw_dv_resp_i;
+  // SW-DV window AXI ATOP filtering and passthrough
+  // Return SLVERR on receiving an ATOP request
+  axi_atop_filter #(
+    .AxiIdWidth      ( top_pkg::AxiDevIdWidth  ),
+    .AxiMaxWriteTxns ( 1                       ),
+    .axi_req_t       ( top_pkg::axi_dev_req_t  ),
+    .axi_resp_t      ( top_pkg::axi_dev_resp_t )
+  ) u_sw_dv_atop_filter (
+    .clk_i      (clkmgr_clocks.clk_main_infra),
+    .rst_ni     (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
+    .slv_req_i  (xbar_device_req[top_pkg::SwDvWindow]),
+    .slv_resp_o (xbar_device_resp[top_pkg::SwDvWindow]),
+    .mst_req_o  (sw_dv_req_o),
+    .mst_resp_i (sw_dv_resp_i)
+  );
 
-  // Rest of chip AXI passthrough
-  assign rest_of_chip_req_o                    = xbar_device_req[top_pkg::RestOfChip];
-  assign xbar_device_resp[top_pkg::RestOfChip] = rest_of_chip_resp_i;
+  // Rest of chip AXI ATOP filtering and passthrough
+  // Return SLVERR on receiving an ATOP request
+  axi_atop_filter #(
+    .AxiIdWidth      ( top_pkg::AxiDevIdWidth  ),
+    .AxiMaxWriteTxns ( 1                       ),
+    .axi_req_t       ( top_pkg::axi_dev_req_t  ),
+    .axi_resp_t      ( top_pkg::axi_dev_resp_t )
+  ) u_rest_of_chip_atop_filter (
+    .clk_i      (clkmgr_clocks.clk_main_infra),
+    .rst_ni     (rstmgr_resets.rst_main_n[rstmgr_pkg::DomainMainSel]),
+    .slv_req_i  (xbar_device_req[top_pkg::RestOfChip]),
+    .slv_resp_o (xbar_device_resp[top_pkg::RestOfChip]),
+    .mst_req_o  (rest_of_chip_req_o),
+    .mst_resp_i (rest_of_chip_resp_i)
+  );
 
   // Primary AXI crossbar
   axi_xbar #(
