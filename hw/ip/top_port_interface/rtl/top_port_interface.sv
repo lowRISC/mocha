@@ -48,6 +48,10 @@ module top_port_interface #(
   // This module assumes the key width is a multiple of the AXI data width
   `ASSERT_INIT(KeyWidthMultipleOfAxiData, (top_port_interface_pkg::KeyWidth % AxiDataWidth) === 0)
 
+  // Filtered AXI requests without ATOPs
+  axi_req_t  axi_filtered_req;
+  axi_resp_t axi_filtered_resp;
+
   // Memory format signals
   logic                        mem_req;
   logic                        mem_we;
@@ -66,6 +70,22 @@ module top_port_interface #(
   logic [top_port_interface_pkg::KeyWidth-1:0] key_d;
   logic [top_port_interface_pkg::KeyWidth-1:0] key_q;
 
+  // ATOP filtering
+  // Returns SLVERR on receiving an ATOP request
+  axi_atop_filter #(
+    .AxiIdWidth      ( AxiIdWidth ),
+    .AxiMaxWriteTxns ( 1          ),
+    .axi_req_t       ( axi_req_t  ),
+    .axi_resp_t      ( axi_resp_t )
+  ) u_atop_filter (
+    .clk_i      (clk_i),
+    .rst_ni     (rst_ni),
+    .slv_req_i  (axi_req_i),
+    .slv_resp_o (axi_resp_o),
+    .mst_req_o  (axi_filtered_req),
+    .mst_resp_i (axi_filtered_resp)
+  );
+
   // AXI to memory conversion
   axi_to_mem #(
     .axi_req_t  ( axi_req_t    ),
@@ -79,8 +99,8 @@ module top_port_interface #(
     .rst_ni (rst_ni),
 
     .busy_o     ( ),
-    .axi_req_i  (axi_req_i),
-    .axi_resp_o (axi_resp_o),
+    .axi_req_i  (axi_filtered_req),
+    .axi_resp_o (axi_filtered_resp),
 
     .mem_req_o    (mem_req),
     .mem_gnt_i    (1'b1),
