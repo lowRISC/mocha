@@ -178,9 +178,8 @@ The ROM converter sets `instr_type_i` to `MuBi4True` and the peripheral one to `
 The converter supports INCR bursts of any length and FIXED bursts of one beat.
 It answers WRAP bursts, and FIXED bursts of more than one beat, with SLVERR and no TL-UL access.
 It does not support exclusive accesses: it ignores `AxLOCK` and answers as for a normal access, never with EXOKAY, as AMBA AXI H.c A7.2.3 requires.
-Atomic transactions are not supported and must get SLVERR with no TL-UL access, which [#935] tracks.
+Atomic transactions are not supported and must get SLVERR with no TL-UL access.
 The address bits above bit 31 must be zero, since TL-UL addresses are 32 bits wide.
 
 [cva6-cheri-spec]: ./cva6-cheri.md
 [#829]: https://github.com/lowRISC/mocha/issues/829
-[#935]: https://github.com/lowRISC/mocha/issues/935
