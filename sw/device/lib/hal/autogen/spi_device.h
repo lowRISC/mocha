@@ -34,7 +34,7 @@ typedef struct [[gnu::aligned(4)]] {
 } spi_device_control;
 
 typedef struct [[gnu::aligned(4)]] {
-    uint32_t : 1;
+    uint32_t : 2;
     uint32_t tx_order : 1;
     uint32_t rx_order : 1;
     uint32_t : 20;
@@ -43,7 +43,7 @@ typedef struct [[gnu::aligned(4)]] {
 } spi_device_cfg;
 
 typedef struct [[gnu::aligned(4)]] {
-    uint32_t : 4;
+    uint32_t : 5;
     uint32_t csb : 1;
     uint32_t tpm_csb : 1;
     uint32_t : 25;

@@ -366,7 +366,7 @@ def emit_register_bitfields(device_name: str, reg: dict) -> str:
     fields are filled with unnamed padding fields. Fields are emitted as 'uint32_t's to force
     word-sized register access.
     """
-    last_msb = 0
+    last_msb = -1
     reg_name = reg["name"].lower()
     fully_qualified_type_name = "_".join([device_name, reg_name])
     # iterate over register fields in ascending order of lsb
