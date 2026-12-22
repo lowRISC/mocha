@@ -13,7 +13,7 @@ The [testplan][testplan section] holds the testpoints and the [vPlan][vplan sect
 ## Goals
 
 - Verify the PULP `axi_riscv_atomics_wrap` adapter, which handles the exclusive accesses (LR/SC) and the atomic transactions (AMOs) that reach its subordinate port, so the memory behind its manager port needs no support for either, through dynamic simulation with a UVM testbench.
-- Run the tests of the [testplan][testplan section] towards closing code and functional coverage on the adapter and its sub-modules.
+- Run the tests of the [testplan][testplan section] towards closing code and functional coverage on the adapter, including its PULP sub-modules `axi_riscv_amos`, `axi_riscv_amos_alu`, `axi_riscv_lrsc` and `axi_res_tbl`, which are part of the DUT.
 - Take every expected result from the specifications, and report each place where they are silent or the RTL disagrees with them.
 
 No formal testbench is planned.
