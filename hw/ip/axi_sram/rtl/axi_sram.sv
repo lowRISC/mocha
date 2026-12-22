@@ -30,6 +30,10 @@ module axi_sram #(
   localparam int unsigned TagAddrWidth    = TagBitAddrWidth - $clog2(top_pkg::AxiDataWidth);
   localparam int unsigned TagBitWidth     = $clog2(top_pkg::AxiDataWidth);
 
+  // Filtered AXI requests without ATOPs
+  top_pkg::axi_dev_req_t  axi_filtered_req;
+  top_pkg::axi_dev_resp_t axi_filtered_resp;
+
   // 64-bit memory format signals
   logic                                 sram_req;
   logic                                 sram_we_d, sram_we_q;
@@ -67,6 +71,22 @@ module axi_sram #(
   logic [top_pkg::AxiDataWidth-1:0] sram_tag_muxed_wdata;
   logic [top_pkg::AxiDataWidth-1:0] sram_tag_muxed_wmask;
 
+  // ATOP filtering
+  // Returns SLVERR on receiving an ATOP request
+  axi_atop_filter #(
+    .AxiIdWidth      ( top_pkg::AxiDevIdWidth  ),
+    .AxiMaxWriteTxns ( 1                       ),
+    .axi_req_t       ( top_pkg::axi_dev_req_t  ),
+    .axi_resp_t      ( top_pkg::axi_dev_resp_t )
+  ) u_atop_filter (
+    .clk_i      (clk_i),
+    .rst_ni     (rst_ni),
+    .slv_req_i  (axi_req_i),
+    .slv_resp_o (axi_resp_o),
+    .mst_req_o  (axi_filtered_req),
+    .mst_resp_i (axi_filtered_resp)
+  );
+
   // AXI to 64-bit mem for SRAM
   axi_to_detailed_mem #(
     .axi_req_t  ( top_pkg::axi_dev_req_t  ),
@@ -81,8 +101,8 @@ module axi_sram #(
 
     // AXI interface.
     .busy_o     ( ),
-    .axi_req_i  (axi_req_i),
-    .axi_resp_o (axi_resp_o),
+    .axi_req_i  (axi_filtered_req),
+    .axi_resp_o (axi_filtered_resp),
 
     // Memory interface.
     .mem_req_o       (sram_req),
