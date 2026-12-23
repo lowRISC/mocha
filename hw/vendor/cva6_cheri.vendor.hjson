@@ -7,7 +7,7 @@
 
   upstream: {
     url: "https://github.com/lowRISC/cva6-cheri.git",
-    rev: "mocha",
+    rev: "axi-adapter-err-passthrough",
   },
 
   exclude_from_upstream: [

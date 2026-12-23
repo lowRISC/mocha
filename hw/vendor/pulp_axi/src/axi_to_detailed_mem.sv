@@ -405,8 +405,8 @@ module axi_to_detailed_mem #(
     addr:        meta.addr,
     atop:        meta.atop,
     lock:        meta.lock,
-    strb:        axi_req_i.w.strb,
-    wdata:       axi_req_i.w.data,
+    strb:        meta.write ? axi_req_i.w.strb : '0,
+    wdata:       meta.write ? axi_req_i.w.data : '0,
     we:          meta.write,
     wlast:       axi_req_i.w_valid & axi_req_i.w.last,
     id:          meta.id,
@@ -415,7 +415,7 @@ module axi_to_detailed_mem #(
     prot:        meta.prot,
     qos:         meta.qos,
     region:      meta.region,
-    cheri_w_tag: axi_req_i.w.user & is_w_cap_sized & is_w_cap_aligned
+    cheri_w_tag: axi_req_i.w_valid & axi_req_i.w.user & is_w_cap_sized & is_w_cap_aligned
   };
 
   typedef struct packed {
@@ -564,7 +564,8 @@ module axi_to_detailed_mem #(
   end
 
   assign resp_b_err       = |(m2s_resp.err         &  meta_buf_bank_strb);   // Ensure only active banks are used (strobe)
-  assign resp_b_exokay    = &(m2s_resp.exokay      | ~meta_buf_bank_strb) & meta_buf.lock;   // Ensure only active banks are used (strobe)
+  // Ensure only active banks are used (strobe) and at least one bank is active
+  assign resp_b_exokay    = &(m2s_resp.exokay      | ~meta_buf_bank_strb) & (|meta_buf_bank_strb) & meta_buf.lock;
   assign resp_r_err       = |(m2s_resp.err         &  meta_buf_size_enable); // Ensure only active banks are used (size & addr offset)
   assign resp_r_exokay    = &(m2s_resp.exokay      | ~meta_buf_size_enable) & meta_buf.lock; // Ensure only active banks are used (size & addr offset)
   assign resp_cheri_r_tag = &(m2s_resp.cheri_r_tag | ~meta_buf_size_enable) &

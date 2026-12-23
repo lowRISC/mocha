@@ -41,6 +41,8 @@ module axi_adapter #(
     output logic valid_o,
     output logic [(DATA_WIDTH/CVA6Cfg.AxiDataWidth)-1:0][CVA6Cfg.AxiDataWidth-1:0] rdata_o,
     output logic [CVA6Cfg.AxiIdWidth-1:0] id_o,
+    output logic resp_slverr_o,
+    output logic resp_decerr_o,
     // critical word - read port
     output logic [CVA6Cfg.AxiDataWidth-1:0] critical_word_o,
     output logic critical_word_valid_o,
@@ -91,6 +93,11 @@ module axi_adapter #(
   // outstanding write transactions counter
   outstanding_aw_cnt_t outstanding_aw_cnt_q, outstanding_aw_cnt_d;
   logic any_outstanding_aw;
+  // Latched read burst errors
+  logic r_slverr_d;
+  logic r_slverr_q;
+  logic r_decerr_d;
+  logic r_decerr_q;
 
   assign any_outstanding_aw = outstanding_aw_cnt_q != '0;
 
@@ -158,12 +165,21 @@ module axi_adapter #(
 
     outstanding_aw_cnt_d = outstanding_aw_cnt_q;
 
+    r_slverr_d = r_slverr_q;
+    r_decerr_d = r_decerr_q;
+    resp_slverr_o = '0;
+    resp_decerr_o = '0;
+
     case (state_q)
 
       IDLE: begin
         cnt_d = '0;
         // we have an incoming request
         if (req_i) begin
+          // Clear latched read burst errors
+          r_slverr_d = '0;
+          r_decerr_d = '0;
+
           // is this a read or write?
           // write
           if (we_i) begin
@@ -351,13 +367,17 @@ module axi_adapter #(
               axi_req_o.r_ready = 1'b1;
               state_d           = IDLE;
               rdata_o           = axi_resp_i.r.data;
+              resp_slverr_o     = (axi_resp_i.r.resp == axi_pkg::RESP_SLVERR) || (axi_resp_i.b.resp == axi_pkg::RESP_SLVERR);
+              resp_decerr_o     = (axi_resp_i.r.resp == axi_pkg::RESP_DECERR) || (axi_resp_i.b.resp == axi_pkg::RESP_DECERR);
             end else begin
               // wait otherwise
               state_d = WAIT_AMO_R_VALID;
             end
           end else begin
-            valid_o = 1'b1;
-            state_d = IDLE;
+            valid_o       = 1'b1;
+            resp_slverr_o = (axi_resp_i.b.resp == axi_pkg::RESP_SLVERR);
+            resp_decerr_o = (axi_resp_i.b.resp == axi_pkg::RESP_DECERR);
+            state_d       = IDLE;
 
             // store-conditional response
             if (amo_q == ariane_pkg::AMO_SC) begin
@@ -391,6 +411,8 @@ module axi_adapter #(
           state_d           = IDLE;
           valid_o           = 1'b1;
           rdata_o           = axi_resp_i.r.data;
+          resp_slverr_o     = (axi_resp_i.r.resp == axi_pkg::RESP_SLVERR);
+          resp_decerr_o     = (axi_resp_i.r.resp == axi_pkg::RESP_DECERR);
         end
       end
 
@@ -429,15 +451,21 @@ module axi_adapter #(
 
           end else cache_line_d[0] = axi_resp_i.r.data;
 
+          // Latch any errors
+          r_slverr_d = r_slverr_q || (axi_resp_i.r.resp == axi_pkg::RESP_SLVERR);
+          r_decerr_d = r_decerr_q || (axi_resp_i.r.resp == axi_pkg::RESP_DECERR);
+
           // Decrease the counter
           cnt_d = cnt_q - 1;
         end
       end
       // ~> read is complete
       COMPLETE_READ: begin
-        valid_o = 1'b1;
-        state_d = IDLE;
-        id_o    = id_q;
+        valid_o       = 1'b1;
+        resp_slverr_o = r_slverr_q;
+        resp_decerr_o = r_decerr_q;
+        state_d       = IDLE;
+        id_o          = id_q;
       end
 
       default: state_d = IDLE;
@@ -451,6 +479,9 @@ module axi_adapter #(
       // Right hand side contains non-registered signal as we want
       // to preserve a possible increment from the WAIT_B_VALID state
       outstanding_aw_cnt_d = outstanding_aw_cnt_d - 1;
+      // Right hand side contains non-registered signals to preserve any errors raised by FSM states
+      resp_slverr_o = resp_slverr_o || (axi_resp_i.b.resp == axi_pkg::RESP_SLVERR);
+      resp_decerr_o = resp_decerr_o || (axi_resp_i.b.resp == axi_pkg::RESP_DECERR);
     end
   end
 
@@ -468,6 +499,8 @@ module axi_adapter #(
       amo_q                <= ariane_pkg::AMO_NONE;
       size_q               <= '0;
       outstanding_aw_cnt_q <= '0;
+      r_slverr_q           <= '0;
+      r_decerr_q           <= '0;
     end else begin
       state_q              <= state_d;
       cnt_q                <= cnt_d;
@@ -477,6 +510,8 @@ module axi_adapter #(
       amo_q                <= amo_d;
       size_q               <= size_d;
       outstanding_aw_cnt_q <= outstanding_aw_cnt_d;
+      r_slverr_q           <= r_slverr_d;
+      r_decerr_q           <= r_decerr_d;
     end
   end
 
