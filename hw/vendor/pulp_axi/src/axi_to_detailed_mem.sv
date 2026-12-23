@@ -564,7 +564,8 @@ module axi_to_detailed_mem #(
   end
 
   assign resp_b_err       = |(m2s_resp.err         &  meta_buf_bank_strb);   // Ensure only active banks are used (strobe)
-  assign resp_b_exokay    = &(m2s_resp.exokay      | ~meta_buf_bank_strb) & meta_buf.lock;   // Ensure only active banks are used (strobe)
+  // Ensure only active banks are used (strobe) and at least one bank is active
+  assign resp_b_exokay    = &(m2s_resp.exokay      | ~meta_buf_bank_strb) & (|meta_buf_bank_strb) & meta_buf.lock;
   assign resp_r_err       = |(m2s_resp.err         &  meta_buf_size_enable); // Ensure only active banks are used (size & addr offset)
   assign resp_r_exokay    = &(m2s_resp.exokay      | ~meta_buf_size_enable) & meta_buf.lock; // Ensure only active banks are used (size & addr offset)
   assign resp_cheri_r_tag = &(m2s_resp.cheri_r_tag | ~meta_buf_size_enable) &
