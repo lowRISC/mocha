@@ -38,9 +38,6 @@ function void axi_sram_base_test::build_phase(uvm_phase phase);
   end
   void'($value$plusargs("en_cov=%0b", cfg.en_cov));
 
-  // TODO(lowRISC/mocha#779): X on an idle channel's payload fires DataKnown_A in the DUT.
-  cfg.axi_vif.set_drive_x_when_idle(1'b0);
-
   m_env = axi_sram_env::type_id::create("m_env", this);
   m_env.cfg = cfg;
 endfunction : build_phase
