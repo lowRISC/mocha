@@ -405,8 +405,8 @@ module axi_to_detailed_mem #(
     addr:        meta.addr,
     atop:        meta.atop,
     lock:        meta.lock,
-    strb:        axi_req_i.w.strb,
-    wdata:       axi_req_i.w.data,
+    strb:        meta.write ? axi_req_i.w.strb : '0,
+    wdata:       meta.write ? axi_req_i.w.data : '0,
     we:          meta.write,
     wlast:       axi_req_i.w_valid & axi_req_i.w.last,
     id:          meta.id,
@@ -415,7 +415,7 @@ module axi_to_detailed_mem #(
     prot:        meta.prot,
     qos:         meta.qos,
     region:      meta.region,
-    cheri_w_tag: axi_req_i.w.user & is_w_cap_sized & is_w_cap_aligned
+    cheri_w_tag: axi_req_i.w_valid & axi_req_i.w.user & is_w_cap_sized & is_w_cap_aligned
   };
 
   typedef struct packed {
