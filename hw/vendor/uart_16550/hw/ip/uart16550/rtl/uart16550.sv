@@ -51,14 +51,22 @@ module uart16550
   tlul_pkg::tl_h2d_t tl_translated_h2d;
   tlul_pkg::tl_d2h_t tl_translated_d2h;
 
+  // OpenTitan UART internal signals
+  // Used to ensure TEMT asserts after the last stop bit has been transmitted
+  // This is not equivalent to STATUS.TXIDLE of the OpenTitan UART
+  logic txidle;
+  logic tx_tick_baud;
+
   // Register translation block
   uart16550_translate u_reg_translate(
-    .clk_i     (clk_i),
-    .rst_ni    (rst_ni),
-    .host_tl_i (tl_i),
-    .host_tl_o (tl_o),
-    .uart_tl_o (tl_translated_h2d),
-    .uart_tl_i (tl_translated_d2h)
+    .clk_i        (clk_i),
+    .rst_ni       (rst_ni),
+    .host_tl_i    (tl_i),
+    .host_tl_o    (tl_o),
+    .txidle       (txidle),
+    .tx_tick_baud (tx_tick_baud),
+    .uart_tl_o    (tl_translated_h2d),
+    .uart_tl_i    (tl_translated_d2h)
   );
 
   // OpenTitan UART core instance
@@ -89,7 +97,9 @@ module uart16550
     .intr_rx_frame_err_o  (intr_rx_frame_err_o),
     .intr_rx_break_err_o  (intr_rx_break_err_o),
     .intr_rx_timeout_o    (intr_rx_timeout_o),
-    .intr_rx_parity_err_o (intr_rx_parity_err_o)
+    .intr_rx_parity_err_o (intr_rx_parity_err_o),
+    .txidle               (txidle),
+    .tx_tick_baud         (tx_tick_baud)
   );
 
 endmodule

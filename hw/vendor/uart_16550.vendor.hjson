@@ -7,7 +7,7 @@
 
   upstream: {
     url: "https://github.com/lowRISC/uart-16550"
-    rev: "main"
+    rev: "early-temt"
   }
 
   patch_dir: "patches/uart_16550"
