@@ -1,0 +1,88 @@
+diff --git a/rtl/uart.sv b/rtl/uart.sv
+index 9cb778a..70e3cec 100644
+--- a/rtl/uart.sv
++++ b/rtl/uart.sv
+@@ -47,7 +47,11 @@ module uart
+   output logic    intr_rx_frame_err_o ,
+   output logic    intr_rx_break_err_o ,
+   output logic    intr_rx_timeout_o   ,
+-  output logic    intr_rx_parity_err_o
++  output logic    intr_rx_parity_err_o,
++
++  // Internal signals exposed for UART 16550 wrapper
++  output logic    txidle,
++  output logic    tx_tick_baud
+ );
+ 
+   logic [NumAlerts-1:0] alert_test, alerts;
+@@ -90,7 +94,9 @@ module uart
+     .intr_rx_frame_err_o,
+     .intr_rx_break_err_o,
+     .intr_rx_timeout_o,
+-    .intr_rx_parity_err_o
++    .intr_rx_parity_err_o,
++
++    .tx_tick_baud
+   );
+ 
+   // Alerts
+@@ -119,6 +125,9 @@ module uart
+   // always enable the driving out of TX
+   assign cio_tx_en_o = 1'b1;
+ 
++  // TXIDLE flag passthrough
++  assign txidle = hw2reg.status.txidle.d;
++
+   // Assert Known for outputs
+   `ASSERT(TxEnIsOne_A, cio_tx_en_o === 1'b1)
+   `ASSERT_KNOWN(TxKnown_A, cio_tx_o, clk_i, !rst_ni || !cio_tx_en_o)
+diff --git a/rtl/uart_core.sv b/rtl/uart_core.sv
+index 692863c..45d23b4 100644
+--- a/rtl/uart_core.sv
++++ b/rtl/uart_core.sv
+@@ -27,7 +27,10 @@ module uart_core (
+   output logic           intr_rx_frame_err_o,
+   output logic           intr_rx_break_err_o,
+   output logic           intr_rx_timeout_o,
+-  output logic           intr_rx_parity_err_o
++  output logic           intr_rx_parity_err_o,
++
++  // Tx baud tick exposed for UART 16550 wrapper
++  output logic           tx_tick_baud
+ );
+ 
+   import uart_reg_pkg::*;
+@@ -211,7 +214,8 @@ module uart_core (
+     .wr_parity      ((^tx_fifo_data) ^ reg2hw.ctrl.parity_odd.q),
+     .wr_data        (tx_fifo_data),
+     .idle           (tx_uart_idle),
+-    .tx             (tx_out)
++    .tx             (tx_out),
++    .tick_baud      (tx_tick_baud)
+   );
+ 
+   assign tx = line_loopback ? rx : tx_out_q ;
+diff --git a/rtl/uart_tx.sv b/rtl/uart_tx.sv
+index dad59d6..b82994f 100644
+--- a/rtl/uart_tx.sv
++++ b/rtl/uart_tx.sv
+@@ -18,7 +18,10 @@ module uart_tx (
+   input   [7:0]       wr_data,
+   output              idle,
+ 
+-  output logic        tx
++  output logic        tx,
++
++  // Tx baud tick exposed for UART 16550 wrapper
++  output logic        tick_baud
+ );
+ 
+ 
+@@ -76,4 +79,7 @@ module uart_tx (
+ 
+   assign idle = (tx_enable) ? (bit_cnt_q == 4'h0) : 1'b1;
+ 
++  // Tick baud passthrough
++  assign tick_baud = tick_baud_q;
++
+ endmodule
