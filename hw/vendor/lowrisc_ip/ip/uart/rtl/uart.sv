@@ -47,7 +47,11 @@ module uart
   output logic    intr_rx_frame_err_o ,
   output logic    intr_rx_break_err_o ,
   output logic    intr_rx_timeout_o   ,
-  output logic    intr_rx_parity_err_o
+  output logic    intr_rx_parity_err_o,
+
+  // Internal signals exposed for UART 16550 wrapper
+  output logic    txidle,
+  output logic    tx_tick_baud
 );
 
   logic [NumAlerts-1:0] alert_test, alerts;
@@ -90,7 +94,9 @@ module uart
     .intr_rx_frame_err_o,
     .intr_rx_break_err_o,
     .intr_rx_timeout_o,
-    .intr_rx_parity_err_o
+    .intr_rx_parity_err_o,
+
+    .tx_tick_baud
   );
 
   // Alerts
@@ -118,6 +124,9 @@ module uart
 
   // always enable the driving out of TX
   assign cio_tx_en_o = 1'b1;
+
+  // TXIDLE flag passthrough
+  assign txidle = hw2reg.status.txidle.d;
 
   // Assert Known for outputs
   `ASSERT(TxEnIsOne_A, cio_tx_en_o === 1'b1)

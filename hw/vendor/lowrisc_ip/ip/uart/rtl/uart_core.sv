@@ -27,7 +27,10 @@ module uart_core (
   output logic           intr_rx_frame_err_o,
   output logic           intr_rx_break_err_o,
   output logic           intr_rx_timeout_o,
-  output logic           intr_rx_parity_err_o
+  output logic           intr_rx_parity_err_o,
+
+  // Tx baud tick exposed for UART 16550 wrapper
+  output logic           tx_tick_baud
 );
 
   import uart_reg_pkg::*;
@@ -211,7 +214,8 @@ module uart_core (
     .wr_parity      ((^tx_fifo_data) ^ reg2hw.ctrl.parity_odd.q),
     .wr_data        (tx_fifo_data),
     .idle           (tx_uart_idle),
-    .tx             (tx_out)
+    .tx             (tx_out),
+    .tick_baud      (tx_tick_baud)
   );
 
   assign tx = line_loopback ? rx : tx_out_q ;

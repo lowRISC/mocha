@@ -11,6 +11,10 @@ module uart16550_translate(
   input  tlul_pkg::tl_h2d_t host_tl_i,
   output tlul_pkg::tl_d2h_t host_tl_o,
 
+  // OpenTitan UART internal signals
+  input  logic txidle,
+  input  logic tx_tick_baud,
+
   // TL-UL interface to the UART core
   output tlul_pkg::tl_h2d_t uart_tl_o,
   input  tlul_pkg::tl_d2h_t uart_tl_i
@@ -136,6 +140,10 @@ module uart16550_translate(
   // OT state registers
   logic txrx_en_d;
   logic txrx_en_q;
+
+  // TEMT masking signals and registers
+  logic last_txidle_q;  // TXIDLE flag at the last Tx baud tick
+  logic mask_temt;      // Whether to force TEMT low, active high
 
   always_comb begin : p_fsm
     // Default
@@ -803,7 +811,7 @@ module uart16550_translate(
           if (req_step_q == 0) begin
             resp_data_d[0] = ~uart_tl_i.d_data[5]; // DR = !STATUS.RXEMPTY
             resp_data_d[5] = uart_tl_i.d_data[2]; // THRE = STATUS.TXEMPTY
-            resp_data_d[6] = uart_tl_i.d_data[3]; // TEMT = STATUS.TXIDLE
+            resp_data_d[6] = uart_tl_i.d_data[3] & ~mask_temt; // TEMT = STATUS.TXIDLE & ~mask_temt
             resp_error_d = uart_tl_i.d_error;
           end else if (req_step_q == 1) begin
             resp_data_d[1] = uart_tl_i.d_data[3]; // OE = INTR_STATE.rx_overflow
@@ -1023,6 +1031,23 @@ module uart16550_translate(
     .tl_i (uart_tl_h2d_pre),
     .tl_o (uart_tl_o)
   );
+
+  //////////////////
+  // TEMT masking //
+  //////////////////
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      last_txidle_q <= 1'b1;
+    end else if (tx_tick_baud) begin
+      last_txidle_q <= txidle;
+    end
+  end
+
+  // The OpenTitan UART core asserts TXIDLE before the stop bit of the last
+  // character is transmitted. This flag indicates if TEMT should be forced
+  // low because the last stop bit is still being transmitted.
+  assign mask_temt = !last_txidle_q && txidle;
 
   //////////
   // Regs //

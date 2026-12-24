@@ -18,7 +18,10 @@ module uart_tx (
   input   [7:0]       wr_data,
   output              idle,
 
-  output logic        tx
+  output logic        tx,
+
+  // Tx baud tick exposed for UART 16550 wrapper
+  output logic        tick_baud
 );
 
 
@@ -75,5 +78,8 @@ module uart_tx (
   end
 
   assign idle = (tx_enable) ? (bit_cnt_q == 4'h0) : 1'b1;
+
+  // Tick baud passthrough
+  assign tick_baud = tick_baud_q;
 
 endmodule
